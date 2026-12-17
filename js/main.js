@@ -1,14 +1,14 @@
 // Einstieg: lädt alle Teile und betreibt die Bildschleife.
 import * as THREE from 'three';
-import {$} from './util.js';
+import {$,seeded} from './util.js';
 import {S} from './state.js';
 import {scene,cam,ren,mesh} from './scene.js';
-import {G} from './courses/testplatz.js';
+import {course,hole,loadCourse} from './courses/index.js';
 import {wind} from './wind.js';
-import './world/terrain.js';
-import {trees,clouds,bird,wings,flag,wave} from './world/scenery.js';
+import {buildTerrain} from './world/terrain.js';
+import {buildScenery,trees,clouds,bird,wings,flag,wave} from './world/scenery.js';
 import {updateGolfer} from './golfer.js';
-import {ball,face,step,trace} from './game.js';
+import {ball,face,step,trace,toTee} from './game.js';
 import {mark} from './clubs.js';
 import {info} from './hud.js';
 import {norm} from './input.js';
@@ -20,8 +20,12 @@ const aimLine=mesh(new THREE.BoxGeometry(.2,.05,6),0xffffff,0,0,0);
 
 $('reload').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 
+// Platz laden und aufbauen. Später wählt der Splash-Screen den Platz aus.
+loadCourse('testplatz');
+{const rng=seeded(course.seed);buildTerrain(course,rng);buildScenery(course,hole,rng)}
+
 let prev=performance.now();
-face();info();mark(4);
+toTee();face();info();mark(4);
 (function loop(now=prev){
  const dt=Math.min(.033,(now-prev)/1000);prev=now;
  if(S.flying){if(now-S.swingAt>180){step(dt);info()}}else S.aim+=S.turn*dt*.6;
@@ -47,6 +51,6 @@ face();info();mark(4);
  const ax=cam.position.x,az=cam.position.z,dx=b.x-ax,dz=b.z-az,len=dx*dx+dz*dz||1;
  for(const g of trees){const u=Math.max(0,Math.min(1,((g.position.x-ax)*dx+(g.position.z-az)*dz)/len)),hide=Math.hypot(g.position.x-ax-u*dx,g.position.z-az-u*dz)<3.4*g.scale.x;
   if(hide!==!!g.userData.hide){g.userData.hide=hide;for(const m of g.children){m.material.transparent=hide;m.material.opacity=hide?.18:1;m.material.depthWrite=!hide;m.material.needsUpdate=true}}}
- cam.position.y=Math.max(cam.position.y,G(cam.position.x,cam.position.z)+2.5);
+ cam.position.y=Math.max(cam.position.y,course.height(cam.position.x,cam.position.z)+2.5);
  ren.render(scene,cam);requestAnimationFrame(loop);
 })();
