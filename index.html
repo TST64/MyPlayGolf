@@ -19,6 +19,19 @@
 <button id="right" aria-label="Nach rechts zielen">▶</button>
 <button id="cal" class="small">Vollschwung kalibrieren</button>
 <button id="sens" class="small">Handyschwung einschalten</button>
+<button id="labBtn" class="small" hidden>Sensor-Rohwerte</button>
+<div id="lab" hidden>
+ <p id="labEmpty">Noch kein Schwung aufgezeichnet. Halte den Knopf, schwinge und lass los. Am besten zuerst kalibrieren.</p>
+ <div id="labData" hidden>
+  <div class="labHead"><button id="labPrev" aria-label="Älterer Schwung">◀</button><b id="labTitle"></b><button id="labNext" aria-label="Neuerer Schwung">▶</button></div>
+  <canvas id="labChart" aria-label="Drehraten der drei Achsen während des Schwungs"></canvas>
+  <div id="labHover"></div>
+  <div id="labSum"></div>
+ </div>
+ <div class="labBtns"><button id="labCopy">Daten kopieren</button><button id="labClear">Verlauf löschen</button></div>
+ <p id="labNote"></p>
+ <textarea id="labText" hidden readonly></textarea>
+</div>
 <button id="reload" class="small">Hauptmenü</button>
 </div>
 

@@ -20,6 +20,13 @@ Nach jedem Schlag zeigt der Bildschirm (und das Handy des Spielers) eine kurze A
   dieser Richtung und diesem Wind richtig gewesen wäre (vorausberechnet). Reicht der Schläger nicht, steht das dabei.
 - **Seite:** Abstand zur Linie Abschlagpunkt–Fahne, aufgeteilt in Wind, Zielrichtung und Gelände.
 
+## Sensor-Rohwerte (Schwung-Labor)
+
+Sobald der Handyschwung eingeschaltet ist, gibt es den Knopf „Sensor-Rohwerte“. Jeder Schwung wird aufgezeichnet
+(Drehraten α, β, γ in °/s) und als Diagramm gezeigt, mit Abschwung, Spitze, Hauptachse und der Drehung je Achse
+im Abschwung. Der Kalibrierschwung dient als Vergleich. „Daten kopieren“ legt die letzten Schwünge als JSON in die
+Zwischenablage. Die Werte beeinflussen das Spiel noch nicht; sie sollen zeigen, ob sich eine schiefe Schlagfläche erkennen lässt.
+
 ## Mehrere Spieler
 
 Jedes Handy ist ein eigener Spieler mit eigenem Ball. Wer am weitesten von der Fahne entfernt liegt, schlägt als Nächstes.
@@ -65,6 +72,7 @@ Dann http://localhost:8080 öffnen.
 | `js/game.js` | Schlag, Physik, Strafschläge, Einlochen, Spielerwechsel, neue Runde |
 | `js/clubs.js` | Schläger und Schlägerwahl |
 | `js/hud.js` | Anzeige und Meldungen |
+| `js/swinglab.js` | Schwung-Labor: Sensor-Aufzeichnung, Kennzahlen, Diagramm, Export |
 | `js/input.js` | Schlagknopf, Zielen, Handysensor, Kalibrierung |
 | `js/audio.js` | Geräusche |
 | `js/net.js` | Verbindung Bildschirm und Handys, Nachrichtenprotokoll (oben in der Datei beschrieben) |

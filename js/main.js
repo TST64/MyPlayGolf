@@ -13,6 +13,7 @@ import {focus,current} from './players.js';
 import {mark} from './clubs.js';
 import {info} from './hud.js';
 import {norm} from './input.js';
+import './swinglab.js';
 import {windSound} from './audio.js';
 import {boot} from './ui/screens.js';
 
