@@ -1,5 +1,6 @@
-// Kulisse: Bausteine (Bäume, Büsche, Wasser, Pfähle, Berge), die ein Platz in decorate() aufstellt,
-// dazu Himmel (Wolken, Vogel) und Loch mit Fahne, die jeder Platz bekommt.
+// Kulisse: Bausteine (Bäume, Büsche, Wasser, Pfähle, Felsen, Berge), die ein Loch in decorate() aufstellt,
+// dazu Abschlagmarken, Loch mit Fahne und der Himmel: Wolken und Vogel auf der Erde,
+// Sterne und die Erde am Horizont auf dem Mond.
 import * as THREE from 'three';
 import {scene,mesh} from '../scene.js';
 import {wind} from '../wind.js';
@@ -9,7 +10,10 @@ export const bird=new THREE.Group();
 export const flag=new THREE.Group();
 const cg=new THREE.PlaneGeometry(2.4,1.4,24,8);cg.translate(1.2,0,0);const rest=cg.attributes.position.array.slice();
 
-// Bausteine für course.decorate(kit). y ist jeweils die Bodenhöhe am Fußpunkt.
+let obstacles=[],theme=null;
+const flat=m=>{m.castShadow=false;return m};
+
+// Bausteine für hole.decorate(kit). y ist jeweils die Bodenhöhe am Fußpunkt.
 const kit={
  // type 0..4: Tanne dunkel, Tanne hell, Laubbaum, Laubbaum gelbgrün, Birke
  tree(type,x,y,z,q){
@@ -19,40 +23,81 @@ const kit={
   if(type<2)for(let k=0;k<3;k++)add(new THREE.ConeGeometry(2.8-k*.6,3.6,24,2),[0x2e6b3a,0x3c7d45][type],0,3.6+k*1.7,0);
   else if(type<4)for(const[x,y,z,r]of[[0,5,0,2.4],[1.5,4.2,.4,1.6],[-1.4,4.4,-.3,1.7],[.2,6.5,-.4,1.6]])add(new THREE.IcosahedronGeometry(r,2),type===2?0x4d8f3f:0x8aa632,x,y,z);
   else add(new THREE.IcosahedronGeometry(1.7,2),0x9cc25a,0,6.2,0).scale.y=1.7;
+  // Krone als Hindernis für den Ball (physics.js): Radius und Höhe in Metern
+  const [r,y0,y1]=[[2.3,1.8,8.6],[2.3,1.8,8.6],[2.6,2.6,8.1],[2.6,2.6,8.1],[1.7,3.3,9.1]][type];
+  obstacles.push({x,z,r:r*q,y0:y+y0*q,y1:y+y1*q,kind:'tree'});
  },
  bush(x,y,z,r,shade=0){
   for(let k=0;k<3;k++)mesh(new THREE.IcosahedronGeometry(r*(1-k*.2),1),[0x2f6f33,0x56933a,0x3f8040][shade%3],x+(k-1)*r*.8,y+r*.6,z+(k%2)*r*.5);
  },
- pond(r,x,z){water(new THREE.CircleGeometry(r,40),x,z)},
- channel(w,depth,x,z){water(new THREE.PlaneGeometry(w,depth),x,z)},
- reed(x,z,h){mesh(new THREE.ConeGeometry(.09,h,5),0x5d7d2a,x,.1,z)},
- lily(x,z){mesh(new THREE.CylinderGeometry(.6,.6,.05,9),0x3f8f3a,x,-.2,z)},
+ // Felsbrocken (Mond); große halten den Ball auf
+ rock(x,y,z,r,v=0){
+  const m=mesh(new THREE.DodecahedronGeometry(r,0),[0x8e9096,0x77797f,0xa3a5aa][Math.floor(v*3)],x,y+r*.35,z);
+  m.scale.set(1+v*.4,.7+v*.3,1.2-v*.3);m.rotation.set(v*3,v*7,v*5);
+  if(r>1.2)obstacles.push({x,z,r:r*1.1,y0:y-1,y1:y+r*1.1,kind:'rock'});
+ },
+ // Wasser, Schilf und Seerosen; y = Höhe des Ufers (Standard 0)
+ pond(r,x,z,y=0){water(new THREE.CircleGeometry(r,40),x,z,y)},
+ channel(w,depth,x,z,rot=0,y=0){water(new THREE.PlaneGeometry(w,depth),x,z,y).rotation.z=-rot},
+ reed(x,z,h,y=0){mesh(new THREE.ConeGeometry(.09,h,5),0x5d7d2a,x,y+.1,z)},
+ lily(x,z,y=0){flat(mesh(new THREE.CylinderGeometry(.6,.6,.05,9),0x3f8f3a,x,y-.2,z))},
  stake(color,x,y,z){mesh(new THREE.CylinderGeometry(.12,.12,1.2,6),{white:0xffffff,red:0xd92b2b,yellow:0xf2d21b}[color]??color,x,y+.6,z)},
- mountain(x,z,r,h){mesh(new THREE.ConeGeometry(r,h,5),0x7593a0,x,8,z)},
+ // Zielpfosten am Knick eines Doglegs: rot-weiß gestreift, von weitem zu sehen
+ post(x,y,z){for(let i=0;i<6;i++)mesh(new THREE.CylinderGeometry(.18,.18,1,8),i%2?0xffffff:0xd92b2b,x,y+.5+i,z)},
+ mountain(x,z,r,h){const m=mesh(new THREE.ConeGeometry(r,h,theme.space?7:5),theme.space?0x6f7177:0x7593a0,x,theme.space?h*.2:8,z);m.castShadow=false;if(theme.space)m.scale.y=.45},
 };
-function water(g,x,z){const m=mesh(g,0x2f8fc4,x,-.25,z);m.rotation.x=-Math.PI/2;m.material.transparent=true;m.material.opacity=.8}
+function water(g,x,z,y=0){const m=flat(mesh(g,0x2f8fc4,x,y-.25,z));m.rotation.x=-Math.PI/2;m.material.transparent=true;m.material.opacity=.8;return m}
 
-export function buildScenery(course,hole,rng){
- // Reste eines vorher gebauten Platzes vergessen (world/index.js entfernt sie aus der Szene)
+// Abschlag: zwei Markierungen links und rechts der Abschlagfläche, in Spielrichtung ausgerichtet.
+function teeMarkers(hole){
+ const {x,z}=hole.tee,a=hole.teeDir,rx=Math.cos(a),rz=Math.sin(a);
+ for(const s of[-1,1]){const px=x+rx*s*3.2,pz=z+rz*s*3.2,y=hole.height(px,pz);
+  mesh(new THREE.SphereGeometry(.22,12,8),0xd92b2b,px,y+.2,pz);mesh(new THREE.CylinderGeometry(.05,.05,.12,6),0xffffff,px,y+.05,pz)}
+}
+
+// Sternenhimmel und Erde für Plätze im All
+function space(hole,rng){
+ const n=1800,pos=new Float32Array(n*3);
+ for(let i=0;i<n;i++){const u=rng()*2-1,a=rng()*6.283,y=Math.abs(u)*.95+.03,r=Math.sqrt(1-y*y);pos.set([Math.cos(a)*r*3600,y*3600,Math.sin(a)*r*3600],i*3)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const stars=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:2.2,sizeAttenuation:false,fog:false}));
+ stars.position.set(hole.ground.x,0,hole.ground.z);scene.add(stars);
+ // Erde: Ozean, Kontinente, Wolken als Eckenfarben, von der Sonne halb beleuchtet
+ const eg=new THREE.IcosahedronGeometry(170,4),q=eg.attributes.position,col=[];
+ for(let i=0;i<q.count;i++){const x=q.getX(i)/170,y=q.getY(i)/170,z=q.getZ(i)/170;
+  const land=Math.sin(x*4.1+1)*Math.sin(y*3.3)+Math.sin(z*5.2+x*2)*.6>.35,cloud=Math.sin(x*9+z*7)*Math.sin(y*11)>.55||Math.abs(y)>.86;
+  const c=new THREE.Color(cloud?0xf2f4f8:land?(Math.abs(y)>.5?0x9a8a5a:0x3f8a3c):0x1f5fb8);col.push(c.r,c.g,c.b)}
+ eg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+ const earth=new THREE.Mesh(eg,new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x0a1430}));
+ earth.position.set(hole.ground.x+700,260,hole.ground.z-hole.ground.depth/2-2600);earth.rotation.set(.4,1.2,.2);scene.add(earth);
+}
+
+export function buildScenery(hole,th,rng){
+ // Reste eines vorher gebauten Lochs vergessen (world/index.js entfernt sie aus der Szene)
  trees.length=clouds.length=wings.length=0;bird.clear();flag.clear();
- course.decorate({...kit,rng});
+ obstacles=hole.obstacles;theme=th;
+ hole.decorate.call(hole,{...kit,rng});
+ teeMarkers(hole);
 
- for(let i=0;i<12;i++){
-  const g=new THREE.Group();g.position.set(rng()*300-150,42+rng()*25,-80-rng()*170);scene.add(g);clouds.push(g);
-  for(let k=0;k<9;k++){const r=2.5+rng()*3.5*(1-Math.abs(k-4)/6),m=mesh(new THREE.IcosahedronGeometry(r,2),0xffffff,(k-4)*2.6+rng()*2,r*.35,rng()*5-2.5);m.scale.y=.65;m.material.emissive.setHex(0x555f66);g.add(m)}
+ const {x:gx,z:gz,depth}=hole.ground;
+ if(th.space)space(hole,rng);
+ else{
+  for(let i=0;i<12;i++){
+   const g=new THREE.Group();g.position.set(gx+rng()*300-150,42+rng()*25,gz-rng()*depth*.6);scene.add(g);clouds.push(g);
+   for(let k=0;k<9;k++){const r=2.5+rng()*3.5*(1-Math.abs(k-4)/6),m=flat(mesh(new THREE.IcosahedronGeometry(r,2),0xffffff,(k-4)*2.6+rng()*2,r*.35,rng()*5-2.5));m.scale.y=.65;m.material.emissive.setHex(0x555f66);g.add(m)}
+  }
+  scene.add(bird);
+  bird.add(mesh(new THREE.ConeGeometry(.25,1.2,6),0x222222,0,0,0));bird.children[0].rotation.z=-Math.PI/2;
+  for(const k of[-1,1]){const w=new THREE.Group(),m=mesh(new THREE.BoxGeometry(.45,.05,1.2),0x333333,0,0,k*.6);w.add(m);bird.add(w);wings.push(w)}
  }
 
- scene.add(bird);
- bird.add(mesh(new THREE.ConeGeometry(.25,1.2,6),0x222222,0,0,0));bird.children[0].rotation.z=-Math.PI/2;
- for(const k of[-1,1]){const w=new THREE.Group(),m=mesh(new THREE.BoxGeometry(.45,.05,1.2),0x333333,0,0,k*.6);w.add(m);bird.add(w);wings.push(w)}
-
  // Loch, Fahnenstange und Fahne
- const {x,z}=hole.pin,y=course.height(x,z);
- mesh(new THREE.CircleGeometry(.6,10),0x111111,x,y+.03,z).rotation.x=-Math.PI/2;
+ const {x,z}=hole.pin,y=hole.height(x,z);
+ flat(mesh(new THREE.CircleGeometry(.6,10),0x111111,x,y+.03,z)).rotation.x=-Math.PI/2;
  mesh(new THREE.CylinderGeometry(.1,.1,7,5),0xffffff,x,y+3.5,z);
  flag.position.set(x,y+6.3,z);scene.add(flag);
  const cloth=mesh(cg,0xe8503a,0,0,0);cloth.material.side=THREE.DoubleSide;flag.add(cloth);
 }
 
-// Pro Bild: Fahne im Wind flattern lassen.
-export function wave(t){const q=cg.attributes.position;for(let i=0;i<q.count;i++){const x=rest[i*3];q.setZ(i,Math.sin(x*3.2-t*(4+wind.v))*.11*x);q.setY(i,rest[i*3+1]-x*x*.06*(1-wind.v/8))}q.needsUpdate=true;cg.computeVertexNormals()}
+// Pro Bild: Fahne im Wind flattern lassen. Ohne Wind (Mond) hängt sie still am Querstab.
+export function wave(t){const q=cg.attributes.position,still=!theme||theme.space;for(let i=0;i<q.count;i++){const x=rest[i*3];q.setZ(i,still?0:Math.sin(x*3.2-t*(4+wind.v))*.11*x);q.setY(i,rest[i*3+1]-(still?0:x*x*.06*(1-wind.v/8)))}q.needsUpdate=true;cg.computeVertexNormals()}

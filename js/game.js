@@ -1,53 +1,74 @@
-// Schlag, Flug- und Rollphysik, Strafschläge, Einlochen, Spielerwechsel und neue Runde.
+// Schlag, Flug- und Rollphysik, Strafschläge, Einlochen, Spielerwechsel, Lochfolge und neue Runde.
 // Gespielt wird immer mit dem Ball des aktuellen Spielers (players.js).
 import * as THREE from 'three';
 import {$} from './util.js';
 import {S} from './state.js';
-import {launch,advanceBall} from './physics.js';
+import {launch,advanceBall,final} from './physics.js';
 import {analyse,showShot,hideShot} from './feedback.js';
 import {scene} from './scene.js';
-import {course,hole} from './courses/index.js';
+import {course,hole,holeIndex,theme,target,holeCount} from './courses/index.js';
+import {buildWorld} from './world/index.js';
 import {players,current,setCurrent,whoIsNext,toTee,broadcast,css} from './players.js';
 import {wind,newWind} from './wind.js';
 import {noise,tone} from './audio.js';
 import {setShirt} from './golfer.js';
 import {CLUBS,setClub,autoClub} from './clubs.js';
 import {info,say} from './hud.js';
+import {updateCard,showCard} from './scorecard.js';
 
 const v=new THREE.Vector3();
 const many=()=>players.length>1;
 
 // Flugbahn als weiße Linie
 const trail=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffffff}));trail.frustumCulled=false;scene.add(trail);let path=[];
-export function trace(b){if(path.length<900){path.push(b.clone());trail.geometry.dispose();trail.geometry=new THREE.BufferGeometry().setFromPoints(path)}}
+export function trace(b){if(path.length<1500){path.push(b.clone());trail.geometry.dispose();trail.geometry=new THREE.BufferGeometry().setFromPoints(path)}}
 
-// Zur Fahne ausrichten.
-export function face(){if(current)S.aim=Math.atan2(hole.pin.x-current.ball.position.x,-(hole.pin.z-current.ball.position.z))}
+// Zielen: auf den nächsten Knick des Lochs (Dogleg) bzw. auf die Fahne.
+export function face(){if(!current)return;const b=current.ball.position,t=target(b.x,b.z);S.aim=Math.atan2(t.x-b.x,-(t.z-b.z))}
 
-// swing = {raw} beim Handyschwung (ungekappter Anteil am Vollschwung), sonst null (Knopf)
+// Schwung über 100 % des Vollschwungs kostet Kontrolle: Was über 100 % liegt, wird abgezogen
+// (115 % wirkt wie 85 %), und der Ball wird seitlich verzogen, je mehr, desto stärker (bis gut 11°).
+// Die Seite ist zufällig, solange der Sensor die Schlagfläche noch nicht erkennt.
+export function overswing(raw){
+ if(raw<=1)return{power:raw,spray:0};
+ return{power:Math.max(.05,2-raw),spray:(Math.random()<.5?-1:1)*Math.min(.2,(raw-1)*.4)};
+}
+
+// swing = {raw, spray} beim Handyschwung (raw = ungekappter Anteil am Vollschwung), sonst null (Knopf)
 let shot=null;
 export function hit(power,swing=null){
  const p=current;if(!p||S.flying||p.done)return;
- const b=p.ball.position,clubIndex=+$('club').value;
+ const b=p.ball.position,clubIndex=+$('club').value,spray=swing?.spray||0;
  p.last={x:b.x,y:b.y,z:b.z};
- shot={start:{...p.last},aim:S.aim,power,clubIndex,wind:{x:wind.x,z:wind.z},swing};
- const l=launch(b,S.aim,power,CLUBS[clubIndex]);v.set(l.x,l.y,l.z);
+ shot={start:{...p.last},aim:S.aim,spray,power,clubIndex,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
+ const l=launch(b,S.aim+spray,power,CLUBS[clubIndex]);v.set(l.x,l.y,l.z);
  p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];S.swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(`Kraft ${Math.round(power*100)} %`);
- hideShot();
+ hideShot();updateCard();
  navigator.vibrate&&navigator.vibrate(40);
 }
 
+// Pro Bild: Physik in Teilschritten, auf dem Mond im Zeitraffer (theme.timeScale).
+export function tick(dt){
+ const k=theme.timeScale,n=Math.ceil(k);
+ for(let i=0;i<n&&S.flying;i++)step(dt*k/n);
+}
+
 // Ein Physikschritt von dt Sekunden.
-export function step(dt){
+function step(dt){
  const p=current,b=p.ball.position,e=advanceBall(b,v,dt,wind);
- if(!e)return;
  if(e==='bounce')return noise(250,.1,.4);
+ if(e==='tree')return noise(1600,.35,.35);
+ if(e==='rock')return noise(380,.12,.7);
+ if(!final(e))return;
  const at={x:b.x,z:b.z}; // Ruhe- bzw. Landepunkt für die Auswertung
  if(e==='out'){p.strokes++;b.set(p.last.x,p.last.y,p.last.z);return stop('out','Im Aus! Ein Strafschlag.',at)}
  if(e==='water'){p.strokes++;b.set(p.last.x,p.last.y,p.last.z);return stop('water','Platsch! Ein Strafschlag, zurück zur letzten Stelle.',at)}
- if(e==='holed'){const {x,z}=hole.pin;b.set(x,course.height(x,z)-.5,z);p.done=true;return stop('holed',`Eingelocht mit ${p.strokes} ${p.strokes===1?'Schlag':'Schlägen'}.`,at)}
+ if(e==='holed'){const {x,z}=hole.pin;b.set(x,hole.height(x,z)-.5,z);p.done=true;p.scores[holeIndex]=p.strokes;return stop('holed',`Eingelocht mit ${p.strokes} ${p.strokes===1?'Schlag':'Schlägen'} (${toPar(p.strokes-hole.par)}).`,at)}
  stop('rest','Nächster Schlag.',at);
 }
+
+// Ergebnis gegenüber Par in Worten
+export function toPar(n){return n===0?'Par':n===-1?'Birdie':n===-2?'Eagle':n<-2?`${-n} unter Par`:n===1?'Bogey':n===2?'Doppel-Bogey':`${n} über Par`}
 
 // Ball liegt still: Geräusch, Auswertung, dann ist der Nächste dran.
 function stop(kind,t,at){
@@ -59,38 +80,56 @@ function stop(kind,t,at){
  advance(kind==='rest'&&many()?'':t);
 }
 
+const last=()=>holeIndex>=holeCount()-1;
+const total=p=>p.scores.reduce((s,x)=>s+(x||0),0);
+const parTo=p=>course.holes.reduce((s,h,i)=>s+(p.scores[i]?p.scores[i]-h.par:0),0);
+const sign=n=>n>0?`+${n}`:n<0?`−${-n}`:'±0';
+
 // Zug weitergeben. t = Meldung zum letzten Schlag (kann leer sein).
 export function advance(t=''){
  const n=whoIsNext();
  if(!n){
-  S.roundOver=true;broadcast({t:'turn',all:true});
-  const score=many()?' '+players.map(p=>`${p.name} ${p.strokes}`).join(', ')+'.':'';
-  say(`${t}${score} Tippe auf den roten Knopf für eine neue Runde.`.trim());info();return;
+  // Loch fertig: Scorecard zeigen, mit dem roten Knopf geht es weiter
+  S.roundOver=true;const end=last(),label=end?'Neue Runde':'Nächstes Loch';
+  broadcast({t:'turn',all:true,label});if(!S.host)$('swing').textContent=label;
+  let m;
+  if(end&&holeCount()>1)m=`${t} Runde beendet: ${players.map(p=>`${p.name} ${total(p)} (${sign(parTo(p))})`).join(', ')}. Tippe auf den roten Knopf für eine neue Runde.`;
+  else if(end)m=`${t}${many()?' '+players.map(p=>`${p.name} ${p.strokes}`).join(', ')+'.':''} Tippe auf den roten Knopf für eine neue Runde.`;
+  else m=`${t} Loch ${holeIndex+1} beendet. Tippe auf den roten Knopf für Loch ${holeIndex+2}.`;
+  say(m.trim());info();updateCard();if(holeCount()>1)showCard(true);return;
  }
  const same=n===current;
  takeTurn(n);
  say(many()&&!same?`${t} ${n.name} ist dran.`.trim():t||'Nächster Schlag.');
 }
 
-// n ist am Zug: Golfer wechselt Hemdfarbe, schaut zur Fahne, nimmt seinen Schläger.
+// n ist am Zug: Golfer wechselt Hemdfarbe, schaut zum Ziel, nimmt seinen Schläger.
 export function takeTurn(n){
  setCurrent(n);S.holding=false;S.turn=0;
  setShirt(n.color);face();setClub(n.club);autoClub();
  broadcast({t:'turn',id:n.id,name:n.name,color:css(n.color)});
- info();
+ info();updateCard();
 }
 
-// Alle zurück auf den Abschlag.
-export function newRound(){
+// Loch i beginnen: Welt bauen, alle auf den Abschlag. Wer am letzten Loch am besten war, beginnt (Ehre).
+function startHole(i){
+ buildWorld(course.id,i);
  for(const p of players){p.strokes=0;p.done=false;p.club=4;toTee(p)}
- S.roundOver=false;newWind();
- if(players.length){takeTurn(players[0]);say(many()?`Neue Runde. ${players[0].name} beginnt.`:'Neue Runde.')}
- else info();
+ S.roundOver=false;newWind(theme.wind);hideShot();showCard(false);
+ if(!S.host)$('swing').textContent=S.motion?'Halten und schwingen':'Halten und schlagen';
+ if(!players.length){updateCard();return info()}
+ const prev=i-1,first=prev<0?players[0]:[...players].sort((a,b)=>(a.scores[prev]??99)-(b.scores[prev]??99))[0];
+ takeTurn(first);
+ const head=holeCount()>1?`Loch ${i+1}, Par ${hole.par}, ${Math.round(hole.length??Math.hypot(hole.pin.x-hole.tee.x,hole.pin.z-hole.tee.z))} m.`:'Neue Runde.';
+ say(many()?`${head} ${first.name} beginnt.`:head);
 }
+export function nextHole(){startHole(holeIndex+1)}
+// Neue Runde ab Loch 1, Scorecard leeren.
+export function newRound(){for(const p of players)p.scores=[];startHole(0)}
 
-// Knopf gedrückt (am Bildschirm oder vom Handy gemeldet): Kraft laden oder neue Runde.
+// Knopf gedrückt (am Bildschirm oder vom Handy gemeldet): Kraft laden, nächstes Loch oder neue Runde.
 export function press(){
- if(S.roundOver)return newRound();
+ if(S.roundOver)return last()?newRound():nextHole();
  if(!current||S.flying)return;S.holding=true;S.peak=S.smooth=0;S.remotePeak=0;S.t0=performance.now();
 }
 // Knopf losgelassen: mit Knopfkraft (charge) oder mit gemessenem Schwung p schlagen.
@@ -99,5 +138,6 @@ export function release(isMotion,p,pk,raw){
  if(!S.holding)return;S.holding=false;
  if(!isMotion)return hit(Math.max(.05,S.charge));
  if(pk<60)return say('Zu wenig Schwung. Versuch es nochmal.');
- hit(p,{raw:raw??p});
+ const r=raw??p,o=overswing(r);
+ hit(o.power,{raw:r,spray:o.spray});
 }

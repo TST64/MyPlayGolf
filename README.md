@@ -1,24 +1,53 @@
 # MyPlayGolf
 
-Low-Poly-Golf im Browser. Ein Gerät ist der Bildschirm, ein Handy kann als Schläger verbunden werden (PeerJS).
+Low-Poly-Golf im Browser. Ein Gerät ist der Bildschirm, Handys werden als Schläger verbunden (PeerJS).
 
 ## Spielen
 
 Der Startbildschirm fragt nach der Rolle:
 
-- **Ich bin der Bildschirm:** Platz wählen, dann öffnet sich die Lobby mit Code und Link (`?join=CODE`).
+- **Ich bin der Bildschirm:** Platz wählen, dann öffnet sich die Lobby mit Code, Link (`?join=CODE`) und QR-Code.
   Sobald Spieler da sind, startet „Runde starten“ das Spiel.
-- **Ich bin Spieler:** Code und Namen eingeben, im Warteraum auf den Start warten. Dann ist das Handy der Schläger.
+- **Ich bin Spieler:** QR-Code scannen oder Code und Namen eingeben, im Warteraum auf den Start warten.
+  Dann ist das Handy der Schläger.
 - **Allein spielen:** Platz wählen und direkt auf diesem Gerät spielen.
+
+## Plätze
+
+- **Übungsloch:** ein Par 3 über 135 m mit Teich, Bunker und Wassergraben.
+- **Testplatz, 9 Loch:** Par 35, gut 3,2 km. Gerade Par 4, Doglegs links und rechts, Par 3 über Wasser,
+  Par 5 mit Graben, ein erhöhter Abschlag. Rot-weiße Zielpfosten markieren die Knicke.
+- **Mondbasis:** 3 Löcher, Par 12. Ein Sechstel der Erdschwerkraft und kein Wind, der Ball fliegt etwa sechsmal so weit.
+  Grau-silberner Boden mit Kratern und Felsen, Sternenhimmel, die Erde am Horizont, der Golfer im Raumanzug.
+  Flüge laufen dreimal so schnell ab, sonst dauert ein Wedge-Schlag fast 25 Sekunden.
+
+Der Abschlag ist eine hellere Fläche mit zwei roten Abschlagmarken. Baumkronen bremsen den Ball, große Felsen
+werfen ihn zurück. Das Spiel schlägt zu jedem Schlag einen Schläger vor: den kürzesten, der das Ziel
+(Fahne bzw. Knick der Bahn) mit voller Kraft erreicht.
+
+## Scorecard
+
+Die Scorecard zeigt Par, Schläge je Spieler und Loch, Summe und Ergebnis gegenüber Par
+(Kreis = Birdie, Doppelkreis = Eagle, Quadrat = Bogey, Doppelquadrat = Doppel-Bogey oder mehr).
+Nach jedem Loch erscheint sie am Bildschirm und auf allen Handys; dazwischen öffnet der Knopf „Scorecard“ sie.
+Der rote Knopf führt zum nächsten Loch, nach dem letzten Loch zu einer neuen Runde. Am nächsten Loch beginnt,
+wer am letzten am besten war.
 
 ## Schlagauswertung
 
 Nach jedem Schlag zeigt der Bildschirm (und das Handy des Spielers) eine kurze Auswertung:
 
-- **Schwung** in Prozent des kalibrierten Vollschwungs; über 100 % wird als „zu kräftig“ markiert.
-- **Länge:** wie weit der Ball vor oder hinter der Fahne liegt und welche Kraft mit diesem Schläger,
-  dieser Richtung und diesem Wind richtig gewesen wäre (vorausberechnet). Reicht der Schläger nicht, steht das dabei.
-- **Seite:** Abstand zur Linie Abschlagpunkt–Fahne, aufgeteilt in Wind, Zielrichtung und Gelände.
+- **Schwung** in Prozent des kalibrierten Vollschwungs.
+- **Länge:** wie weit der Ball vor oder hinter dem Ziel liegt und welche Kraft mit diesem Schläger,
+  dieser Richtung und diesem Wind richtig gewesen wäre (vorausberechnet). Ist das Ziel außer Reichweite,
+  steht dort die Weite und was mit voller Kraft möglich gewesen wäre.
+- **Seite:** Abstand zur Linie Abschlagpunkt–Ziel, aufgeteilt in Wind, Zielrichtung, Überschwung und Gelände.
+
+Ziel ist die Fahne, bei Doglegs vor dem Knick der Knick der Bahn.
+
+**Überschwung:** Ein Schwung über 100 % kostet Kontrolle. Was über 100 % liegt, wird abgezogen (115 % wirkt wie 85 %),
+und der Ball wird seitlich verzogen, um gut 0,2° je Prozentpunkt über 100 (bei 115 % etwa 3°), höchstens gut 11°.
+Die Seite ist zufällig, solange der Sensor die Schlagfläche noch nicht erkennt.
 
 ## Sensor-Rohwerte (Schwung-Labor)
 
@@ -49,31 +78,37 @@ Dann http://localhost:8080 öffnen.
 |---|---|
 | `index.html` | Grundgerüst, Bedienelemente, Import von three.js |
 | `css/style.css` | Gestaltung |
-| `js/main.js` | Einstieg und Bildschleife (Kamera, Wind, Vogel, Bäume ausblenden) |
+| `js/main.js` | Einstieg und Bildschleife (Kamera, Wind, Wolken, Vogel, Bäume ausblenden, Schatten) |
 | `js/state.js` | Gemeinsamer Spielzustand `S`, `send()` |
-| `js/util.js` | Kleine Helfer (`$`, Abstand `d`) |
-| `js/scene.js` | three.js-Szene, Kamera, Renderer, Licht, `mesh()` |
-| `js/courses/index.js` | Platzliste, aktiver Platz und Loch, Beschreibung der Platz-Schnittstelle |
-| `js/courses/testplatz.js` | Testplatz: Höhe, Untergrund, Loch, Grenzen, Dekoration |
-| `js/ui/screens.js` | Startbildschirm, Platzwahl, Lobby, Beitreten, Warteraum |
-| `js/world/index.js` | Welt für einen Platz aufbauen, beim Platzwechsel die alte entfernen |
-| `js/world/terrain.js` | Bodennetz aus `course.height` und `course.surface` |
-| `js/world/scenery.js` | Bausteine (Bäume, Büsche, Wasser, Pfähle, Berge), Wolken, Vogel, Fahne |
-
-## Neuen Platz hinzufügen
-
-1. Datei `js/courses/meinplatz.js` anlegen, die ein Objekt wie in `testplatz.js` exportiert
-   (`id`, `name`, `seed`, `ground`, `holes`, `height`, `surface`, `isOut`, `decorate`).
-2. In `js/courses/index.js` importieren und in `COURSES` eintragen.
-| `js/golfer.js` | Golfer-Figur und Animationen |
-| `js/players.js` | Spielerliste (Ball, Farbe, Schläge, Verbindung), wer als Nächstes dran ist |
-| `js/physics.js` | Ballphysik ohne Grafik: Abschlag, Flug, Rollen; `simulate()` rechnet einen Schlag voraus |
+| `js/util.js` | Kleine Helfer (`$`, Abstand `d`, Zufall mit Startwert) |
+| `js/scene.js` | three.js-Szene, Kamera, Renderer, Licht und Schatten, `mesh()`, `applyTheme()` |
+| `js/courses/index.js` | Platzliste, aktiver Platz und aktives Loch, Erd-Thema, Platz-Schnittstelle, `target()` |
+| `js/courses/builder.js` | Lochbaukasten: aus Mittellinie, Fairway, Grün, Bunkern, Wasser und Kratern ein Loch bauen |
+| `js/courses/testplatz.js` | Übungsloch, von Hand gebaut |
+| `js/courses/neunloch.js` | Testplatz mit 9 Löchern |
+| `js/courses/mond.js` | Mondbasis mit eigenem Thema (Schwerkraft, Farben, Himmel) |
+| `js/ui/screens.js` | Startbildschirm, Platzwahl, Lobby mit QR-Code, Beitreten, Warteraum |
+| `js/world/index.js` | Welt für ein Loch aufbauen, beim Wechsel die alte entfernen |
+| `js/world/terrain.js` | Bodennetz aus `hole.height` und `hole.surface`, Kraterebene auf dem Mond |
+| `js/world/scenery.js` | Bausteine (Bäume, Büsche, Felsen, Wasser, Pfähle, Berge), Abschlagmarken, Himmel, Erde, Fahne |
+| `js/golfer.js` | Golfer-Figur, Raumanzug und Animationen |
+| `js/players.js` | Spielerliste (Ball, Farbe, Schläge, Ergebnisse, Verbindung), wer als Nächstes dran ist |
+| `js/physics.js` | Ballphysik ohne Grafik: Abschlag, Flug, Bäume, Felsen, Rollen; `simulate()` und `reach()` |
 | `js/feedback.js` | Auswertung nach jedem Schlag: Schwung, Länge, richtige Kraft, seitliche Abweichung |
-| `js/game.js` | Schlag, Physik, Strafschläge, Einlochen, Spielerwechsel, neue Runde |
-| `js/clubs.js` | Schläger und Schlägerwahl |
+| `js/game.js` | Schlag, Überschwung, Strafschläge, Einlochen, Spielerwechsel, Lochfolge, neue Runde |
+| `js/scorecard.js` | Scorecard: Daten, Tabelle, Versand an die Handys |
+| `js/clubs.js` | Schläger, Schlägerwahl und Schlägervorschlag |
 | `js/hud.js` | Anzeige und Meldungen |
 | `js/swinglab.js` | Schwung-Labor: Sensor-Aufzeichnung, Kennzahlen, Diagramm, Export |
 | `js/input.js` | Schlagknopf, Zielen, Handysensor, Kalibrierung |
 | `js/audio.js` | Geräusche |
 | `js/net.js` | Verbindung Bildschirm und Handys, Nachrichtenprotokoll (oben in der Datei beschrieben) |
 | `js/wind.js` | Wind |
+
+## Neuen Platz hinzufügen
+
+1. Datei `js/courses/meinplatz.js` anlegen, die ein Objekt mit `id`, `name`, `description`, `seed` und `holes`
+   exportiert. Löcher baut man am einfachsten mit `makeHole()` aus `builder.js` (siehe `neunloch.js`);
+   die Parameter sind oben in `builder.js` beschrieben. Ein Loch kann auch von Hand gebaut werden (siehe `testplatz.js`).
+2. Optional `theme` für andere Schwerkraft, Farben oder Himmel (siehe `mond.js` und `THEME` in `courses/index.js`).
+3. In `js/courses/index.js` importieren und in `COURSES` eintragen.

@@ -13,7 +13,8 @@
 //   welcome {id,name,color}    Anmeldung bestätigt
 //   lobby {players,course}     Spielerliste [{name,color,on}] und Platzname, solange die Lobby offen ist
 //   start                      Runde läuft, Handy wechselt zur Schläger-Ansicht
-//   turn {id,name,color}       wer jetzt dran ist; {all:true} = Runde vorbei, jeder darf neu starten
+//   turn {id,name,color}       wer jetzt dran ist; {all:true,label} = Loch vorbei, jeder darf weiterschalten
+//   card {c,show}              Scorecard-Daten (siehe scorecard.js); show = ein- bzw. ausblenden
 //   msg {v}                    Meldungstext
 //   club {v}                   Schläger des Spielers wurde geändert
 //   shot {lines}               Auswertung des eigenen Schlags (Textzeilen)
@@ -27,6 +28,7 @@ import {players,current,addPlayer,removePlayer,online,tell,broadcast,css} from '
 import {course} from './courses/index.js';
 import {show,renderLobby,showWelcome,enterPad} from './ui/screens.js';
 import {renderShot} from './feedback.js';
+import {updateCard,padCard} from './scorecard.js';
 
 const ID='myplaygolf-tst64-';
 export function load(k){try{return localStorage.getItem(k)||''}catch(e){return''}}
@@ -93,10 +95,10 @@ function hello(c,m){
  // Runde läuft schon: direkt ins Spiel
  tell(p,{t:'start'});
  if(!current||(S.roundOver&&!p.done)){S.roundOver=false;takeTurn(p)}  // allein oder alle anderen fertig
- else if(S.roundOver)tell(p,{t:'turn',all:true});
+ else if(S.roundOver)tell(p,{t:'turn',all:true,label:'Weiter'});
  else tell(p,{t:'turn',id:current.id,name:current.name,color:css(current.color)});
  say(`${p.name} ist dabei.${p===current?' Los geht’s!':''}`);
- info();
+ info();updateCard();
 }
 
 // ================= Handy =================
@@ -122,15 +124,16 @@ export function join(code,name){
    if(m.t==='msg')say(m.v);
    if(m.t==='club'){$('club').value=m.v;mark(m.v)}
    if(m.t==='shot')renderShot($('padShot'),m.lines);
-   if(m.t==='turn'){S.myTurn=!!m.all||m.id===S.myId;padTurn(m.name,m.all)}
+   if(m.t==='card')padCard(m.c,m.show);
+   if(m.t==='turn'){S.myTurn=!!m.all||m.id===S.myId;padTurn(m.name,m.all&&(m.label||'Neue Runde'))}
   });
   link.on('close',()=>{if(link!==S.link)return;S.myTurn=false;padTurn('');show('join','Verbindung getrennt. Tippe auf „Verbinden“, um weiterzuspielen.')});
  });
 }
 
-// Schlagknopf am Handy zeigt, ob man dran ist. all = Runde vorbei, jeder darf neu starten.
+// Schlagknopf am Handy zeigt, ob man dran ist. all = Beschriftung, wenn das Loch vorbei ist (jeder darf weiter).
 function padTurn(name,all){
  const sw=$('swing');sw.classList.toggle('wait',!S.myTurn);
- sw.textContent=all?'Neue Runde':S.myTurn?(S.motion?'Halten und schwingen':'Halten und schlagen'):name?`Warte, ${name} ist dran`:'Nicht verbunden';
+ sw.textContent=all?all:S.myTurn?(S.motion?'Halten und schwingen':'Halten und schlagen'):name?`Warte, ${name} ist dran`:'Nicht verbunden';
  if(S.myTurn&&!all)navigator.vibrate&&navigator.vibrate([60,60,60]);
 }

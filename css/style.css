@@ -18,7 +18,7 @@ button{font:bold 18px "Trebuchet MS",sans-serif;border:0;border-radius:6px;min-h
 [hidden]{display:none!important}
 
 /* Bildschirme vor dem Spiel: Karte über der 3D-Ansicht; Spielbedienung so lange ausblenden */
-body:has(#screens:not([hidden])) :is(#ui,#info,#board){display:none}
+body:has(#screens:not([hidden])) :is(#ui,#info,#board,#cardBtn,#scorecard,#shot){display:none}
 .pad body:has(#screens:not([hidden])) #view{display:block}
 #screens{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:16px;overflow:auto;background:color-mix(in srgb,var(--panel) 35%,transparent)}
 #screens section{width:min(440px,100%);background:var(--panel);border-radius:10px;padding:20px;display:grid;gap:12px;box-shadow:0 8px 30px #0005}
@@ -77,3 +77,27 @@ html:not(.pad) #padShot{display:none}
 .pad body{overflow:auto}
 .pad body{justify-content:flex-end}
 .pad #swing{min-height:24vh}
+/* Scorecard: am Bildschirm mittig über dem Platz, am Handy im Bedienfeld */
+#cardBtn{position:absolute;right:12px;bottom:12px;min-height:40px;padding:0 14px;font-size:15px}
+html.pad #cardBtn,html:not(.pad) #padCardBtn{display:none}
+#scorecard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 24px);max-height:calc(100% - 80px);overflow:auto;box-shadow:0 8px 30px #0006;cursor:pointer}
+#padCard{grid-column:1/-1;overflow-x:auto}
+.sc{background:var(--panel);border-radius:8px;padding:10px 12px}
+.sc table{border-collapse:collapse;font-size:16px}
+#padCard table{font-size:13px;width:100%}
+.sc caption{font-weight:bold;text-align:left;padding-bottom:6px}
+.sc th,.sc td{padding:3px 4px;text-align:center;min-width:1.7em}
+.sc th:first-child,.sc td:first-child{text-align:left;white-space:nowrap;padding-right:10px}
+.sc thead th{font-size:.85em;opacity:.75;border-bottom:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+.sc tr.par td{font-size:.85em;opacity:.7}
+.sc .cur{background:color-mix(in srgb,var(--hot) 16%,transparent)}
+.sc tr.me td:first-child{font-weight:bold}
+.sc td i{display:inline-block;width:.75em;height:.75em;border-radius:50%;margin-right:6px;vertical-align:-.05em;box-shadow:0 0 0 1px #0004}
+.sc td b,.sc .key b{display:inline-block;min-width:1.6em;line-height:1.5em;font-weight:normal;border:1.5px solid transparent}
+.sc b.birdie,.sc b.eagle{border-color:var(--ink);border-radius:50%}
+.sc b.bogey,.sc b.double{border-color:var(--ink)}
+.sc b.eagle,.sc b.double{box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--ink)}
+.sc em{opacity:.6}
+.sc .key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;opacity:.8;margin:10px 0 0}
+#screens .card.moon{background:#2b2d34;color:#e9eaee}
+#lobbyQr{position:static;display:block;margin:0 auto;width:200px;height:200px;image-rendering:pixelated;border-radius:6px}

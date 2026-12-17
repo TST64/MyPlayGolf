@@ -5,6 +5,9 @@ import {buildWorld} from '../world/index.js';
 import {addPlayer} from '../players.js';
 import {takeTurn} from '../game.js';
 import {say} from '../hud.js';
+import {theme} from '../courses/index.js';
+import {newWind} from '../wind.js';
+import {updateCard} from '../scorecard.js';
 import {host,startRound,join,load} from '../net.js';
 
 const IDS=['start','course','lobby','join','wait'];
@@ -27,6 +30,7 @@ function courses(){
  $('courseList').replaceChildren(...COURSES.map(c=>{
   const b=document.createElement('button');b.className='card';
   const h=document.createElement('b'),p=document.createElement('small');h.textContent=c.name;p.textContent=c.description||'';
+  if(c.theme?.space)b.classList.add('moon');
   b.append(h,p);b.onclick=()=>chosen(c.id);return b;
  }));
  show('course');
@@ -34,10 +38,10 @@ function courses(){
 $('courseBack').onclick=()=>show('start');
 
 function chosen(id){
- buildWorld(id);
+ buildWorld(id);newWind(theme.wind);
  if(mode==='solo'){
   takeTurn(addPlayer({id:'local',name:'Spieler 1',local:true}));
-  show(null);say('Halte den roten Knopf, um die Kraft zu laden. Loslassen schlägt.');
+  show(null);updateCard();say('Halte den roten Knopf, um die Kraft zu laden. Loslassen schlägt.');
   return;
  }
  // Bildschirm: keine eigenen Knöpfe, gespielt wird mit den Handys
@@ -47,9 +51,24 @@ function chosen(id){
  show('lobby','Verbindung wird vorbereitet …');
  host(code=>{
   $('lobbyCode').textContent=code;
-  $('lobbyLink').textContent=`${location.origin}${location.pathname}?join=${code}`;
+  const url=`${location.origin}${location.pathname}?join=${code}`;
+  $('lobbyLink').textContent=url;qr($('lobbyQr'),url);
   show('lobby','Öffne diese Seite auf den Handys, tippe auf „Ich bin Spieler“ und gib den Code ein.');
  },text=>show('lobby',text));
+}
+
+// QR-Code mit dem Beitreten-Link: Handykamera drauf, Seite öffnet sich mit eingetragenem Code.
+// Die Bibliothek wird erst hier geladen; ohne Internet bleibt es beim Code und Link.
+function qr(canvas,url){
+ const draw=()=>{
+  const q=window.qrcode(0,'M');q.addData(url);q.make();
+  const n=q.getModuleCount(),cell=Math.max(3,Math.floor(220/(n+8))),size=(n+8)*cell,g=canvas.getContext('2d');
+  canvas.width=canvas.height=size;g.fillStyle='#fff';g.fillRect(0,0,size,size);g.fillStyle='#000';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))g.fillRect((c+4)*cell,(r+4)*cell,cell,cell);
+  canvas.hidden=false;
+ };
+ if(window.qrcode)return draw();
+ const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';s.onload=draw;document.head.append(s);
 }
 
 $('startRound').onclick=()=>{startRound();show(null)};

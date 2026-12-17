@@ -2,14 +2,16 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Schwungloch, Low-Poly-Golf</title>
-<meta name="claude:search" content="Ein 3D-Minigolfplatz-Loch im Low-Poly-Stil. Man schwingt das Handy wie einen Schläger oder lädt die Kraft per Knopf, zielt mit Pfeilen und zählt seine Schläge.">
+<meta name="claude:search" content="Low-Poly-Golf im Browser mit Übungsloch, 9-Loch-Platz und Mondplatz. Man schwingt das Handy wie einen Schläger oder lädt die Kraft per Knopf, zielt mit Pfeilen und führt eine Scorecard.">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head><body>
-<div id="view"><div id="info"></div><div id="board" hidden></div><div id="shot" class="shot" hidden></div></div>
+<div id="view"><div id="info"></div><div id="board" hidden></div><div id="shot" class="shot" hidden></div>
+<button id="cardBtn">Scorecard</button><div id="scorecard" class="sc" hidden></div></div>
 <div id="ui">
 <div id="me"></div>
 <div id="padShot" class="shot" hidden></div>
+<div id="padCard" class="sc" hidden></div>
 <div id="msg"></div>
 <div id="bar"><div id="fill"></div></div>
 <div id="clubs"></div>
@@ -32,6 +34,7 @@
  <p id="labNote"></p>
  <textarea id="labText" hidden readonly></textarea>
 </div>
+<button id="padCardBtn" class="small">Scorecard</button>
 <button id="reload" class="small">Hauptmenü</button>
 </div>
 
@@ -51,6 +54,7 @@
  <section id="s-lobby" hidden>
   <h2>Code für die Handys</h2>
   <div id="lobbyCode" class="code">…</div>
+  <canvas id="lobbyQr" hidden aria-label="QR-Code zum Beitreten"></canvas>
   <p id="lobbyLink" class="sub"></p>
   <p class="note"></p>
   <p id="lobbyCourse" class="sub"></p>

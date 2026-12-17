@@ -4,12 +4,14 @@ import {S} from './state.js';
 import {wind} from './wind.js';
 import {CLUBS} from './clubs.js';
 import {players,current,distance,online,broadcast,css} from './players.js';
+import {course,hole,holeIndex} from './courses/index.js';
 
 let lastBoard='';
 export function info(){
  const club=CLUBS[$('club').value],arrow='↑↗→↘↓↙←↖'[((Math.round((Math.atan2(wind.x,-wind.z)-S.aim)/.7854)%8)+8)%8];
- $('info').textContent=!current?`Wind ${Math.round(wind.v)} m/s. Warte auf Spieler …`
-  :`${players.length>1?current.name+': ':''}Wind ${Math.round(wind.v)} m/s ${arrow}, Schläge ${current.strokes}, noch ${Math.round(distance(current))} m, ${club[0]} (${club[2]}°)`;
+ const w=wind.v?`Wind ${Math.round(wind.v)} m/s ${arrow}`:'Kein Wind',at=course.holes.length>1?`Loch ${holeIndex+1}/${course.holes.length}, Par ${hole.par}. `:'';
+ $('info').textContent=!current?`${at}${w}. Warte auf Spieler …`
+  :`${players.length>1?current.name+': ':''}${at}${w}, Schläge ${current.strokes}, noch ${Math.round(distance(current))} m, ${club[0]} (${club[2]}°)`;
  // Liste nur bei mehreren Spielern und nur neu schreiben, wenn sich etwas geändert hat
  const esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
  const html=players.length<2?'':players.map(p=>`<div class="${p===current&&!S.roundOver?'now':''}${online(p)?'':' off'}"><i style="background:${css(p.color)}"></i>${esc(p.name)} <b>${p.strokes}</b>${p.done?' ✓':''}</div>`).join('');

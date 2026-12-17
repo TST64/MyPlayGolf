@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {d} from './util.js';
 import {R} from './state.js';
 import {scene,mesh} from './scene.js';
-import {course,hole} from './courses/index.js';
+import {hole} from './courses/index.js';
 
 // Farben für Hemd, Ball und Punkt in der Liste
 const COLORS=[0x4aa3d8,0xe8503a,0xf2c21b,0x9b4ae8,0x2bb673,0xff8fc8];
@@ -15,10 +15,11 @@ export const players=[];
 export let current=null;
 export function setCurrent(p){current=p}
 
-// p = {id, name, color, ball, strokes, club, last, done, conn, local}
+// p = {id, name, color, ball, strokes, scores, club, last, done, conn, local}
+// strokes = Schläge am aktuellen Loch, scores[i] = Ergebnis an Loch i (fehlt, solange nicht eingelocht)
 export function addPlayer({id,name,conn=null,local=false}){
  const color=COLORS.find(c=>!players.some(p=>p.color===c))??COLORS[players.length%COLORS.length];
- const p={id,name:name||`Spieler ${players.length+1}`,color,conn,local,strokes:0,club:4,done:false,last:null,
+ const p={id,name:name||`Spieler ${players.length+1}`,color,conn,local,strokes:0,scores:[],club:4,done:false,last:null,
   ball:mesh(new THREE.IcosahedronGeometry(R,1),color,0,R,0)};
  toTee(p);players.push(p);return p;
 }
@@ -28,7 +29,7 @@ export function removePlayer(p){
 }
 export const online=p=>p.local||!!(p.conn&&p.conn.open);
 
-export function toTee(p){const {x,z}=hole.tee;p.ball.position.set(x,course.height(x,z)+R,z);p.last={x,y:p.ball.position.y,z}}
+export function toTee(p){const {x,z}=hole.tee;p.ball.position.set(x,hole.height(x,z)+R,z);p.last={x,y:p.ball.position.y,z}}
 export const distance=p=>d(hole.pin,p.ball.position.x,p.ball.position.z);
 
 // Wer ist als Nächstes dran? Wie beim echten Golf: wer am weitesten von der Fahne weg liegt.
@@ -47,5 +48,5 @@ export function broadcast(m){for(const p of players)tell(p,m)}
 const teeSpot=new THREE.Vector3();
 export function focus(){
  if(current)return current.ball.position;
- const {x,z}=hole.tee;return teeSpot.set(x,course.height(x,z)+R,z);
+ const {x,z}=hole.tee;return teeSpot.set(x,hole.height(x,z)+R,z);
 }

@@ -1,4 +1,4 @@
-// Testplatz: ein Loch mit Bunker, Teich und Wassergraben.
+// Übungsloch: ein Loch mit Bunker, Teich und Wassergraben, von Hand gebaut.
 // Reine Daten und Funktionen, kein three.js. Form des Objekts: siehe courses/index.js.
 import {d} from '../util.js';
 
@@ -21,11 +21,11 @@ const H=(x,z)=>Math.max(0,Math.abs(x)-52)*.22*(1+.6*Math.sin(z*.07+x*.09));
 
 export default {
  id:'testplatz',
- name:'Testplatz',
- description:'Ein Loch, 135 m. Teich, Bunker und ein Wassergraben vor dem Grün.',
+ name:'Übungsloch',
+ description:'Ein Loch, Par 3, 135 m. Teich, Bunker und ein Wassergraben vor dem Grün.',
  seed:1,
- ground:{width:200,depth:300,z:-90},
- holes:[{tee:{x:0,z:0},pin}],
+ ground:{x:0,z:-90,width:200,depth:300},
+ holes:[{tee:{x:0,z:0},pin,par:3}],
 
  height:(x,z)=>H(x,z)+G(x,z),
 

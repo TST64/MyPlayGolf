@@ -1,41 +1,76 @@
-// Ballphysik ohne Grafik und Ton: Abschlag, Flug, Aufprall, Rollen.
+// Ballphysik ohne Grafik und Ton: Abschlag, Flug, Bäume und Felsen, Aufprall, Rollen.
 // Das Spiel ruft advanceBall() pro Bild auf; simulate() rechnet einen ganzen Schlag im Voraus durch.
+// Schwerkraft, Rollbremse und Aufprall kommen vom Platz (theme), z. B. Mond.
 import {d} from './util.js';
 import {R} from './state.js';
-import {course,hole} from './courses/index.js';
+import {hole,theme} from './courses/index.js';
 
-const BRAKE={green:3,fairway:6,rough:14,sand:30}; // Rollbremse in m/s²
+const BRAKE={green:3,tee:6,fairway:6,rough:14,sand:30}; // Rollbremse in m/s² auf der Erde
 
 // Startgeschwindigkeit für einen Schlag von b aus. club = [Name, m/s bei 100 %, Loft in Grad]
-export function launch(b,aim,power,club){
- const s=course.surface(b.x,b.z),speed=power*club[1]*(s==='sand'?.55:s==='rough'?.75:1),up=club[2]*Math.PI/180;
+// H = Loch (Standard: das aktive); reach() rechnet auf einer gedachten flachen Bahn.
+export function launch(b,aim,power,club,H=hole){
+ const s=H.surface(b.x,b.z),speed=power*club[1]*(s==='sand'?.55:s==='rough'?.75:1),up=club[2]*Math.PI/180;
  return {x:Math.sin(aim)*Math.cos(up)*speed,y:Math.sin(up)*speed,z:-Math.cos(aim)*Math.cos(up)*speed};
 }
 
+// Hindernisse (Baumkronen, Felsen) in einem 8-m-Raster, damit nur nahe geprüft werden.
+let grid=new Map(),gridFor=null;
+function near(H,x,z){
+ if(gridFor!==H.obstacles){grid=new Map();gridFor=H.obstacles;
+  for(const o of H.obstacles)for(let i=Math.floor((o.x-o.r)/8);i<=Math.floor((o.x+o.r)/8);i++)for(let k=Math.floor((o.z-o.r)/8);k<=Math.floor((o.z+o.r)/8);k++){const key=i+','+k;(grid.get(key)||grid.set(key,[]).get(key)).push(o)}}
+ return grid.get(Math.floor(x/8)+','+Math.floor(z/8))||[];
+}
+// Fliegt der Ball durch eine Krone, bremsen Äste ihn ab; an Felsen prallt er zurück.
+// Liefert 'tree' bzw. 'rock' beim Hineinfliegen (für den Ton), sonst null.
+function obstacle(H,b,v,dt){
+ let o=null;for(const q of near(H,b.x,b.z))if(b.y>q.y0&&b.y<q.y1&&d(q,b.x,b.z)<q.r){o=q;break}
+ const entered=o&&b.obst!==o;b.obst=o;
+ if(!o)return null;
+ if(o.kind==='rock'){
+  if(entered){const nx=b.x-o.x,nz=b.z-o.z,n=Math.hypot(nx,nz)||1,dot=(v.x*nx+v.z*nz)/n;if(dot<0){v.x-=1.6*dot*nx/n;v.z-=1.6*dot*nz/n}v.x*=.6;v.z*=.6}
+  return entered?'rock':null;
+ }
+ const k=Math.exp(-11*dt);v.x*=k;v.z*=k;if(v.y>0)v.y*=k;
+ return entered?'tree':null;
+}
+
 // Ball b mit Geschwindigkeit v um dt Sekunden weiterbewegen (beide werden verändert), w = Wind {x,z}.
-// Ergebnis: null (fliegt/rollt weiter), 'bounce', 'out', 'water', 'holed' oder 'rest'.
-export function advanceBall(b,v,dt,w){
- const G=course.height;
- if(b.y>G(b.x,b.z)+R||v.y>0){v.y-=9.81*dt;v.x+=w.x*.18*dt;v.z+=w.z*.18*dt;b.x+=v.x*dt;b.y+=v.y*dt;b.z+=v.z*dt}
- if(b.y>G(b.x,b.z)+R)return null;
+// Ergebnis: null (fliegt/rollt weiter), 'bounce', 'tree', 'rock', 'out', 'water', 'holed' oder 'rest'.
+export function advanceBall(b,v,dt,w,H=hole){
+ const G=H.height,g=theme.gravity,[up,keep]=theme.bounce||[.35,.65];
+ let ev=null;
+ if(b.y>G(b.x,b.z)+R||v.y>0){v.y-=g*dt;v.x+=w.x*.18*dt;v.z+=w.z*.18*dt;b.x+=v.x*dt;b.y+=v.y*dt;b.z+=v.z*dt;if(H.obstacles.length)ev=obstacle(H,b,v,dt)}
+ if(b.y>G(b.x,b.z)+R)return ev;
  b.y=G(b.x,b.z)+R;
  // Hangabtrieb
- v.x-=(G(b.x+.3,b.z)-G(b.x-.3,b.z))/.6*9.81*dt;v.z-=(G(b.x,b.z+.3)-G(b.x,b.z-.3))/.6*9.81*dt;
- const s=course.surface(b.x,b.z);
- if(course.isOut(b.x,b.z))return'out';
+ v.x-=(G(b.x+.3,b.z)-G(b.x-.3,b.z))/.6*g*dt;v.z-=(G(b.x,b.z+.3)-G(b.x,b.z-.3))/.6*g*dt;
+ const s=H.surface(b.x,b.z);
+ if(H.isOut(b.x,b.z))return'out';
  if(s==='water')return'water';
- if(v.y<-3&&s!=='sand'){v.y*=-.35;v.x*=.65;v.z*=.65;return'bounce'}
- v.y=0;const h=Math.hypot(v.x,v.z),n=Math.max(0,h-BRAKE[s]*dt);
+ if(v.y<-3&&s!=='sand'){v.y*=-up;v.x*=keep;v.z*=keep;return'bounce'}
+ v.y=0;const h=Math.hypot(v.x,v.z),n=Math.max(0,h-BRAKE[s]*(theme.brake??1)*g/9.81*dt);
  if(h){v.x*=n/h;v.z*=n/h}
  b.x+=v.x*dt;b.z+=v.z*dt;b.y=G(b.x,b.z)+R;
- if(d(hole.pin,b.x,b.z)<.7&&n<5)return'holed';
+ if(d(H.pin,b.x,b.z)<.7&&n<5)return'holed';
  if(n<.1)return'rest';
  return null;
 }
 
+// Endet ein Schlag mit diesem Ereignis?
+export const final=e=>e==='out'||e==='water'||e==='holed'||e==='rest';
+
 // Einen Schlag komplett durchrechnen. Liefert {kind,x,z}: wo und wie der Ball zur Ruhe kommt.
-export function simulate(start,aim,power,club,w,dt=1/60){
- const b={x:start.x,y:start.y,z:start.z},v=launch(start,aim,power,club);
- for(let i=0;i<60*60;i++){const e=advanceBall(b,v,dt,w);if(e&&e!=='bounce')return{kind:e,x:b.x,z:b.z}}
+export function simulate(start,aim,power,club,w,dt=1/60,H=hole){
+ const b={x:start.x,y:start.y,z:start.z},v=launch(start,aim,power,club,H);
+ for(let t=0;t<150;t+=dt){const e=advanceBall(b,v,dt,w,H);if(final(e))return{kind:e,x:b.x,z:b.z}}
  return{kind:'rest',x:b.x,z:b.z};
+}
+
+// Gesamtweite eines Schlägers bei voller Kraft auf flachem Fairway ohne Wind, je Platz (Schwerkraft) einmal gerechnet.
+const FLAT={height:()=>0,surface:()=>'fairway',isOut:()=>false,pin:{x:1e9,z:1e9},obstacles:[]};
+let reachFor=null,reachCache=[];
+export function reach(club,i){
+ if(reachFor!==theme){reachFor=theme;reachCache=[]}
+ return reachCache[i]??=-simulate({x:0,y:R,z:0},0,1,club,{x:0,z:0},1/30,FLAT).z;
 }

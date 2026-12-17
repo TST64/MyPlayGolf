@@ -30,8 +30,8 @@ ball3(SKIN,0,0,0,.34,noggin);ball3(0x3a2a20,-.08,.06,0,.34,noggin);
 ball3(SKIN,.34,-.02,0,.075,noggin);
 for(const z of[-.13,.13]){ball3(0x222222,.31,.08,z,.04,noggin);ball3(SKIN,0,0,z*2.6,.08,noggin)}
 limb(V(.31,-.11,-.14),V(.31,-.11,.14),.04,.04,0x3a2a20,noggin);
-ball3(0xffffff,-.02,.2,0,.33,noggin).scale.set(1.05,.6,1.05);
-part(new THREE.CylinderGeometry(.22,.22,.04,20),0xffffff,.3,.23,0,noggin);
+const cap=ball3(0xffffff,-.02,.2,0,.33,noggin);cap.scale.set(1.05,.6,1.05);
+const brim=part(new THREE.CylinderGeometry(.22,.22,.04,20),0xffffff,.3,.23,0,noggin);
 // Arme
 arms.position.set(-1.15,2.4,0);golfer.add(arms);
 const shoulders=[],elbows=[];
@@ -61,9 +61,29 @@ const torso=new THREE.Group();torso.position.set(-1.4,1.45,0);golfer.add(torso);
 for(const o of golfer.children.filter(o=>o!==torso&&!legs.includes(o)))torso.attach(o);
 torso.position.x=-1.65;legs.forEach(l=>l.position.x-=.15);
 
-// Hemdfarbe des Spielers, der gerade dran ist
-const shirt=[];golfer.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===SHIRT)shirt.push(o.material)});
-export function setShirt(c){for(const m of shirt)m.color.setHex(c)}
+// Materialien nach Farbe sammeln: Hemd (Spielerfarbe), Hose, Haut (für den Raumanzug umfärben)
+const mats=c=>{const a=[];golfer.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===c)a.push(o.material)});return a};
+const shirt=mats(SHIRT),pants=mats(PANTS),skin=mats(SKIN);
+
+// Raumanzug für den Mond: Helm mit goldenem Visier, Lebenserhaltung auf dem Rücken, weißer Anzug.
+// Die Spielerfarbe steckt dann im Brustring und im Streifen auf dem Rucksack.
+const suit=new THREE.Group();suit.visible=false;torso.add(suit);
+const helmet=new THREE.Group();helmet.visible=false;noggin.add(helmet);
+helmet.add(mesh(new THREE.SphereGeometry(.52,22,16),0xeef0f3,0,.02,0));
+helmet.add(mesh(new THREE.SphereGeometry(.535,22,16,Math.PI-.95,1.9,.8,1.05),0xd4a017,0,.02,0));
+helmet.children[1].material.emissive.setHex(0x3a2a00);
+helmet.add(mesh(new THREE.TorusGeometry(.4,.06,8,24),0xb8bcc4,0,-.4,0));helmet.children[2].rotation.x=Math.PI/2;
+suit.add(mesh(box(.34,.9,.72),0xdfe2e6,-.62,.55,0));
+const stripe=mesh(box(.36,.14,.74),SHIRT,-.62,.8,0),band=mesh(new THREE.CylinderGeometry(.5,.5,.13,22),SHIRT,.03,.72,0);
+band.rotation.z=-.1;suit.add(stripe,band);
+let color=SHIRT,suited=false;
+export function setShirt(c){color=c;for(const m of shirt)m.color.setHex(suited?0xeef0f3:c);stripe.material.color.setHex(c);band.material.color.setHex(c)}
+export function setSuit(on){
+ suited=!!on;suit.visible=helmet.visible=suited;cap.visible=brim.visible=!suited;
+ for(const m of pants)m.color.setHex(suited?0xd3d6db:PANTS);
+ for(const m of skin)m.color.setHex(suited?0xf2f3f5:SKIN);
+ setShirt(color);
+}
 
 // Schlägerkopf passend zum Schläger (Index in CLUBS) zeigen; loft in Grad.
 export function dress(i,loft){iron.visible=i>1&&i<10;wood.visible=i<2;putterHead.visible=i==10;wood.scale.setScalar(i==0?1.25:1);iron.rotation.x=loft*Math.PI/260}
