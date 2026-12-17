@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Schwungloch, Low-Poly-Golf</title>
+<meta name="claude:search" content="Ein 3D-Minigolfplatz-Loch im Low-Poly-Stil. Man schwingt das Handy wie einen Schläger oder lädt die Kraft per Knopf, zielt mit Pfeilen und zählt seine Schläge.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--panel:#f6fbf3;--ink:#173d2b;--hot:#e8503a;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--panel:#12251c;--ink:#e6f4e4}}
+:root[data-theme="dark"]{--panel:#12251c;--ink:#e6f4e4}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--panel);color:var(--ink);font:16px/1.4 "Trebuchet MS",sans-serif;user-select:none;-webkit-user-select:none}
+#view{flex:1;min-height:0;position:relative}
+canvas{display:block;position:absolute;inset:0}
+#info{position:absolute;left:12px;top:10px;background:var(--panel);padding:6px 12px;border-radius:4px;font-weight:bold}
+#ui{padding:10px 12px;display:grid;grid-template-columns:64px 1fr 64px;gap:8px}
+#msg{grid-column:1/-1;text-align:center;min-height:2.8em}
+#bar{grid-column:1/-1;height:10px;background:#8884}
+#fill{height:100%;width:0;background:var(--hot)}
+button{font:bold 18px "Trebuchet MS",sans-serif;border:0;border-radius:6px;min-height:64px;background:var(--ink);color:var(--panel);touch-action:none}
+#swing{background:var(--hot);color:#fff}
+#sens,#pair,#join{grid-column:1/-1;min-height:40px;font-size:15px}
+#code{grid-column:1/-1;font:bold 24px monospace;min-height:44px;text-align:center}
+.pad #view{display:none}
+.pad body{justify-content:flex-end}
+.pad #swing{min-height:40vh}
+</style></head><body>
+<div id="view"><div id="info"></div></div>
+<div id="ui">
+<div id="msg">Halte den roten Knopf, um die Kraft zu laden. Loslassen schlägt.</div>
+<div id="bar"><div id="fill"></div></div>
+<button id="left" aria-label="Nach links zielen">◀</button>
+<button id="swing">Halten und schlagen</button>
+<button id="right" aria-label="Nach rechts zielen">▶</button>
+<button id="sens">Handyschwung einschalten</button>
+<button id="pair">Dieses Gerät ist der Bildschirm: Handy verbinden</button>
+<input id="code" inputmode="numeric" maxlength="4" placeholder="Code vom Tablet">
+<button id="join">Dieses Gerät ist der Schläger: verbinden</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fd8ee);scene.fog=new THREE.Fog(0x9fd8ee,120,320);
+const cam=new THREE.PerspectiveCamera(60,1,.1,600);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));$('view').prepend(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x4a6b3a,.75));
+const sun=new THREE.DirectionalLight(0xfff0d0,.6);sun.position.set(40,80,20);scene.add(sun);
+const hole={x:8,z:-135},bunker={x:-4,z:-122},pond={x:16,z:-75};
+const d=(a,x,z)=>Math.hypot(a.x-x,a.z-z);
+function surface(x,z){
+ if(d(pond,x,z)<13)return'water';
+ if(d(bunker,x,z)<6)return'sand';
+ if(d(hole,x,z)<12)return'green';
+ return Math.abs(x-hole.x*Math.min(1,Math.max(0,-z/135)))<15&&z>-145&&z<6?'fairway':'rough';
+}
+const colors={water:0x2f8fc4,sand:0xe8d28a,green:0x8fe06a,fairway:0x62b84a,rough:0x3f8a3c};
+let geo=new THREE.PlaneGeometry(200,300,60,90);geo.rotateX(-Math.PI/2);geo.translate(0,0,-90);geo=geo.toNonIndexed();
+const p=geo.attributes.position,col=[];
+for(let i=0;i<p.count;i+=3){
+ const x=(p.getX(i)+p.getX(i+1)+p.getX(i+2))/3,z=(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3;
+ const c=new THREE.Color(colors[surface(x,z)]).multiplyScalar(.93+Math.random()*.12);
+ for(let k=0;k<3;k++)col.push(c.r,c.g,c.b);
+}
+geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();
+scene.add(new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true})));
+function mesh(g,c,x,y,z){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c,flatShading:true}));m.position.set(x,y,z);scene.add(m);return m}
+for(let i=0;i<110;i++){
+ const side=i%2?1:-1,x=side*(24+Math.random()*50),z=20-Math.random()*200,s=.7+Math.random();
+ mesh(new THREE.CylinderGeometry(.5*s,.6*s,3*s,5),0x7a5232,x,1.5*s,z);
+ mesh(new THREE.ConeGeometry(2.8*s,7*s,6),i%3?0x2e6b3a:0x4d8f3f,x,6*s,z);
+}
+for(let i=0;i<9;i++)mesh(new THREE.ConeGeometry(30+Math.random()*25,25+Math.random()*30,5),0x7593a0,-160+i*40,8,-260);
+mesh(new THREE.CircleGeometry(.6,10),0x111111,hole.x,.03,hole.z).rotation.x=-Math.PI/2;
+mesh(new THREE.CylinderGeometry(.1,.1,7,5),0xffffff,hole.x,3.5,hole.z);
+mesh(new THREE.ConeGeometry(1,2.8,3),0xe8503a,hole.x+1.4,6,hole.z).rotation.z=-Math.PI/2;
+const ball=mesh(new THREE.IcosahedronGeometry(.35,0),0xffffff,0,.35,0);
+const line=mesh(new THREE.BoxGeometry(.2,.05,6),0xffffff,0,0,0);
+let v=new THREE.Vector3(),aim=0,strokes=0,flying=false,done=false,last={x:0,z:0},turn=0;
+const putting=()=>d(hole,ball.position.x,ball.position.z)<12;
+function face(){aim=Math.atan2(hole.x-ball.position.x,-(hole.z-ball.position.z))}
+function info(){$('info').textContent=`Schläge ${strokes}, noch ${Math.round(d(hole,ball.position.x,ball.position.z))} m, ${putting()?'Putter':'Eisen'}`}
+let link=null,pad=false;
+function say(t){$('msg').textContent=t;if(link&&!pad&&link.open)link.send({t:'msg',v:t})}
+function hit(power){
+ if(flying||done)return;
+ const s=surface(ball.position.x,ball.position.z),putt=putting();
+ const speed=power*(putt?11:40)*(s==='sand'?.55:s==='rough'?.75:1),up=putt?0:.7;
+ last={x:ball.position.x,z:ball.position.z};
+ v.set(Math.sin(aim)*Math.cos(up),Math.sin(up),-Math.cos(aim)*Math.cos(up)).multiplyScalar(speed);
+ strokes++;flying=true;say(`Kraft ${Math.round(power*100)} %`);
+ navigator.vibrate&&navigator.vibrate(40);
+}
+function step(dt){
+ const b=ball.position;
+ if(b.y>.36||v.y>0){v.y-=9.81*dt;b.addScaledVector(v,dt)}
+ if(b.y<=.35){
+  b.y=.35;const s=surface(b.x,b.z);
+  if(s==='water'){strokes++;b.set(last.x,.35,last.z);stop('Platsch! Ein Strafschlag, zurück zur letzten Stelle.');return}
+  if(v.y<-3&&s!=='sand'){v.y*=-.35;v.x*=.65;v.z*=.65}
+  else{
+   v.y=0;const h=Math.hypot(v.x,v.z),brake={green:3,fairway:6,rough:14,sand:30}[s],n=Math.max(0,h-brake*dt);
+   if(h){v.x*=n/h;v.z*=n/h}
+   b.addScaledVector(v,dt);
+   if(d(hole,b.x,b.z)<.7&&n<5){b.set(hole.x,-.5,hole.z);done=true;stop(`Eingelocht mit ${strokes} Schlägen. Tippe auf den roten Knopf für eine neue Runde.`);return}
+   if(n<.1)stop('Nächster Schlag.');
+  }
+ }
+}
+function stop(t){flying=false;v.set(0,0,0);if(!done)face();say(t);info()}
+let holding=false,charge=0,t0=0,motion=false,peak=0;
+addEventListener('devicemotion',e=>{
+ const r=e.rotationRate;if(!r||r.alpha==null)return;
+ if(holding&&motion)peak=Math.max(peak,Math.hypot(r.alpha,r.beta,r.gamma));
+});
+$('sens').onclick=async()=>{
+ try{
+  if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission&&await DeviceMotionEvent.requestPermission()!=='granted')return say('Sensorzugriff abgelehnt. Der Knopf funktioniert weiterhin.');
+ }catch(e){return say('Der Sensorzugriff ist hier gesperrt. Der Knopf funktioniert weiterhin.')}
+ let got=false;const probe=e=>{if(e.rotationRate&&e.rotationRate.alpha!=null)got=true};
+ addEventListener('devicemotion',probe);
+ setTimeout(()=>{removeEventListener('devicemotion',probe);motion=got;
+  say(got?'Sensor aktiv. Handy gut festhalten, Knopf gedrückt halten, schwingen, loslassen.':'Keine Sensordaten. Hier geht nur der Knopf.');
+  if(got)$('swing').textContent='Halten und schwingen'},800);
+};
+const sw=$('swing');
+let remote=false,remotePeak=0;
+function press(){
+ if(done){ball.position.set(0,.35,0);done=false;strokes=0;face();info();say('Neue Runde.');return}
+ if(flying)return;holding=true;peak=0;remotePeak=0;t0=performance.now();
+}
+function release(isMotion,pk){
+ if(!holding)return;holding=false;
+ if(!isMotion)return hit(Math.max(.05,charge));
+ if(pk<60)return say('Zu wenig Schwung. Versuch es nochmal.');
+ hit(Math.min(1,pk/(putting()?400:900)));
+}
+const send=m=>link&&link.open&&link.send(m);
+sw.onpointerdown=e=>{
+ sw.setPointerCapture(e.pointerId);
+ if(!pad){remote=false;return press()}
+ holding=true;peak=0;send({t:'down',motion});
+};
+sw.onpointerup=()=>{
+ if(!pad)return release(motion,peak);
+ if(holding){holding=false;send({t:'up',motion,peak})}
+};
+sw.onpointercancel=()=>{holding=false;if(pad)send({t:'cancel'})};
+sw.oncontextmenu=e=>e.preventDefault();
+for(const[id,k]of[['left',-1],['right',1]]){
+ const set=v=>pad?send({t:'turn',v}):turn=v;
+ $(id).onpointerdown=()=>set(k);
+ $(id).onpointerup=$(id).onpointerleave=$(id).onpointercancel=()=>set(0);
+}
+const ID='myplaygolf-tst64-';
+$('pair').onclick=()=>{
+ if(!window.Peer)return say('Verbindungsbibliothek nicht geladen.');
+ const code=String(Math.floor(1000+Math.random()*9000)),peer=new Peer(ID+code);
+ say('Verbindung wird vorbereitet …');
+ peer.on('open',()=>say(`Öffne diese Seite auf dem Handy und gib den Code ${code} ein.`));
+ peer.on('error',()=>say('Verbindung fehlgeschlagen. Tippe nochmal auf „Handy verbinden“.'));
+ peer.on('connection',c=>{
+  link=c;
+  c.on('open',()=>{say('Handy verbunden. Los geht’s!');for(const i of['swing','left','right','sens','pair','code','join'])$(i).hidden=true});
+  c.on('data',m=>{
+   if(m.t==='down'){remote=m.motion;press()}
+   if(m.t==='peak')remotePeak=m.v;
+   if(m.t==='up')release(m.motion,m.peak);
+   if(m.t==='cancel')holding=false;
+   if(m.t==='turn')turn=m.v;
+  });
+  c.on('close',()=>{say('Handy getrennt. Lade die Seite neu.');holding=false;turn=0});
+ });
+};
+$('join').onclick=()=>{
+ const code=$('code').value.trim();
+ if(!window.Peer||code.length!==4)return say('Gib den vierstelligen Code vom Tablet ein.');
+ const peer=new Peer();say('Verbinde …');
+ peer.on('error',()=>say('Nicht gefunden. Prüfe den Code.'));
+ peer.on('open',()=>{
+  link=peer.connect(ID+code,{reliable:true});
+  link.on('open',()=>{pad=true;document.documentElement.classList.add('pad');for(const i of['pair','code','join'])$(i).hidden=true;say('Verbunden. Schalte jetzt den Handyschwung ein.')});
+  link.on('data',m=>{if(m.t==='msg')say(m.v)});
+  link.on('close',()=>say('Verbindung getrennt. Lade die Seite neu.'));
+ });
+};
+setInterval(()=>{if(pad&&holding&&motion)send({t:'peak',v:peak})},80);
+function size(){const w=$('view').clientWidth,h=$('view').clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe($('view'));
+let prev=performance.now();
+face();info();
+(function loop(now=prev){
+ const dt=Math.min(.033,(now-prev)/1000);prev=now;
+ if(flying){step(dt);info()}else aim+=turn*dt*.6;
+ if(holding)charge=(remote||motion)?Math.min(1,(remote?remotePeak:peak)/(putting()?400:900)):(1-Math.cos((now-t0)/450))/2;
+ $('fill').style.width=charge*100+'%';
+ const fx=Math.sin(aim),fz=-Math.cos(aim),b=ball.position;
+ cam.position.lerp(new THREE.Vector3(b.x-fx*11,6+b.y*.6,b.z-fz*11),.1);
+ cam.lookAt(b.x+fx*12,b.y*.7,b.z+fz*12);
+ line.visible=!flying&&!done;line.position.set(b.x+fx*5,.1,b.z+fz*5);line.rotation.y=-aim;
+ ren.render(scene,cam);requestAnimationFrame(loop);
+})();
+</script></body></html>
