@@ -11,6 +11,15 @@ Der Startbildschirm fragt nach der Rolle:
 - **Ich bin Spieler:** Code und Namen eingeben, im Warteraum auf den Start warten. Dann ist das Handy der Schläger.
 - **Allein spielen:** Platz wählen und direkt auf diesem Gerät spielen.
 
+## Schlagauswertung
+
+Nach jedem Schlag zeigt der Bildschirm (und das Handy des Spielers) eine kurze Auswertung:
+
+- **Schwung** in Prozent des kalibrierten Vollschwungs; über 100 % wird als „zu kräftig“ markiert.
+- **Länge:** wie weit der Ball vor oder hinter der Fahne liegt und welche Kraft mit diesem Schläger,
+  dieser Richtung und diesem Wind richtig gewesen wäre (vorausberechnet). Reicht der Schläger nicht, steht das dabei.
+- **Seite:** Abstand zur Linie Abschlagpunkt–Fahne, aufgeteilt in Wind, Zielrichtung und Gelände.
+
 ## Mehrere Spieler
 
 Jedes Handy ist ein eigener Spieler mit eigenem Ball. Wer am weitesten von der Fahne entfernt liegt, schlägt als Nächstes.
@@ -51,6 +60,8 @@ Dann http://localhost:8080 öffnen.
 2. In `js/courses/index.js` importieren und in `COURSES` eintragen.
 | `js/golfer.js` | Golfer-Figur und Animationen |
 | `js/players.js` | Spielerliste (Ball, Farbe, Schläge, Verbindung), wer als Nächstes dran ist |
+| `js/physics.js` | Ballphysik ohne Grafik: Abschlag, Flug, Rollen; `simulate()` rechnet einen Schlag voraus |
+| `js/feedback.js` | Auswertung nach jedem Schlag: Schwung, Länge, richtige Kraft, seitliche Abweichung |
 | `js/game.js` | Schlag, Physik, Strafschläge, Einlochen, Spielerwechsel, neue Runde |
 | `js/clubs.js` | Schläger und Schlägerwahl |
 | `js/hud.js` | Anzeige und Meldungen |

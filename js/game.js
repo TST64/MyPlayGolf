@@ -1,8 +1,10 @@
 // Schlag, Flug- und Rollphysik, Strafschläge, Einlochen, Spielerwechsel und neue Runde.
 // Gespielt wird immer mit dem Ball des aktuellen Spielers (players.js).
 import * as THREE from 'three';
-import {$,d} from './util.js';
-import {S,R} from './state.js';
+import {$} from './util.js';
+import {S} from './state.js';
+import {launch,advanceBall} from './physics.js';
+import {analyse,showShot,hideShot} from './feedback.js';
 import {scene} from './scene.js';
 import {course,hole} from './courses/index.js';
 import {players,current,setCurrent,whoIsNext,toTee,broadcast,css} from './players.js';
@@ -22,40 +24,37 @@ export function trace(b){if(path.length<900){path.push(b.clone());trail.geometry
 // Zur Fahne ausrichten.
 export function face(){if(current)S.aim=Math.atan2(hole.pin.x-current.ball.position.x,-(hole.pin.z-current.ball.position.z))}
 
-export function hit(power){
+// swing = {raw} beim Handyschwung (ungekappter Anteil am Vollschwung), sonst null (Knopf)
+let shot=null;
+export function hit(power,swing=null){
  const p=current;if(!p||S.flying||p.done)return;
- const b=p.ball.position,s=course.surface(b.x,b.z),club=CLUBS[$('club').value];
- const speed=power*club[1]*(s==='sand'?.55:s==='rough'?.75:1),up=club[2]*Math.PI/180;
+ const b=p.ball.position,clubIndex=+$('club').value;
  p.last={x:b.x,y:b.y,z:b.z};
- v.set(Math.sin(S.aim)*Math.cos(up),Math.sin(up),-Math.cos(S.aim)*Math.cos(up)).multiplyScalar(speed);
+ shot={start:{...p.last},aim:S.aim,power,clubIndex,wind:{x:wind.x,z:wind.z},swing};
+ const l=launch(b,S.aim,power,CLUBS[clubIndex]);v.set(l.x,l.y,l.z);
  p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];S.swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(`Kraft ${Math.round(power*100)} %`);
+ hideShot();
  navigator.vibrate&&navigator.vibrate(40);
 }
 
 // Ein Physikschritt von dt Sekunden.
 export function step(dt){
- const p=current,b=p.ball.position,G=course.height,pin=hole.pin;
- if(b.y>G(b.x,b.z)+R||v.y>0){v.y-=9.81*dt;v.x+=wind.x*.18*dt;v.z+=wind.z*.18*dt;b.addScaledVector(v,dt)}
- if(b.y<=G(b.x,b.z)+R){
-  b.y=G(b.x,b.z)+R;v.x-=(G(b.x+.3,b.z)-G(b.x-.3,b.z))/.6*9.81*dt;v.z-=(G(b.x,b.z+.3)-G(b.x,b.z-.3))/.6*9.81*dt;const s=course.surface(b.x,b.z);
-  if(course.isOut(b.x,b.z)){p.strokes++;b.set(p.last.x,p.last.y,p.last.z);return stop('out','Im Aus! Ein Strafschlag.')}
-  if(s==='water'){p.strokes++;b.set(p.last.x,p.last.y,p.last.z);return stop('water','Platsch! Ein Strafschlag, zurück zur letzten Stelle.')}
-  if(v.y<-3&&s!=='sand'){noise(250,.1,.4);v.y*=-.35;v.x*=.65;v.z*=.65}
-  else{
-   v.y=0;const h=Math.hypot(v.x,v.z),brake={green:3,fairway:6,rough:14,sand:30}[s],n=Math.max(0,h-brake*dt);
-   if(h){v.x*=n/h;v.z*=n/h}
-   b.addScaledVector(v,dt);b.y=G(b.x,b.z)+R;
-   if(d(pin,b.x,b.z)<.7&&n<5){b.set(pin.x,G(pin.x,pin.z)-.5,pin.z);p.done=true;return stop('holed',`Eingelocht mit ${p.strokes} ${p.strokes===1?'Schlag':'Schlägen'}.`)}
-   if(n<.1)stop('rest','Nächster Schlag.');
-  }
- }
+ const p=current,b=p.ball.position,e=advanceBall(b,v,dt,wind);
+ if(!e)return;
+ if(e==='bounce')return noise(250,.1,.4);
+ const at={x:b.x,z:b.z}; // Ruhe- bzw. Landepunkt für die Auswertung
+ if(e==='out'){p.strokes++;b.set(p.last.x,p.last.y,p.last.z);return stop('out','Im Aus! Ein Strafschlag.',at)}
+ if(e==='water'){p.strokes++;b.set(p.last.x,p.last.y,p.last.z);return stop('water','Platsch! Ein Strafschlag, zurück zur letzten Stelle.',at)}
+ if(e==='holed'){const {x,z}=hole.pin;b.set(x,course.height(x,z)-.5,z);p.done=true;return stop('holed',`Eingelocht mit ${p.strokes} ${p.strokes===1?'Schlag':'Schlägen'}.`,at)}
+ stop('rest','Nächster Schlag.',at);
 }
 
-// Ball liegt still: Geräusch, dann ist der Nächste dran.
-function stop(kind,t){
+// Ball liegt still: Geräusch, Auswertung, dann ist der Nächste dran.
+function stop(kind,t,at){
  if(kind==='water'){noise(700,.7,.8);noise(2000,.4,.4,.1)}
  if(kind==='holed'){tone(500,200,.15,.4);[523,659,784,1047].forEach((f,i)=>tone(f,f,.35,.25,.3+i*.14))}
  S.flying=false;v.set(0,0,0);
+ if(shot){showShot(current,analyse(shot,kind,at));shot=null}
  if(many()&&kind!=='rest')t=`${current.name}: ${t}`;
  advance(kind==='rest'&&many()?'':t);
 }
@@ -95,9 +94,10 @@ export function press(){
  if(!current||S.flying)return;S.holding=true;S.peak=S.smooth=0;S.remotePeak=0;S.t0=performance.now();
 }
 // Knopf losgelassen: mit Knopfkraft (charge) oder mit gemessenem Schwung p schlagen.
-export function release(isMotion,p,pk){
+// raw = Schwung geteilt durch kalibrierten Vollschwung, ungekappt (kann über 1 liegen).
+export function release(isMotion,p,pk,raw){
  if(!S.holding)return;S.holding=false;
  if(!isMotion)return hit(Math.max(.05,S.charge));
  if(pk<60)return say('Zu wenig Schwung. Versuch es nochmal.');
- hit(p);
+ hit(p,{raw:raw??p});
 }

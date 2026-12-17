@@ -50,6 +50,12 @@ body:has(#screens:not([hidden])) :is(#ui,#info,#board){display:none}
 #me{display:none;grid-column:1/-1;text-align:center;font-weight:bold;font-size:20px}
 .pad #me{display:block}
 #swing.wait{opacity:.45}
+/* Schlagauswertung: am Bildschirm unten links über dem Platz, am Handy im Bedienfeld */
+.shot{background:var(--panel);border-radius:6px;padding:8px 12px;font-size:15px;line-height:1.35;border-left:4px solid var(--hot)}
+.shot b{display:block;margin-bottom:2px}
+#shot{position:absolute;left:12px;bottom:12px;max-width:min(420px,calc(100% - 24px))}
+#padShot{grid-column:1/-1}
+html:not(.pad) #padShot{display:none}
 .pad #view{display:none}
 #clubs{display:none;grid-column:1/-1;grid-template-columns:repeat(4,1fr);gap:6px}
 #clubs button{min-height:44px;font-size:14px}

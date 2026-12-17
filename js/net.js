@@ -5,7 +5,7 @@
 //   hello {id,name}            Anmelden bzw. Wiederverbinden (id bleibt im Handy gespeichert)
 //   down {motion}              Schlagknopf gedrückt
 //   peak {v}                   laufende Schwungstärke 0..1 für den Kraftbalken
-//   up {motion,p,peak}         Schlagknopf losgelassen
+//   up {motion,p,peak,raw}     Schlagknopf losgelassen; p = Kraft 0..1, raw = Schwung/Vollschwung ungekappt
 //   cancel                     Schwung abgebrochen
 //   turn {v}                   Zielen: -1 links, 0 stopp, 1 rechts
 //   club {v}                   Schläger gewählt
@@ -16,6 +16,7 @@
 //   turn {id,name,color}       wer jetzt dran ist; {all:true} = Runde vorbei, jeder darf neu starten
 //   msg {v}                    Meldungstext
 //   club {v}                   Schläger des Spielers wurde geändert
+//   shot {lines}               Auswertung des eigenen Schlags (Textzeilen)
 // Eingaben nimmt der Bildschirm nur vom Spieler an, der gerade dran ist.
 import {$} from './util.js';
 import {S,send} from './state.js';
@@ -25,6 +26,7 @@ import {setClub,mark} from './clubs.js';
 import {players,current,addPlayer,removePlayer,online,tell,broadcast,css} from './players.js';
 import {course} from './courses/index.js';
 import {show,renderLobby,showWelcome,enterPad} from './ui/screens.js';
+import {renderShot} from './feedback.js';
 
 const ID='myplaygolf-tst64-';
 export function load(k){try{return localStorage.getItem(k)||''}catch(e){return''}}
@@ -48,7 +50,7 @@ export function host(onCode,onFail){
    if(p!==current&&!(S.roundOver&&m.t==='down'))return;
    if(m.t==='down'){S.remote=m.motion;press()}
    if(m.t==='peak')S.remotePeak=m.v;
-   if(m.t==='up')release(m.motion,m.p,m.peak);
+   if(m.t==='up')release(m.motion,m.p,m.peak,m.raw);
    if(m.t==='cancel')S.holding=false;
    if(m.t==='turn')S.turn=m.v;
    if(m.t==='club'){if(S.flying)tell(p,{t:'club',v:S.shown});else setClub(m.v)}
@@ -119,6 +121,7 @@ export function join(code,name){
    if(m.t==='start')enterPad();
    if(m.t==='msg')say(m.v);
    if(m.t==='club'){$('club').value=m.v;mark(m.v)}
+   if(m.t==='shot')renderShot($('padShot'),m.lines);
    if(m.t==='turn'){S.myTurn=!!m.all||m.id===S.myId;padTurn(m.name,m.all)}
   });
   link.on('close',()=>{if(link!==S.link)return;S.myTurn=false;padTurn('');show('join','Verbindung getrennt. Tippe auf „Verbinden“, um weiterzuspielen.')});

@@ -32,14 +32,15 @@ sw.onpointerdown=e=>{
  sw.setPointerCapture(e.pointerId);
  if(!S.pad){S.remote=false;return press()}
  if(!S.myTurn&&!S.cal)return; // Handy: nur wer dran ist (Kalibrieren geht immer)
+ $('padShot').hidden=true;
  S.holding=true;S.peak=S.smooth=0;send({t:'down',motion:S.motion});
 };
 sw.onpointerup=()=>{
  if(S.cal&&S.holding){S.holding=false;if(S.pad)send({t:'cancel'});
   if(!S.motion||S.peak<60)return say('Kein Schwung erkannt. Tippe nochmal auf Kalibrieren.');
   S.cal=false;S.ref=S.peak;try{localStorage.golfRef=S.ref}catch(e){}return say('Kalibriert: Das ist jetzt 100 %.')}
- if(!S.pad)return release(S.motion,norm(),S.peak);
- if(S.holding){S.holding=false;send({t:'up',motion:S.motion,p:norm(),peak:S.peak})}
+ if(!S.pad)return release(S.motion,norm(),S.peak,S.peak/S.ref);
+ if(S.holding){S.holding=false;send({t:'up',motion:S.motion,p:norm(),peak:S.peak,raw:S.peak/S.ref})}
 };
 sw.onpointercancel=()=>{S.holding=false;if(S.pad)send({t:'cancel'})};
 sw.oncontextmenu=e=>e.preventDefault();
