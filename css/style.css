@@ -15,6 +15,17 @@ button{font:bold 18px "Trebuchet MS",sans-serif;border:0;border-radius:6px;min-h
 #swing{background:var(--hot);color:#fff}
 #sens,#pair,#join{grid-column:1/-1;min-height:40px;font-size:15px}
 #code{grid-column:1/-1;font:bold 24px monospace;min-height:44px;text-align:center}
+#name{grid-column:1/-1;font:bold 20px "Trebuchet MS",sans-serif;min-height:44px;text-align:center}
+[hidden]{display:none!important}
+#board{position:absolute;right:12px;top:10px;background:var(--panel);padding:6px 12px;border-radius:4px;font-size:15px}
+#board div{padding:1px 0}
+#board .now{font-weight:bold}
+#board .now::after{content:" ◀"}
+#board .off{opacity:.45}
+#board i,#me i{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:6px;vertical-align:-.05em;box-shadow:0 0 0 1px #0004}
+#me{display:none;grid-column:1/-1;text-align:center;font-weight:bold;font-size:20px}
+.pad #me{display:block}
+#swing.wait{opacity:.45}
 .pad #view{display:none}
 #clubs{display:none;grid-column:1/-1;grid-template-columns:repeat(4,1fr);gap:6px}
 #clubs button{min-height:44px;font-size:14px}

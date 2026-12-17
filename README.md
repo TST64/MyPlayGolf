@@ -2,6 +2,13 @@
 
 Low-Poly-Golf im Browser. Ein Gerät ist der Bildschirm, ein Handy kann als Schläger verbunden werden (PeerJS).
 
+## Mehrere Spieler
+
+Ein Gerät tippt auf „Handy verbinden“ und wird zum Bildschirm. Jedes Handy gibt den Code und einen Namen ein
+und ist damit ein eigener Spieler mit eigenem Ball. Wer am weitesten von der Fahne entfernt liegt, schlägt als Nächstes.
+Spieler können jederzeit dazukommen. Ein Handy, das die Verbindung verliert, bekommt nach „Neu laden“ und erneutem
+Verbinden seinen Ball zurück (die Spieler-ID bleibt im Handy gespeichert).
+
 ## Lokal starten
 
 Die Seite nutzt ES-Module und muss deshalb über einen Webserver laufen (nicht per Doppelklick als `file://`):
@@ -33,10 +40,11 @@ Dann http://localhost:8080 öffnen.
    (`id`, `name`, `seed`, `ground`, `holes`, `height`, `surface`, `isOut`, `decorate`).
 2. In `js/courses/index.js` importieren und in `COURSES` eintragen.
 | `js/golfer.js` | Golfer-Figur und Animationen |
-| `js/game.js` | Ball, Schlag, Physik, Strafschläge, Einlochen |
+| `js/players.js` | Spielerliste (Ball, Farbe, Schläge, Verbindung), wer als Nächstes dran ist |
+| `js/game.js` | Schlag, Physik, Strafschläge, Einlochen, Spielerwechsel, neue Runde |
 | `js/clubs.js` | Schläger und Schlägerwahl |
 | `js/hud.js` | Anzeige und Meldungen |
 | `js/input.js` | Schlagknopf, Zielen, Handysensor, Kalibrierung |
 | `js/audio.js` | Geräusche |
-| `js/net.js` | Verbindung Bildschirm und Handy |
+| `js/net.js` | Verbindung Bildschirm und Handys, Nachrichtenprotokoll (oben in der Datei beschrieben) |
 | `js/wind.js` | Wind |

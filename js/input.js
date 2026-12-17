@@ -23,7 +23,7 @@ $('sens').onclick=async()=>{
  addEventListener('devicemotion',probe);
  setTimeout(()=>{removeEventListener('devicemotion',probe);S.motion=got;$('sens').hidden=got;
   say(got?'Sensor aktiv. Handy gut festhalten, Knopf gedrückt halten, schwingen, loslassen.':'Keine Sensordaten. Hier geht nur der Knopf.');
-  if(got)$('swing').textContent='Halten und schwingen'},800);
+  if(got&&(!S.pad||S.myTurn))$('swing').textContent='Halten und schwingen'},800);
 };
 
 // Schlagknopf: am Bildschirm direkt spielen, am Handy an den Bildschirm melden.
@@ -31,6 +31,7 @@ const sw=$('swing');
 sw.onpointerdown=e=>{
  sw.setPointerCapture(e.pointerId);
  if(!S.pad){S.remote=false;return press()}
+ if(!S.myTurn&&!S.cal)return; // Handy: nur wer dran ist (Kalibrieren geht immer)
  S.holding=true;S.peak=S.smooth=0;send({t:'down',motion:S.motion});
 };
 sw.onpointerup=()=>{
@@ -44,7 +45,7 @@ sw.onpointercancel=()=>{S.holding=false;if(S.pad)send({t:'cancel'})};
 sw.oncontextmenu=e=>e.preventDefault();
 
 for(const[id,k]of[['left',-1],['right',1]]){
- const set=v=>S.pad?send({t:'turn',v}):S.turn=v;
+ const set=v=>S.pad?S.myTurn&&send({t:'turn',v}):S.turn=v;
  $(id).onpointerdown=()=>set(k);
  $(id).onpointerup=$(id).onpointerleave=$(id).onpointercancel=()=>set(0);
 }

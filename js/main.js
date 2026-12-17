@@ -8,7 +8,8 @@ import {wind} from './wind.js';
 import {buildTerrain} from './world/terrain.js';
 import {buildScenery,trees,clouds,bird,wings,flag,wave} from './world/scenery.js';
 import {updateGolfer} from './golfer.js';
-import {ball,face,step,trace,toTee} from './game.js';
+import {step,trace,takeTurn} from './game.js';
+import {addPlayer,focus,current} from './players.js';
 import {mark} from './clubs.js';
 import {info} from './hud.js';
 import {norm} from './input.js';
@@ -25,17 +26,19 @@ loadCourse('testplatz');
 {const rng=seeded(course.seed);buildTerrain(course,rng);buildScenery(course,hole,rng)}
 
 let prev=performance.now();
-toTee();face();info();mark(4);
+// Ohne Handy spielt ein Spieler direkt an diesem Gerät. Wird das Gerät zum Bildschirm für Handys,
+// ersetzt net.js ihn durch die verbundenen Spieler.
+takeTurn(addPlayer({id:'local',name:'Spieler 1',local:true}));mark(4);
 (function loop(now=prev){
  const dt=Math.min(.033,(now-prev)/1000);prev=now;
  if(S.flying){if(now-S.swingAt>180){step(dt);info()}}else S.aim+=S.turn*dt*.6;
  if(S.holding)S.charge=(S.remote||S.motion)?(S.remote?S.remotePeak:norm()):(1-Math.cos((now-S.t0)/450))/2;
  $('fill').style.width=S.charge*100+'%';
- const fx=Math.sin(S.aim),fz=-Math.cos(S.aim),b=ball.position;
+ const fx=Math.sin(S.aim),fz=-Math.cos(S.aim),b=focus();
  // Kamera hinter dem Ball
  cam.position.lerp(new THREE.Vector3(b.x-fx*11,6+b.y*.25,b.z-fz*11),.1);
  cam.lookAt(b.x+fx*12,b.y*.85,b.z+fz*12);
- aimLine.visible=!S.flying&&!S.done;aimLine.position.set(b.x+fx*5,b.y+.3,b.z+fz*5);aimLine.rotation.y=-S.aim;
+ aimLine.visible=!S.flying&&!S.roundOver&&!!current;aimLine.position.set(b.x+fx*5,b.y+.3,b.z+fz*5);aimLine.rotation.y=-S.aim;
  // Wind: Bäume, Fahne, Wolken
  const sec=now/1000,wa=Math.atan2(-wind.z,wind.x);
  trees.forEach((g,i)=>{const k=wind.v*.008*(.6+Math.sin(sec*1.8+i));g.rotation.z=-k*wind.x/wind.v;g.rotation.x=k*wind.z/wind.v});

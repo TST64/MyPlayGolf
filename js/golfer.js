@@ -61,13 +61,17 @@ const torso=new THREE.Group();torso.position.set(-1.4,1.45,0);golfer.add(torso);
 for(const o of golfer.children.filter(o=>o!==torso&&!legs.includes(o)))torso.attach(o);
 torso.position.x=-1.65;legs.forEach(l=>l.position.x-=.15);
 
+// Hemdfarbe des Spielers, der gerade dran ist
+const shirt=[];golfer.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===SHIRT)shirt.push(o.material)});
+export function setShirt(c){for(const m of shirt)m.color.setHex(c)}
+
 // Schlägerkopf passend zum Schläger (Index in CLUBS) zeigen; loft in Grad.
 export function dress(i,loft){iron.visible=i>1&&i<10;wood.visible=i<2;putterHead.visible=i==10;wood.scale.setScalar(i==0?1.25:1);iron.rotation.x=loft*Math.PI/260}
 
 let baseY=0,swing=0;
 // Pro Bild aufrufen: stellt den Golfer an den Ball b und animiert ihn.
 export function updateGolfer(now,sec,b){
- if(!S.flying&&!S.done){golfer.position.set(b.x,b.y-R,b.z);baseY=b.y-R;golfer.rotation.y=-S.aim}
+ if(!S.flying&&!S.roundOver){golfer.position.set(b.x,b.y-R,b.z);baseY=b.y-R;golfer.rotation.y=-S.aim}
  const t=now-S.swingAt,p=S.swingPow;let aimS=0,k=.08;
  if(S.holding){aimS=-S.charge;k=.14}
  else if(t<180){aimS=-p+p*(t/180)**2;k=1}

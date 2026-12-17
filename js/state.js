@@ -1,15 +1,18 @@
-// Gemeinsamer, veränderlicher Spielzustand. Module lesen und schreiben S.xyz direkt.
+// Gemeinsamer, veränderlicher Zustand dieses Geräts. Module lesen und schreiben S.xyz direkt.
+// Spielerbezogenes (Schläge, Ball, Schläger) steht in players.js.
 export const R=.15; // Ballradius in Metern
 
 export const S={
- // Spiel
- aim:0,strokes:0,flying:false,done:false,last:{x:0,z:0},turn:0,
+ // Spiel: Zielrichtung, Drehen per Pfeil, Ball fliegt, Runde vorbei
+ aim:0,turn:0,flying:false,roundOver:false,
  // Animation des Golfers
  swingAt:-1e9,swingPow:0,changeAt:-1e9,shown:4,
  // Eingabe und Schwung
  holding:false,charge:0,t0:0,motion:false,peak:0,smooth:0,remote:false,remotePeak:0,cal:false,ref:900,
- // Verbindung: link ist die PeerJS-Verbindung, pad=true heißt „dieses Gerät ist der Schläger“
- link:null,pad:false,
+ // Verbindung. Bildschirm: host=true, Verbindungen hängen an den Spielern.
+ // Handy: pad=true, link = Verbindung zum Bildschirm, myId = eigene Spieler-ID, myTurn = ich bin dran.
+ host:false,pad:false,link:null,myId:'',myTurn:false,
 };
 
+// Handy -> Bildschirm
 export const send=m=>S.link&&S.link.open&&S.link.send(m);

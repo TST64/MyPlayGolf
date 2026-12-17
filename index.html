@@ -6,8 +6,9 @@
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head><body>
-<div id="view"><div id="info"></div></div>
+<div id="view"><div id="info"></div><div id="board" hidden></div></div>
 <div id="ui">
+<div id="me"></div>
 <div id="msg">Halte den roten Knopf, um die Kraft zu laden. Loslassen schlägt.</div>
 <div id="bar"><div id="fill"></div></div>
 <div id="clubs"></div>
@@ -18,7 +19,8 @@
 <button id="cal" style="grid-column:1/-1;min-height:40px;font-size:15px">Vollschwung kalibrieren</button>
 <button id="sens">Handyschwung einschalten</button>
 <button id="pair">Dieses Gerät ist der Bildschirm: Handy verbinden</button>
-<input id="code" inputmode="numeric" maxlength="4" placeholder="Code vom Tablet">
+<input id="code" inputmode="numeric" maxlength="4" placeholder="Code vom Bildschirm">
+<input id="name" maxlength="16" placeholder="Dein Name" autocomplete="nickname">
 <button id="join">Dieses Gerät ist der Schläger: verbinden</button>
 <button id="reload" style="grid-column:1/-1;min-height:36px;font-size:14px">Neu laden</button>
 </div>
