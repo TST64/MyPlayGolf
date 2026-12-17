@@ -22,6 +22,7 @@ const H=(x,z)=>Math.max(0,Math.abs(x)-52)*.22*(1+.6*Math.sin(z*.07+x*.09));
 export default {
  id:'testplatz',
  name:'Testplatz',
+ description:'Ein Loch, 135 m. Teich, Bunker und ein Wassergraben vor dem Grün.',
  seed:1,
  ground:{width:200,depth:300,z:-90},
  holes:[{tee:{x:0,z:0},pin}],

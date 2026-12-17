@@ -33,6 +33,8 @@ const kit={
 function water(g,x,z){const m=mesh(g,0x2f8fc4,x,-.25,z);m.rotation.x=-Math.PI/2;m.material.transparent=true;m.material.opacity=.8}
 
 export function buildScenery(course,hole,rng){
+ // Reste eines vorher gebauten Platzes vergessen (world/index.js entfernt sie aus der Szene)
+ trees.length=clouds.length=wings.length=0;bird.clear();flag.clear();
  course.decorate({...kit,rng});
 
  for(let i=0;i<12;i++){

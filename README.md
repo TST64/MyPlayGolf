@@ -2,12 +2,20 @@
 
 Low-Poly-Golf im Browser. Ein Gerät ist der Bildschirm, ein Handy kann als Schläger verbunden werden (PeerJS).
 
+## Spielen
+
+Der Startbildschirm fragt nach der Rolle:
+
+- **Ich bin der Bildschirm:** Platz wählen, dann öffnet sich die Lobby mit Code und Link (`?join=CODE`).
+  Sobald Spieler da sind, startet „Runde starten“ das Spiel.
+- **Ich bin Spieler:** Code und Namen eingeben, im Warteraum auf den Start warten. Dann ist das Handy der Schläger.
+- **Allein spielen:** Platz wählen und direkt auf diesem Gerät spielen.
+
 ## Mehrere Spieler
 
-Ein Gerät tippt auf „Handy verbinden“ und wird zum Bildschirm. Jedes Handy gibt den Code und einen Namen ein
-und ist damit ein eigener Spieler mit eigenem Ball. Wer am weitesten von der Fahne entfernt liegt, schlägt als Nächstes.
-Spieler können jederzeit dazukommen. Ein Handy, das die Verbindung verliert, bekommt nach „Neu laden“ und erneutem
-Verbinden seinen Ball zurück (die Spieler-ID bleibt im Handy gespeichert).
+Jedes Handy ist ein eigener Spieler mit eigenem Ball. Wer am weitesten von der Fahne entfernt liegt, schlägt als Nächstes.
+Spieler können auch während der Runde dazukommen. Ein Handy, das die Verbindung verliert, landet wieder auf
+„Mitspielen“ und bekommt nach „Verbinden“ seinen Ball zurück (die Spieler-ID bleibt im Handy gespeichert).
 
 ## Lokal starten
 
@@ -31,6 +39,8 @@ Dann http://localhost:8080 öffnen.
 | `js/scene.js` | three.js-Szene, Kamera, Renderer, Licht, `mesh()` |
 | `js/courses/index.js` | Platzliste, aktiver Platz und Loch, Beschreibung der Platz-Schnittstelle |
 | `js/courses/testplatz.js` | Testplatz: Höhe, Untergrund, Loch, Grenzen, Dekoration |
+| `js/ui/screens.js` | Startbildschirm, Platzwahl, Lobby, Beitreten, Warteraum |
+| `js/world/index.js` | Welt für einen Platz aufbauen, beim Platzwechsel die alte entfernen |
 | `js/world/terrain.js` | Bodennetz aus `course.height` und `course.surface` |
 | `js/world/scenery.js` | Bausteine (Bäume, Büsche, Wasser, Pfähle, Berge), Wolken, Vogel, Fahne |
 

@@ -9,20 +9,55 @@
 <div id="view"><div id="info"></div><div id="board" hidden></div></div>
 <div id="ui">
 <div id="me"></div>
-<div id="msg">Halte den roten Knopf, um die Kraft zu laden. Loslassen schlägt.</div>
+<div id="msg"></div>
 <div id="bar"><div id="fill"></div></div>
 <div id="clubs"></div>
-<select id="club" style="grid-column:1/-1;min-height:44px;font-size:18px" aria-label="Schläger"></select>
+<select id="club" aria-label="Schläger"></select>
 <button id="left" aria-label="Nach links zielen">◀</button>
 <button id="swing">Halten und schlagen</button>
 <button id="right" aria-label="Nach rechts zielen">▶</button>
-<button id="cal" style="grid-column:1/-1;min-height:40px;font-size:15px">Vollschwung kalibrieren</button>
-<button id="sens">Handyschwung einschalten</button>
-<button id="pair">Dieses Gerät ist der Bildschirm: Handy verbinden</button>
-<input id="code" inputmode="numeric" maxlength="4" placeholder="Code vom Bildschirm">
-<input id="name" maxlength="16" placeholder="Dein Name" autocomplete="nickname">
-<button id="join">Dieses Gerät ist der Schläger: verbinden</button>
-<button id="reload" style="grid-column:1/-1;min-height:36px;font-size:14px">Neu laden</button>
+<button id="cal" class="small">Vollschwung kalibrieren</button>
+<button id="sens" class="small">Handyschwung einschalten</button>
+<button id="reload" class="small">Hauptmenü</button>
+</div>
+
+<div id="screens" hidden>
+ <section id="s-start" hidden>
+  <h1>Schwungloch</h1>
+  <p class="sub">Low-Poly-Golf. Das Handy ist der Schläger.</p>
+  <button id="goHost" class="card"><b>Ich bin der Bildschirm</b><small>Tablet, Laptop oder Fernseher zeigt den Platz. Die Spieler schlagen mit ihren Handys.</small></button>
+  <button id="goJoin" class="card"><b>Ich bin Spieler</b><small>Mit dem Handy bei einem Bildschirm mitspielen.</small></button>
+  <button id="goSolo" class="card"><b>Allein spielen</b><small>Alles auf diesem Gerät.</small></button>
+ </section>
+ <section id="s-course" hidden>
+  <h2>Platz wählen</h2>
+  <div id="courseList"></div>
+  <button id="courseBack" class="link">Zurück</button>
+ </section>
+ <section id="s-lobby" hidden>
+  <h2>Code für die Handys</h2>
+  <div id="lobbyCode" class="code">…</div>
+  <p id="lobbyLink" class="sub"></p>
+  <p class="note"></p>
+  <p id="lobbyCourse" class="sub"></p>
+  <ul id="lobbyList" class="players"></ul>
+  <button id="startRound" class="primary" disabled>Runde starten</button>
+  <button id="lobbyCancel" class="link">Abbrechen</button>
+ </section>
+ <section id="s-join" hidden>
+  <h2>Mitspielen</h2>
+  <input id="code" inputmode="numeric" maxlength="4" placeholder="Code vom Bildschirm" aria-label="Code vom Bildschirm">
+  <input id="name" maxlength="16" placeholder="Dein Name" autocomplete="nickname" aria-label="Dein Name">
+  <p class="note"></p>
+  <button id="joinBtn" class="primary">Verbinden</button>
+  <button id="joinBack" class="link">Zurück</button>
+ </section>
+ <section id="s-wait" hidden>
+  <h2 id="waitMe"></h2>
+  <p class="note"></p>
+  <p id="waitCourse" class="sub"></p>
+  <ul id="waitList" class="players"></ul>
+ </section>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script type="module" src="js/main.js"></script>

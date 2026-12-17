@@ -1,34 +1,33 @@
 // Einstieg: lädt alle Teile und betreibt die Bildschleife.
 import * as THREE from 'three';
-import {$,seeded} from './util.js';
+import {$} from './util.js';
 import {S} from './state.js';
 import {scene,cam,ren,mesh} from './scene.js';
-import {course,hole,loadCourse} from './courses/index.js';
+import {course,hole,COURSES} from './courses/index.js';
 import {wind} from './wind.js';
-import {buildTerrain} from './world/terrain.js';
-import {buildScenery,trees,clouds,bird,wings,flag,wave} from './world/scenery.js';
+import {buildWorld} from './world/index.js';
+import {trees,clouds,bird,wings,flag,wave} from './world/scenery.js';
 import {updateGolfer} from './golfer.js';
-import {step,trace,takeTurn} from './game.js';
-import {addPlayer,focus,current} from './players.js';
+import {step,trace} from './game.js';
+import {focus,current} from './players.js';
 import {mark} from './clubs.js';
 import {info} from './hud.js';
 import {norm} from './input.js';
 import {windSound} from './audio.js';
-import './net.js';
+import {boot} from './ui/screens.js';
 
 // Ziellinie vor dem Ball
 const aimLine=mesh(new THREE.BoxGeometry(.2,.05,6),0xffffff,0,0,0);
 
-$('reload').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
+$('reload').onclick=()=>location.replace(location.pathname);
 
-// Platz laden und aufbauen. Später wählt der Splash-Screen den Platz aus.
-loadCourse('testplatz');
-{const rng=seeded(course.seed);buildTerrain(course,rng);buildScenery(course,hole,rng)}
+// Der erste Platz steht als Hintergrund hinter dem Startbildschirm; die Platzwahl kann ihn austauschen.
+buildWorld(COURSES[0].id);
+S.aim=Math.atan2(hole.pin.x-hole.tee.x,-(hole.pin.z-hole.tee.z));
+mark(4);info();
+boot();
 
 let prev=performance.now();
-// Ohne Handy spielt ein Spieler direkt an diesem Gerät. Wird das Gerät zum Bildschirm für Handys,
-// ersetzt net.js ihn durch die verbundenen Spieler.
-takeTurn(addPlayer({id:'local',name:'Spieler 1',local:true}));mark(4);
 (function loop(now=prev){
  const dt=Math.min(.033,(now-prev)/1000);prev=now;
  if(S.flying){if(now-S.swingAt>180){step(dt);info()}}else S.aim+=S.turn*dt*.6;

@@ -11,7 +11,8 @@ export const S={
  holding:false,charge:0,t0:0,motion:false,peak:0,smooth:0,remote:false,remotePeak:0,cal:false,ref:900,
  // Verbindung. Bildschirm: host=true, Verbindungen hängen an den Spielern.
  // Handy: pad=true, link = Verbindung zum Bildschirm, myId = eigene Spieler-ID, myTurn = ich bin dran.
- host:false,pad:false,link:null,myId:'',myTurn:false,
+ // lobby=true: Bildschirm sammelt noch Spieler, die Runde hat nicht begonnen.
+ host:false,lobby:false,pad:false,link:null,myId:'',myTurn:false,
 };
 
 // Handy -> Bildschirm
