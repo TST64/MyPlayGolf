@@ -29,6 +29,7 @@ button{font:bold 18px "Trebuchet MS",sans-serif;border:0;border-radius:6px;min-h
 <div id="ui">
 <div id="msg">Halte den roten Knopf, um die Kraft zu laden. Loslassen schlägt.</div>
 <div id="bar"><div id="fill"></div></div>
+<select id="club" style="grid-column:1/-1;min-height:44px;font-size:18px" aria-label="Schläger"></select>
 <button id="left" aria-label="Nach links zielen">◀</button>
 <button id="swing">Halten und schlagen</button>
 <button id="right" aria-label="Nach rechts zielen">▶</button>
@@ -101,13 +102,17 @@ arms.position.set(-1.1,2.35,0);golfer.add(arms);
 const tilt=Math.atan2(1.1,2.1);
 for(const z of[-.3,.3])part(box(.18,1.2,.18),0xf0c098,.28,-.53,z*.5,arms).rotation.set(z*.5,0,tilt);
 part(box(.07,1.5,.07),0xcccccc,.8,-1.53,0,arms).rotation.z=tilt;
-part(box(.3,.2,.5),0x333333,1.13,-2.15,0,arms);
+const head=part(box(.3,.2,.5),0x333333,1.13,-2.15,0,arms);
+const bag=new THREE.Group();bag.position.set(-1.95,2,0);bag.rotation.x=.35;golfer.add(bag);
+part(new THREE.CylinderGeometry(.3,.24,1.7,12),0x1f5fa8,0,0,0,bag);
+part(new THREE.CylinderGeometry(.33,.33,.15,12),0xffffff,0,.85,0,bag);
+for(let i=0;i<5;i++){const x=(i%2-.5)*.2,z=(i-2)*.1;part(box(.05,.8,.05),0xcccccc,x,1.2,z,bag);part(box(.14,.16,.22),i<2?0x8b1e1e:0x555555,x,1.65,z,bag)}
 let swingAt=-1e9,swingPow=0;
 let v=new THREE.Vector3(),aim=0,strokes=0,flying=false,done=false,last={x:0,z:0},turn=0;
-const putting=()=>d(hole,ball.position.x,ball.position.z)<12;
+const putting=()=>+$('club').value===8;
 function face(){aim=Math.atan2(hole.x-ball.position.x,-(hole.z-ball.position.z))}
 function info(){const arrow='↑↗→↘↓↙←↖'[((Math.round((Math.atan2(wind.x,-wind.z)-aim)/.7854)%8)+8)%8];
-$('info').textContent=`Wind ${Math.round(wind.v)} m/s ${arrow}, Schläge ${strokes}, noch ${Math.round(d(hole,ball.position.x,ball.position.z))} m, ${putting()?'Putter':'Eisen'}`}
+$('info').textContent=`Wind ${Math.round(wind.v)} m/s ${arrow}, Schläge ${strokes}, noch ${Math.round(d(hole,ball.position.x,ball.position.z))} m, ${CLUBS[$('club').value][0]}`}
 let link=null,pad=false;
 function say(t){$('msg').textContent=t;if(link&&!pad&&link.open)link.send({t:'msg',v:t})}
 let ac=null,windGain,noiseBuf;
@@ -118,16 +123,27 @@ function audio(){
  const data=noiseBuf.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
  windGain=ac.createGain();windGain.gain.value=0;windGain.connect(ac.destination);
  const src=ac.createBufferSource(),f=ac.createBiquadFilter();src.buffer=noiseBuf;src.loop=true;f.frequency.value=400;src.connect(f).connect(windGain);src.start();
- setInterval(()=>{if(pad||Math.random()<.5)return;const n=2+Math.random()*3|0,base=2500+Math.random()*1500;for(let i=0;i<n;i++)tone(base,base*1.3,.08,.05,i*.13)},2500);
+ setInterval(()=>{if(pad||Math.random()<.5)return;const n=2+Math.random()*3|0,base=2500+Math.random()*1500;for(let i=0;i<n;i++)chirp(base,i*.14)},2500);
 }
 addEventListener('pointerdown',audio);
 function env(node,vol,len,delay){const g=ac.createGain(),t=ac.currentTime+delay;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);node.connect(g).connect(ac.destination);node.start(t);node.stop(t+len)}
 function tone(from,to,len,vol,delay=0){if(!ac||pad)return;const o=ac.createOscillator(),t=ac.currentTime+delay;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+len);env(o,vol,len,delay)}
 function noise(freq,len,vol,delay=0){if(!ac||pad)return;const n=ac.createBufferSource(),f=ac.createBiquadFilter();n.buffer=noiseBuf;f.type='bandpass';f.frequency.value=freq;n.connect(f);env({connect:g=>f.connect(g),start:t=>n.start(t),stop:t=>n.stop(t)},vol,len,delay)}
+function chirp(f,delay){
+ const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;
+ o.frequency.setValueAtTime(f,t);o.frequency.linearRampToValueAtTime(f*1.35,t+.05);o.frequency.linearRampToValueAtTime(f*.9,t+.11);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.025,t+.04);g.gain.linearRampToValueAtTime(0,t+.11);
+ o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.12);
+}
+const CLUBS=[['Driver',64,14],['Holz 5',53,18],['Eisen 4',46,22],['Eisen 5',42,25],['Eisen 6',39,28],['Eisen 7',35,32],['Eisen 8',32,36],['Eisen 9',29.5,42],['Putter',11,0]];
+CLUBS.forEach((c,i)=>$('club').add(new Option(c[0],i)));$('club').value=4;
+function setClub(i){$('club').value=i;head.scale.set(i<2?1.8:1,i<2?1.8:1,i==8?1.5:1);info()}
+$('club').onchange=()=>{const i=+$('club').value;if(pad)send({t:'club',v:i});else setClub(i)};
+function autoClub(){const i=d(hole,ball.position.x,ball.position.z)<12?8:+$('club').value===8?5:+$('club').value;setClub(i);if(link&&!pad&&link.open)link.send({t:'club',v:i})}
 function hit(power){
  if(flying||done)return;
  const s=surface(ball.position.x,ball.position.z),putt=putting();
- const speed=power*(putt?11:40)*(s==='sand'?.55:s==='rough'?.75:1),up=putt?0:.7;
+ const speed=power*CLUBS[$('club').value][1]*(s==='sand'?.55:s==='rough'?.75:1),up=CLUBS[$('club').value][2]*Math.PI/180;
  last={x:ball.position.x,z:ball.position.z};
  v.set(Math.sin(aim)*Math.cos(up),Math.sin(up),-Math.cos(aim)*Math.cos(up)).multiplyScalar(speed);
  strokes++;flying=true;swingAt=performance.now();swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(`Kraft ${Math.round(power*100)} %`);
@@ -138,7 +154,7 @@ function step(dt){
  if(b.y>.35||v.y>0){v.y-=9.81*dt;v.x+=wind.x*.18*dt;v.z+=wind.z*.18*dt;b.addScaledVector(v,dt)}
  if(b.y<=.35){
   b.y=.35;const s=surface(b.x,b.z);
-  if(Math.abs(b.x)>50||b.z<-185||b.z>30){strokes++;b.set(last.x,.35,last.z);stop('Im Aus! Ein Strafschlag.');return}
+  if(Math.abs(b.x)>50||b.z<-230||b.z>30){strokes++;b.set(last.x,.35,last.z);stop('Im Aus! Ein Strafschlag.');return}
   if(s==='water'){strokes++;b.set(last.x,.35,last.z);stop('Platsch! Ein Strafschlag, zurück zur letzten Stelle.');return}
   if(v.y<-3&&s!=='sand'){noise(250,.1,.4);v.y*=-.35;v.x*=.65;v.z*=.65}
   else{
@@ -152,7 +168,7 @@ function step(dt){
 }
 function stop(t){
  if(t.startsWith('Platsch')){noise(700,.7,.8);noise(2000,.4,.4,.1)}
- if(t.startsWith('Eingelocht')){tone(500,200,.15,.4);[523,659,784,1047].forEach((f,i)=>tone(f,f,.35,.25,.3+i*.14))}flying=false;v.set(0,0,0);if(!done)face();say(t);info()}
+ if(t.startsWith('Eingelocht')){tone(500,200,.15,.4);[523,659,784,1047].forEach((f,i)=>tone(f,f,.35,.25,.3+i*.14))}flying=false;v.set(0,0,0);if(!done){face();autoClub()}say(t);info()}
 let holding=false,charge=0,t0=0,motion=false,peak=0;
 addEventListener('devicemotion',e=>{
  const r=e.rotationRate;if(!r||r.alpha==null)return;
@@ -164,14 +180,14 @@ $('sens').onclick=async()=>{
  }catch(e){return say('Der Sensorzugriff ist hier gesperrt. Der Knopf funktioniert weiterhin.')}
  let got=false;const probe=e=>{if(e.rotationRate&&e.rotationRate.alpha!=null)got=true};
  addEventListener('devicemotion',probe);
- setTimeout(()=>{removeEventListener('devicemotion',probe);motion=got;
+ setTimeout(()=>{removeEventListener('devicemotion',probe);motion=got;$('sens').hidden=got;
   say(got?'Sensor aktiv. Handy gut festhalten, Knopf gedrückt halten, schwingen, loslassen.':'Keine Sensordaten. Hier geht nur der Knopf.');
   if(got)$('swing').textContent='Halten und schwingen'},800);
 };
 const sw=$('swing');
 let remote=false,remotePeak=0;
 function press(){
- if(done){ball.position.set(0,.35,0);done=false;strokes=0;newWind();face();info();say('Neue Runde.');return}
+ if(done){ball.position.set(0,.35,0);done=false;strokes=0;newWind();face();setClub(4);if(link&&link.open)link.send({t:'club',v:4});info();say('Neue Runde.');return}
  if(flying)return;holding=true;peak=0;remotePeak=0;t0=performance.now();
 }
 function release(isMotion,pk){
@@ -206,13 +222,14 @@ $('pair').onclick=()=>{
  peer.on('error',()=>say('Verbindung fehlgeschlagen. Tippe nochmal auf „Handy verbinden“.'));
  peer.on('connection',c=>{
   link=c;
-  c.on('open',()=>{say('Handy verbunden. Los geht’s!');for(const i of['swing','left','right','sens','pair','code','join'])$(i).hidden=true});
+  c.on('open',()=>{say('Handy verbunden. Los geht’s!');for(const i of['club','swing','left','right','sens','pair','code','join'])$(i).hidden=true});
   c.on('data',m=>{
    if(m.t==='down'){remote=m.motion;press()}
    if(m.t==='peak')remotePeak=m.v;
    if(m.t==='up')release(m.motion,m.peak);
    if(m.t==='cancel')holding=false;
    if(m.t==='turn')turn=m.v;
+   if(m.t==='club'&&!flying)setClub(m.v);
   });
   c.on('close',()=>{say('Handy getrennt. Lade die Seite neu.');holding=false;turn=0});
  });
@@ -221,11 +238,13 @@ $('join').onclick=()=>{
  const code=$('code').value.trim();
  if(!window.Peer||code.length!==4)return say('Gib den vierstelligen Code vom Tablet ein.');
  const peer=new Peer();say('Verbinde …');
+ if(!motion)$('sens').onclick();
+ navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{});
  peer.on('error',()=>say('Nicht gefunden. Prüfe den Code.'));
  peer.on('open',()=>{
   link=peer.connect(ID+code,{reliable:true});
-  link.on('open',()=>{pad=true;document.documentElement.classList.add('pad');for(const i of['pair','code','join'])$(i).hidden=true;say('Verbunden. Schalte jetzt den Handyschwung ein.')});
-  link.on('data',m=>{if(m.t==='msg')say(m.v)});
+  link.on('open',()=>{pad=true;document.documentElement.classList.add('pad');for(const i of['pair','code','join'])$(i).hidden=true;say(motion?'Verbunden. Handyschwung ist an.':'Verbunden. Schalte den Handyschwung ein.')});
+  link.on('data',m=>{if(m.t==='msg')say(m.v);if(m.t==='club')$('club').value=m.v});
   link.on('close',()=>say('Verbindung getrennt. Lade die Seite neu.'));
  });
 };
