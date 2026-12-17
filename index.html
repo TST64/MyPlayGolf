@@ -65,7 +65,10 @@ function G(x,z){
  if(r<1.5)return .9*(1.5-r);
  if(w<1)return -1.3*(1-w*w);
  const c=Math.abs(z+105)/2.5;
- return c<1&&Math.abs(x)<20?-.8*(1-c*c):0;
+ if(c<1&&Math.abs(x)<20)return -.8*(1-c*c);
+ const f=(v,a)=>{const t=Math.min(1,Math.max(0,(v-a)/12));return t*t*(3-2*t)};
+ const m=Math.min(f(d(hole,x,z),13),f(d(pond,x,z),15),f(d(bunker,x,z),10),f(Math.abs(z+105),4),f(Math.hypot(x,z),5));
+ return m*(1.1*Math.sin(x*.11+1)*Math.sin(z*.075)+.5*Math.sin(x*.05-z*.13)+.6);
 }
 function surface(x,z){
  if(Math.abs(z+105)<2.5&&Math.abs(x)<20)return'water';
@@ -91,7 +94,7 @@ function mesh(g,c,x,y,z){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial(
 const trees=[],clouds=[];
 for(let i=0;i<170;i++){
  const side=i%2?1:-1,x=side*(24+Math.random()*55),z=20-Math.random()*220,q=.6+Math.random()*.8,g=new THREE.Group();
- g.position.set(x,H(x,z),z);g.scale.setScalar(q);scene.add(g);trees.push(g);
+ g.position.set(x,H(x,z)+G(x,z),z);g.scale.setScalar(q);scene.add(g);trees.push(g);
  const type=i%5,add=(geom,c,x,y,z)=>{const m=mesh(geom,c,x,y,z);g.add(m);return m};
  add(new THREE.CylinderGeometry(.35,.6,type===4?5:3.4,16,2),type===4?0xe6e2d8:0x7a5232,0,type===4?2.5:1.7,0);
  if(type<2)for(let k=0;k<3;k++)add(new THREE.ConeGeometry(2.8-k*.6,3.6,24,2),[0x2e6b3a,0x3c7d45][type],0,3.6+k*1.7,0);
@@ -101,7 +104,7 @@ for(let i=0;i<170;i++){
 for(let i=0;i<150;i++){
  const x=(i%2?1:-1)*(18+Math.random()*30),z=15-Math.random()*200,r=.4+Math.random()*.6;
  if(surface(x,z)!=='rough')continue;
- for(let k=0;k<3;k++)mesh(new THREE.IcosahedronGeometry(r*(1-k*.2),1),[0x2f6f33,0x56933a,0x3f8040][i%3],x+(k-1)*r*.8,r*.6,z+(k%2)*r*.5);
+ for(let k=0;k<3;k++)mesh(new THREE.IcosahedronGeometry(r*(1-k*.2),1),[0x2f6f33,0x56933a,0x3f8040][i%3],x+(k-1)*r*.8,H(x,z)+G(x,z)+r*.6,z+(k%2)*r*.5);
 }
 for(let i=0;i<12;i++){
  const g=new THREE.Group();g.position.set(Math.random()*300-150,42+Math.random()*25,-80-Math.random()*170);scene.add(g);clouds.push(g);
@@ -114,7 +117,7 @@ function water(g,x,z){const m=mesh(g,0x2f8fc4,x,-.25,z);m.rotation.x=-Math.PI/2;
 water(new THREE.CircleGeometry(11.8,40),pond.x,pond.z);water(new THREE.PlaneGeometry(40,4),0,-105);
 for(let i=0;i<90;i++){const a=Math.random()*6.283,r=9.5+Math.random()*2.3;mesh(new THREE.ConeGeometry(.09,1+Math.random(),5),0x5d7d2a,pond.x+Math.cos(a)*r,.1,pond.z+Math.sin(a)*r)}
 for(let i=0;i<14;i++){const a=Math.random()*6.283,r=Math.random()*8;mesh(new THREE.CylinderGeometry(.6,.6,.05,9),0x3f8f3a,pond.x+Math.cos(a)*r,-.2,pond.z+Math.sin(a)*r)}
-function stake(c,x,z){mesh(new THREE.CylinderGeometry(.12,.12,1.2,6),c,x,.6,z)}
+function stake(c,x,z){mesh(new THREE.CylinderGeometry(.12,.12,1.2,6),c,x,G(x,z)+.6,z)}
 for(let z=30;z>=-230;z-=10){stake(0xffffff,-50,z);stake(0xffffff,50,z)}
 for(let a=0;a<6.28;a+=.52)stake(0xd92b2b,pond.x+Math.cos(a)*13.5,pond.z+Math.sin(a)*13.5);
 for(let x=-20;x<=20;x+=8){stake(0xf2d21b,x,-101.8);stake(0xf2d21b,x,-108.2)}
@@ -163,16 +166,26 @@ for(const z of[-1,1]){
  const sh=new THREE.Group(),el=new THREE.Group();sh.position.set(0,0,z*.46);el.position.set(.26,-.42,-z*.12);
  arms.add(sh);sh.add(el);shoulders.push(sh);elbows.push(el);
  limb(V(0,0,0),el.position.clone(),.17,.12,SHIRT,sh);
- const ha=V(.34,-.4,-z*.27);limb(V(0,0,0),ha,.11,.08,SKIN,el);ball3(z<0?0xffffff:SKIN,ha.x,ha.y,ha.z,.11,el);
+ const ha=V(.34,-.4,-z*.34);limb(V(0,0,0),ha,.11,.08,SKIN,el);ball3(z<0?0xffffff:SKIN,ha.x,ha.y,ha.z,.11,el);
 }
 limb(V(.29,-.3,-.34),V(.92,-1.76,-.34),.045,.028,0xcccccc,elbows[1]);
-const head=part(new THREE.SphereGeometry(.16,20,14),0x333333,.96,-1.8,-.34,elbows[1]);
-let changeAt=-1e9,baseY=0;
+const head=new THREE.Group();head.position.set(.92,-1.76,-.34);elbows[1].add(head);
+const sh2=new THREE.Shape();sh2.moveTo(0,-.02);sh2.lineTo(.34,-.05);sh2.quadraticCurveTo(.46,.06,.36,.2);sh2.lineTo(0,.09);
+const iron=part(new THREE.ExtrudeGeometry(sh2,{depth:.06,bevelThickness:.015,bevelSize:.015,bevelSegments:2}),0xc9ced6,0,0,0,head);
+const wood=new THREE.Group();head.add(wood);
+part(new THREE.SphereGeometry(1,24,16),0x8b1e1e,.18,.04,.06,wood).scale.set(.24,.14,.2);
+part(box(.34,.17,.03),0xd9dde2,.18,.03,-.12,wood);
+const putterHead=new THREE.Group();head.add(putterHead);
+part(box(.46,.11,.15),0xaab0b8,.14,0,0,putterHead);part(box(.03,.02,.16),0x222222,.14,.065,0,putterHead);
+let changeAt=-1e9,baseY=0,swing=0;
 const bag=new THREE.Group();bag.position.set(-1.95,2,0);bag.rotation.x=.35;golfer.add(bag);
 part(new THREE.CylinderGeometry(.3,.24,1.7,12),0x1f5fa8,0,0,0,bag);
 part(new THREE.CylinderGeometry(.33,.33,.15,12),0xffffff,0,.85,0,bag);
 for(let i=0;i<5;i++){const x=(i%2-.5)*.2,z=(i-2)*.1;part(box(.05,.8,.05),0xcccccc,x,1.2,z,bag);part(box(.14,.16,.22),i<2?0x8b1e1e:0x555555,x,1.65,z,bag)}
 let swingAt=-1e9,swingPow=0;
+const torso=new THREE.Group();torso.position.set(-1.4,1.45,0);golfer.add(torso);golfer.updateMatrixWorld(true);
+for(const o of golfer.children.filter(o=>o!==torso&&!legs.includes(o)))torso.attach(o);
+torso.position.x=-1.65;legs.forEach(l=>l.position.x-=.15);
 let v=new THREE.Vector3(),aim=0,strokes=0,flying=false,done=false,last={x:0,z:0},turn=0;
 const putting=()=>+$('club').value===10;
 function face(){aim=Math.atan2(hole.x-ball.position.x,-(hole.z-ball.position.z))}
@@ -196,7 +209,7 @@ function noise(freq,len,vol,delay=0){if(!ac||pad)return;const n=ac.createBufferS
 const CLUBS=[['Driver',72,11],['Holz 5',55,17],['Eisen 4',46,22],['Eisen 5',42,26],['Eisen 6',38,30],['Eisen 7',35,34],['Eisen 8',32,38],['Eisen 9',29.5,43],['Pitching Wedge',27,49],['Sand Wedge',24,56],['Putter',11,0]];
 CLUBS.forEach((c,i)=>$('club').add(new Option(c[0],i)));$('club').value=4;
 let shown=4;
-function dress(i){head.scale.set(i<2?1.7:1,i<2?1.3:i==10?.6:.9,i<2?1.8:i==10?2:1.2);head.material.color.setHex(i<2?0x8b1e1e:i==10?0xbbbbbb:0x555555)}
+function dress(i){iron.visible=i>1&&i<10;wood.visible=i<2;putterHead.visible=i==10;wood.scale.setScalar(i==0?1.25:1);iron.rotation.x=CLUBS[i][2]*Math.PI/260}
 dress(4);
 const mark=i=>[...$('clubs').children].forEach((x,k)=>x.classList.toggle('on',k===+i));
 CLUBS.forEach((c,i)=>{const x=document.createElement('button');x.textContent=c[0].replace('Pitching Wedge','PW').replace('Sand Wedge','SW');x.onclick=()=>{$('club').value=i;mark(i);send({t:'club',v:i})};$('clubs').append(x)});
@@ -216,7 +229,7 @@ function step(dt){
  const b=ball.position;
  if(b.y>G(b.x,b.z)+R||v.y>0){v.y-=9.81*dt;v.x+=wind.x*.18*dt;v.z+=wind.z*.18*dt;b.addScaledVector(v,dt)}
  if(b.y<=G(b.x,b.z)+R){
-  b.y=G(b.x,b.z)+R;const s=surface(b.x,b.z);
+  b.y=G(b.x,b.z)+R;v.x-=(G(b.x+.3,b.z)-G(b.x-.3,b.z))/.6*9.81*dt;v.z-=(G(b.x,b.z+.3)-G(b.x,b.z-.3))/.6*9.81*dt;const s=surface(b.x,b.z);
   if(Math.abs(b.x)>50||b.z<-230||b.z>30){strokes++;b.set(last.x,last.y,last.z);stop('Im Aus! Ein Strafschlag.');return}
   if(s==='water'){strokes++;b.set(last.x,last.y,last.z);stop('Platsch! Ein Strafschlag, zurück zur letzten Stelle.');return}
   if(v.y<-3&&s!=='sand'){noise(250,.1,.4);v.y*=-.35;v.x*=.65;v.z*=.65}
@@ -325,7 +338,7 @@ setInterval(()=>{if(pad&&holding&&motion)send({t:'peak',v:norm()})},80);
 function size(){const w=$('view').clientWidth,h=$('view').clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
 new ResizeObserver(size).observe($('view'));
 let prev=performance.now();
-face();info();
+face();info();mark(4);
 (function loop(now=prev){
  const dt=Math.min(.033,(now-prev)/1000);prev=now;
  if(flying){if(now-swingAt>180){step(dt);info()}}else aim+=turn*dt*.6;
@@ -333,8 +346,13 @@ face();info();
  $('fill').style.width=charge*100+'%';
  const fx=Math.sin(aim),fz=-Math.cos(aim),b=ball.position;
  if(!flying&&!done){golfer.position.set(b.x,b.y-R,b.z);baseY=b.y-R;golfer.rotation.y=-aim}
- const t=(now-swingAt)/180,back=-2.4*swingPow,thru=2.2*swingPow;
- arms.rotation.x=holding?-2.4*charge:t<1?back*(1-t*t):t<8?thru*Math.min(1,t-1):0;
+ const t=now-swingAt,p=swingPow;let aimS=0,k=.08;
+ if(holding){aimS=-charge;k=.14}
+ else if(t<180){aimS=-p+p*(t/180)**2;k=1}
+ else if(t<600){aimS=p*Math.sin((t-180)/420*Math.PI/2);k=1}
+ else if(t<1800){aimS=p;k=1}
+ swing+=(aimS-swing)*k;
+ arms.rotation.x=swing*2.1;
  cam.position.lerp(new THREE.Vector3(b.x-fx*11,6+b.y*.25,b.z-fz*11),.1);
  cam.lookAt(b.x+fx*12,b.y*.85,b.z+fz*12);
  line.visible=!flying&&!done;line.position.set(b.x+fx*5,b.y+.3,b.z+fz*5);line.rotation.y=-aim;
@@ -345,14 +363,16 @@ face();info();
  if(!flying)info();
  else if(path.length<900){path.push(b.clone());trail.geometry.dispose();trail.geometry=new THREE.BufferGeometry().setFromPoints(path)}
  const bt=sec%23;bird.visible=bt<9;bird.position.set(-90+bt*20,18+Math.sin(sec*.7)*3,b.z-55);
-noggin.rotation.set(0,0,0);arms.position.y=2.4;
+noggin.rotation.set(0,0,0);
  for(const g of[...shoulders,...elbows,...legs,...knees])g.rotation.z=0;
+ arms.rotation.z=.22;torso.rotation.set(0,swing*.95+Math.sin(sec*.7)*.03,-.22+Math.sin(sec*1.7)*.012);torso.position.z=-swing*.18;
+ noggin.rotation.y=-torso.rotation.y*(swing>0?.2:.85);knees[1].rotation.z=-Math.max(0,swing)*.6;
  let drop=0;const [,shR]=shoulders,[elL,elR]=elbows,ch=(now-changeAt)/1600;
  elL.rotation.z=elR.rotation.z=Math.min(1.1,Math.max(0,Math.abs(arms.rotation.x)-1.1));
- if(ch<1&&!holding){const k=Math.min(1,Math.sin(Math.PI*ch)*1.5);shR.rotation.z=2.3*k;elR.rotation.z=1.6*k;noggin.rotation.y=-.9*k}
+ if(ch<1&&!holding){const k=Math.min(1,Math.sin(Math.PI*ch)*1.5);shR.rotation.z=2.3*k;elR.rotation.z=1.6*k;noggin.rotation.y=-.9*k;torso.rotation.y=-.35*k}
  else if(!holding&&!flying&&now-swingAt>1600){
   const phase=Math.floor(sec/6)%6,e=Math.min(1,Math.sin(Math.PI*(sec%6)/6)*2);
-  arms.position.y=2.4+Math.sin(sec*2)*.02;
+  
   if(phase===1){noggin.rotation.y=1.4*e;elL.rotation.z=.5*e}
   if(phase===2){arms.rotation.x=Math.sin(sec*5)*.16*e;elL.rotation.z=elR.rotation.z=.15*e}
   if(phase===3){shR.rotation.z=.7*e;elR.rotation.z=2.1*e;noggin.rotation.z=.15*e}
@@ -362,6 +382,10 @@ noggin.rotation.set(0,0,0);arms.position.y=2.4;
  golfer.position.y=baseY-drop;
  wings.forEach((w,i)=>w.rotation.x=(i?1:-1)*Math.sin(sec*11)*.6);
  if(ac)windGain.gain.value=pad?0:wind.v*.03*(1+.4*Math.sin(sec*.9));
+  const ax=cam.position.x,az=cam.position.z,dx=b.x-ax,dz=b.z-az,len=dx*dx+dz*dz||1;
+ for(const g of trees){const u=Math.max(0,Math.min(1,((g.position.x-ax)*dx+(g.position.z-az)*dz)/len)),hide=Math.hypot(g.position.x-ax-u*dx,g.position.z-az-u*dz)<3.4*g.scale.x;
+  if(hide!==!!g.userData.hide){g.userData.hide=hide;for(const m of g.children){m.material.transparent=hide;m.material.opacity=hide?.18:1;m.material.depthWrite=!hide;m.material.needsUpdate=true}}}
+ cam.position.y=Math.max(cam.position.y,G(cam.position.x,cam.position.z)+2.5);
  ren.render(scene,cam);requestAnimationFrame(loop);
 })();
 </script></body></html>
