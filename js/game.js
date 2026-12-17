@@ -130,7 +130,7 @@ export function newRound(){for(const p of players)p.scores=[];startHole(0)}
 // Knopf gedrückt (am Bildschirm oder vom Handy gemeldet): Kraft laden, nächstes Loch oder neue Runde.
 export function press(){
  if(S.roundOver)return last()?newRound():nextHole();
- if(!current||S.flying)return;S.holding=true;S.peak=S.smooth=0;S.remotePeak=0;S.t0=performance.now();
+ if(!current||S.flying)return;S.holding=true;S.peak=0;S.remotePeak=0;S.t0=performance.now();
 }
 // Knopf losgelassen: mit Knopfkraft (charge) oder mit gemessenem Schwung p schlagen.
 // raw = Schwung geteilt durch kalibrierten Vollschwung, ungekappt (kann über 1 liegen).

@@ -8,7 +8,7 @@ export const S={
  // Animation des Golfers
  swingAt:-1e9,swingPow:0,changeAt:-1e9,shown:4,
  // Eingabe und Schwung
- holding:false,charge:0,t0:0,motion:false,peak:0,smooth:0,remote:false,remotePeak:0,cal:false,ref:900,
+ holding:false,charge:0,t0:0,motion:false,peak:0,tail:0,remote:false,remotePeak:0,cal:false,ref:900,
  // Verbindung. Bildschirm: host=true, Verbindungen hängen an den Spielern.
  // Handy: pad=true, link = Verbindung zum Bildschirm, myId = eigene Spieler-ID, myTurn = ich bin dran.
  // lobby=true: Bildschirm sammelt noch Spieler, die Runde hat nicht begonnen.

@@ -20,8 +20,10 @@ const persist=()=>{try{localStorage.golfLab=JSON.stringify(store)}catch(e){}};
 
 // ---------- Aufzeichnung ----------
 export function begin(){rec=[]}
+// Moment des Loslassens (ms seit Beginn); danach läuft die Messung noch kurz nach.
+export function mark(){if(rec)rec.up=rec.length?rec[rec.length-1][0]:0}
 export function sample(e){
- if(!rec||!S.holding||!S.motion)return;
+ if(!rec||!(S.holding||S.tail)||!S.motion)return;
  const r=e.rotationRate;if(!r||r.alpha==null)return;
  const t=e.timeStamp||performance.now();
  if(!rec.length)rec.t0=t;
@@ -31,7 +33,7 @@ export function sample(e){
 export function finish(info){
  const s=rec;rec=null;
  if(!s||s.length<5)return;
- const swing={at:Date.now(),...info,samples:s};
+ const swing={at:Date.now(),...info,up:s.up??null,samples:s};
  if(info.cal)store.ref=swing;
  store.swings.unshift(swing);store.swings.length=Math.min(store.swings.length,KEEP);
  persist();shown=0;render();
@@ -61,6 +63,7 @@ function summary(sw){
  lines.push(sw.cal?'Kalibrierschwung (Vollschwung = 100 %)':sw.raw!=null?`Stärke ${pct(sw.raw)} des Vollschwungs`:'Schwung');
  lines.push(`Hauptachse ${NAMES[a.d]}: ${pct(a.share)} der Bewegung`);
  lines.push(`Spitze ${Math.round(a.peak)} °/s nach ${a.tPeak} ms, Abschwung ${a.down} ms`);
+ if(sw.up!=null){const d=a.tPeak-sw.up;lines.push(`Losgelassen nach ${sw.up} ms, ${d>0?`Spitze ${d} ms danach (im Nachlauf gemessen)`:d<0?`Spitze ${-d} ms davor`:'genau an der Spitze'}`)}
  lines.push(`Drehung im Abschwung: ${nets(a.net)}`);
  if(store.ref&&!sw.cal&&store.ref!==sw){
   const r=analyse(store.ref.samples),diff=a.net.map((v,k)=>v-r.net[k]);
@@ -82,11 +85,11 @@ export function render(){
  const sw=store.swings[shown],{a,lines}=summary(sw);
  $('labTitle').textContent=`Schwung ${shown+1} von ${store.swings.length}${shown===0?' (neuester)':''}`;
  $('labSum').replaceChildren(...lines.map(t=>{const d=document.createElement('div');d.textContent=t;return d}));
- draw(sw.samples,a,-1);
+ draw(sw.samples,a,-1,sw.up);
  $('labPrev').disabled=shown>=store.swings.length-1;$('labNext').disabled=shown===0;
 }
 
-function draw(sm,a,hover){
+function draw(sm,a,hover,up=null){
  const cv=$('labChart'),dpr=Math.min(devicePixelRatio||1,2),W=cv.clientWidth,H=cv.clientHeight;
  cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
  const css=getComputedStyle(document.documentElement),ink=css.getPropertyValue('--ink').trim();
@@ -97,12 +100,15 @@ function draw(sm,a,hover){
  // Abschwung-Bereich
  g.fillStyle=ink;g.globalAlpha=.08;g.fillRect(X(sm[a.st][0]),padT,X(sm[a.pk][0])-X(sm[a.st][0]),H-padT-padB);g.globalAlpha=1;
  g.font='11px "Trebuchet MS",sans-serif';g.fillStyle=ink;g.globalAlpha=.7;
- g.fillText('Abschwung',Math.max(padL,X(sm[a.st][0])+2),padT-4);
+ g.fillText('Abschwung',Math.max(padL,Math.min(X(sm[a.st][0])+2,W-padR-g.measureText('Abschwung').width)),padT-4);
  // Nulllinie
  g.strokeStyle=ink;g.globalAlpha=.25;g.lineWidth=1;g.beginPath();g.moveTo(padL,Y(0));g.lineTo(W-padR,Y(0));g.stroke();g.globalAlpha=1;
  // Spitze
  g.setLineDash([3,3]);g.strokeStyle=ink;g.globalAlpha=.5;g.beginPath();g.moveTo(X(a.tPeak),padT);g.lineTo(X(a.tPeak),H-padB);g.stroke();g.setLineDash([]);g.globalAlpha=.7;
  g.textAlign='right';g.fillText('Spitze',X(a.tPeak)-3,H-4);g.textAlign='left';g.globalAlpha=1;
+ // Loslassen
+ if(up!=null){g.setLineDash([1,3]);g.strokeStyle=ink;g.globalAlpha=.6;g.beginPath();g.moveTo(X(up),padT);g.lineTo(X(up),H-padB);g.stroke();g.setLineDash([]);
+  g.globalAlpha=.7;g.textAlign=up<a.tPeak?'right':'left';g.fillText('los',X(up)+(up<a.tPeak?-3:3),padT+10);g.textAlign='left';g.globalAlpha=1}
  // drei Achsen, 2 px, mit Namen am rechten Ende
  const ends=[];
  for(let k=0;k<3;k++){
@@ -128,7 +134,7 @@ function pick(e){
  const cv=$('labChart'),r=cv.getBoundingClientRect(),T=sw.samples[sw.samples.length-1][0];
  const t=(e.clientX-r.left-8)/(r.width-32)*T;let best=0;
  sw.samples.forEach((s,i)=>{if(Math.abs(s[0]-t)<Math.abs(sw.samples[best][0]-t))best=i});
- draw(sw.samples,analyse(sw.samples),best);
+ draw(sw.samples,analyse(sw.samples),best,sw.up);
 }
 $('labChart').onpointermove=$('labChart').onpointerdown=pick;
 $('labChart').onpointerleave=()=>render();
@@ -140,7 +146,7 @@ $('labClear').onclick=()=>{store.swings=[];shown=0;persist();render()};
 
 // Export als Text, z. B. zum Einfügen in einen Chat
 $('labCopy').onclick=async()=>{
- const text=JSON.stringify({format:'schwungloch-sensor-1',units:'°/s, t in ms',axes:['alpha(z)','beta(x)','gamma(y)'],
+ const text=JSON.stringify({format:'schwungloch-sensor-2',units:'°/s, t in ms; up = Loslassen, Spitze ungeglättet',axes:['alpha(z)','beta(x)','gamma(y)'],
   calibrationPeak:Math.round(S.ref),reference:store.ref||null,swings:store.swings});
  try{await navigator.clipboard.writeText(text);$('labNote').textContent=`Kopiert (${store.swings.length} Schwünge). Du kannst die Daten jetzt einfügen.`}
  catch(e){const ta=$('labText');ta.hidden=false;ta.value=text;ta.select();$('labNote').textContent='Kopieren nicht erlaubt: Text ist markiert, bitte manuell kopieren.'}

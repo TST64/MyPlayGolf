@@ -49,11 +49,18 @@ Ziel ist die Fahne, bei Doglegs vor dem Knick der Knick der Bahn.
 und der Ball wird seitlich verzogen, um gut 0,2° je Prozentpunkt über 100 (bei 115 % etwa 3°), höchstens gut 11°.
 Die Seite ist zufällig, solange der Sensor die Schlagfläche noch nicht erkennt.
 
+## Schwungmessung
+
+Mit Handyschwung zählt die höchste Drehrate des Schwungs (ungeglättet, in °/s) im Verhältnis zum Kalibrierschwung.
+Wer den Knopf mitten im Abschwung loslässt, ist meist noch nicht am schnellsten. Darum misst das Spiel nach dem
+Loslassen weiter, bis die Drehrate unter 70 % der Spitze fällt, höchstens 350 ms. Erst dann wird geschlagen.
+Kalibrierungen aus älteren Versionen (geglättet) werden umgerechnet; neu kalibrieren ist genauer.
+
 ## Sensor-Rohwerte (Schwung-Labor)
 
 Sobald der Handyschwung eingeschaltet ist, gibt es den Knopf „Sensor-Rohwerte“. Jeder Schwung wird aufgezeichnet
-(Drehraten α, β, γ in °/s) und als Diagramm gezeigt, mit Abschwung, Spitze, Hauptachse und der Drehung je Achse
-im Abschwung. Der Kalibrierschwung dient als Vergleich. „Daten kopieren“ legt die letzten Schwünge als JSON in die
+(Drehraten α, β, γ in °/s) und als Diagramm gezeigt, mit Abschwung, Spitze, dem Moment des Loslassens („los“),
+Hauptachse und der Drehung je Achse im Abschwung. Der Kalibrierschwung dient als Vergleich. „Daten kopieren“ legt die letzten Schwünge als JSON in die
 Zwischenablage. Die Werte beeinflussen das Spiel noch nicht; sie sollen zeigen, ob sich eine schiefe Schlagfläche erkennen lässt.
 
 ## Mehrere Spieler
