@@ -76,6 +76,19 @@ mesh(new THREE.CylinderGeometry(.1,.1,7,5),0xffffff,hole.x,3.5,hole.z);
 mesh(new THREE.ConeGeometry(1,2.8,3),0xe8503a,hole.x+1.4,6,hole.z).rotation.z=-Math.PI/2;
 const ball=mesh(new THREE.IcosahedronGeometry(.35,0),0xffffff,0,.35,0);
 const line=mesh(new THREE.BoxGeometry(.2,.05,6),0xffffff,0,0,0);
+const golfer=new THREE.Group(),arms=new THREE.Group();scene.add(golfer);
+function part(g,c,x,y,z,parent=golfer){const m=mesh(g,c,x,y,z);parent.add(m);return m}
+const box=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
+for(const z of[-.3,.3]){part(box(.35,1.3,.3),0x2b3a55,-1.4,.65,z);part(box(.6,.2,.32),0xffffff,-1.25,.1,z)}
+part(new THREE.CylinderGeometry(.5,.36,1.3,6),0xe8503a,-1.35,1.95,0);
+part(new THREE.IcosahedronGeometry(.42,0),0xf0c098,-1.25,3.05,0);
+part(new THREE.ConeGeometry(.48,.35,6),0xffffff,-1.25,3.45,0);
+arms.position.set(-1.1,2.35,0);golfer.add(arms);
+const tilt=Math.atan2(1.1,2.1);
+for(const z of[-.3,.3])part(box(.18,1.2,.18),0xf0c098,.28,-.53,z*.5,arms).rotation.set(z*.5,0,tilt);
+part(box(.07,1.5,.07),0xcccccc,.8,-1.53,0,arms).rotation.z=tilt;
+part(box(.3,.2,.5),0x333333,1.13,-2.15,0,arms);
+let swingAt=-1e9,swingPow=0;
 let v=new THREE.Vector3(),aim=0,strokes=0,flying=false,done=false,last={x:0,z:0},turn=0;
 const putting=()=>d(hole,ball.position.x,ball.position.z)<12;
 function face(){aim=Math.atan2(hole.x-ball.position.x,-(hole.z-ball.position.z))}
@@ -88,12 +101,12 @@ function hit(power){
  const speed=power*(putt?11:40)*(s==='sand'?.55:s==='rough'?.75:1),up=putt?0:.7;
  last={x:ball.position.x,z:ball.position.z};
  v.set(Math.sin(aim)*Math.cos(up),Math.sin(up),-Math.cos(aim)*Math.cos(up)).multiplyScalar(speed);
- strokes++;flying=true;say(`Kraft ${Math.round(power*100)} %`);
+ strokes++;flying=true;swingAt=performance.now();swingPow=power;say(`Kraft ${Math.round(power*100)} %`);
  navigator.vibrate&&navigator.vibrate(40);
 }
 function step(dt){
  const b=ball.position;
- if(b.y>.36||v.y>0){v.y-=9.81*dt;b.addScaledVector(v,dt)}
+ if(b.y>.35||v.y>0){v.y-=9.81*dt;b.addScaledVector(v,dt)}
  if(b.y<=.35){
   b.y=.35;const s=surface(b.x,b.z);
   if(s==='water'){strokes++;b.set(last.x,.35,last.z);stop('Platsch! Ein Strafschlag, zurück zur letzten Stelle.');return}
@@ -191,10 +204,13 @@ let prev=performance.now();
 face();info();
 (function loop(now=prev){
  const dt=Math.min(.033,(now-prev)/1000);prev=now;
- if(flying){step(dt);info()}else aim+=turn*dt*.6;
+ if(flying){if(now-swingAt>180){step(dt);info()}}else aim+=turn*dt*.6;
  if(holding)charge=(remote||motion)?Math.min(1,(remote?remotePeak:peak)/(putting()?400:900)):(1-Math.cos((now-t0)/450))/2;
  $('fill').style.width=charge*100+'%';
  const fx=Math.sin(aim),fz=-Math.cos(aim),b=ball.position;
+ if(!flying&&!done){golfer.position.set(b.x,0,b.z);golfer.rotation.y=-aim}
+ const t=(now-swingAt)/180,back=-2.4*swingPow,thru=2.2*swingPow;
+ arms.rotation.x=holding?-2.4*charge:t<1?back*(1-t*t):t<8?thru*Math.min(1,t-1):0;
  cam.position.lerp(new THREE.Vector3(b.x-fx*11,6+b.y*.6,b.z-fz*11),.1);
  cam.lookAt(b.x+fx*12,b.y*.7,b.z+fz*12);
  line.visible=!flying&&!done;line.position.set(b.x+fx*5,.1,b.z+fz*5);line.rotation.y=-aim;
