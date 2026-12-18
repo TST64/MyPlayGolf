@@ -21,7 +21,7 @@ die Handys landen im Beitreten-Bildschirm und können mit demselben Code wieder 
 - **Übungsloch:** ein Par 3 über 135 m mit Teich, Bunker und Wassergraben.
 - **Testplatz, 9 Loch:** Par 35, gut 3,2 km. Gerade Par 4, Doglegs links und rechts, Par 3 über Wasser,
   Par 5 mit Graben, ein erhöhter Abschlag. Rot-weiße Zielpfosten markieren die Knicke.
-- **Bremer Schweiz (Test):** echter Platz bei Bremen nach Luftbild und Höhendaten, bisher Loch 1 bis 3
+- **Bremer Schweiz:** echter 18-Loch-Platz bei Bremen nach Luftbild und Höhendaten (Par 72)
   (siehe unten). Die Daten werden erst beim Auswählen geladen.
 - **Mondbasis:** 3 Löcher, Par 12. Ein Sechstel der Erdschwerkraft und kein Wind, der Ball fliegt etwa sechsmal so weit.
   Grau-silberner Boden mit Kratern und Felsen, Sternenhimmel, die Erde am Horizont, der Golfer im Raumanzug.

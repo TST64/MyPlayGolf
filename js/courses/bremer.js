@@ -11,8 +11,8 @@ import {buildHoles} from './real.js';
 const url=f=>new URL('./data/'+f,import.meta.url);
 
 const course={
- id:'bremer',name:'Bremer Schweiz (Test)',seed:18,
- description:'Echter Platz bei Bremen, nach Luftbild und Laserscan-Höhendaten. Bisher die ersten Bahnen. Geobasisdaten: LGLN, dl-de/by-2.0.',
+ id:'bremer',name:'Bremer Schweiz',seed:18,
+ description:'Echter Platz bei Bremen, nach Luftbild und Laserscan-Höhendaten. 18 Löcher, Par 72, gut 6 km. Geobasisdaten: LGLN, dl-de/by-2.0.',
  holes:[],prepare,
 };
 export default course;
