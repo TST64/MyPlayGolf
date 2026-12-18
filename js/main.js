@@ -6,7 +6,7 @@ import {scene,cam,ren,mesh,followSun} from './scene.js';
 import {hole,COURSES} from './courses/index.js';
 import {wind} from './wind.js';
 import {buildWorld} from './world/index.js';
-import {trees,clouds,bird,wings,flag,wave} from './world/scenery.js';
+import {trees,fades,clouds,bird,wings,flag,wave} from './world/scenery.js';
 import {updateGolfer} from './golfer.js';
 import {tick,trace} from './game.js';
 import {focus,current} from './players.js';
@@ -38,7 +38,7 @@ let prev=performance.now();
  const fx=Math.sin(S.aim),fz=-Math.cos(S.aim),b=focus();
  // Kamera hinter dem Ball, Höhe relativ zum Boden unter dem Ball (erhöhte Abschläge, Hügel)
  const gy=hole.height(b.x,b.z),air=Math.max(0,b.y-gy);
- cam.position.lerp(new THREE.Vector3(b.x-fx*11,gy+6+air*.25,b.z-fz*11),.1);
+ cam.position.lerp(new THREE.Vector3(b.x-fx*7,gy+3.6+air*.25,b.z-fz*7),.1);
  cam.lookAt(b.x+fx*12,gy+air*.85,b.z+fz*12);
  aimLine.visible=!S.flying&&!S.roundOver&&!!current;aimLine.position.set(b.x+fx*5,b.y+.3,b.z+fz*5);aimLine.rotation.y=-S.aim;
  // Wind: Bäume, Fahne, Wolken
@@ -62,6 +62,7 @@ let prev=performance.now();
  const ax=cam.position.x,az=cam.position.z,dx=b.x-ax,dz=b.z-az,len=dx*dx+dz*dz||1;
  for(const g of trees){const u=Math.max(0,Math.min(1,((g.position.x-ax)*dx+(g.position.z-az)*dz)/len)),hide=Math.hypot(g.position.x-ax-u*dx,g.position.z-az-u*dz)<3.4*g.scale.x;
   if(hide!==!!g.userData.hide){g.userData.hide=hide;for(const m of g.children){m.material.transparent=hide;m.material.opacity=hide?.18:1;m.material.depthWrite=!hide;m.material.needsUpdate=true}}}
+ for(const f of fades){const u=Math.max(0,Math.min(1,((f.x-ax)*dx+(f.z-az)*dz)/len)),hide=Math.hypot(f.x-ax-u*dx,f.z-az-u*dz)<f.r+.8;if(hide!==f.hidden)f.set(hide)}
  cam.position.y=Math.max(cam.position.y,hole.height(cam.position.x,cam.position.z)+2.5);
  followSun(b);
  ren.render(scene,cam);requestAnimationFrame(loop);

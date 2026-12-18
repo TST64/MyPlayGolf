@@ -1,6 +1,6 @@
 // Gemeinsamer, veränderlicher Zustand dieses Geräts. Module lesen und schreiben S.xyz direkt.
 // Spielerbezogenes (Schläge, Ball, Schläger) steht in players.js.
-export const R=.15; // Ballradius in Metern
+export const R=.07; // Ballradius in Metern (echt 2,1 cm; größer, damit man ihn von weitem sieht)
 
 export const S={
  // Spiel: Zielrichtung, Drehen per Pfeil, Ball fliegt, Runde vorbei

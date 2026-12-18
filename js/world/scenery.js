@@ -6,6 +6,8 @@ import {scene,mesh} from '../scene.js';
 import {wind} from '../wind.js';
 
 export const trees=[],clouds=[],wings=[];
+// Bäume aus forest(): {x,z,r,hidden,set(an)} zum Durchsichtigmachen, wenn sie zwischen Kamera und Ball stehen
+export const fades=[];
 export const bird=new THREE.Group();
 export const flag=new THREE.Group();
 const cg=new THREE.PlaneGeometry(2.4,1.4,24,8);cg.translate(1.2,0,0);const rest=cg.attributes.position.array.slice();
@@ -60,6 +62,18 @@ const kit={
   dec.forEach((t,i)=>t.trunk?put(D,i,t.x,t.y+t.h*(1+t.trunk)/2,t.z,t.r,t.h*(1-t.trunk)/2,t.r,t.x+t.z,[0x4d8f3f,0x5a9a40,0x3f7f38,0x6f9e3a][i%4])
    :put(D,i,t.x,t.y+t.h*.62,t.z,t.r,Math.max(t.r,t.h*.4),t.r,t.x+t.z,[0x4d8f3f,0x5a9a40,0x3f7f38,0x6f9e3a][i%4]));
   con.forEach((t,i)=>put(C,i,t.x,t.y+t.h*.2,t.z,t.r*.75,t.h*.82,t.r*.75,t.x,[0x2e6b3a,0x3c7d45][i%2]));
+  // Durchsichtig: die Instanz verschwinden lassen (Größe 0) und an ihrer Stelle eine blasse Kopie zeigen
+  const zero=new THREE.Matrix4().makeScale(0,0,0);
+  const fade=(parts)=>{const saved=parts.map(([m,i])=>{const x=new THREE.Matrix4();m.getMatrixAt(i,x);return x});let ghosts=[];
+   return on=>{
+    parts.forEach(([m,i],k)=>{m.setMatrixAt(i,on?zero:saved[k]);m.instanceMatrix.needsUpdate=true});
+    if(on)ghosts=parts.map(([m,i],k)=>{const c=new THREE.Color();m.getColorAt(i,c);
+     const g=new THREE.Mesh(m.geometry,new THREE.MeshLambertMaterial({color:c,transparent:true,opacity:.18,depthWrite:false}));
+     g.matrixAutoUpdate=false;g.matrix.copy(saved[k]);g.castShadow=true;scene.add(g);return g});
+    else{for(const g of ghosts){scene.remove(g);g.material.dispose()}ghosts=[]}
+   }};
+  let di=0,ci=0;
+  list.forEach((t,i)=>{const set=fade([[T,i],t.conifer?[C,ci++]:[D,di++]]),f={x:t.x,z:t.z,r:t.r,hidden:false,set:on=>{f.hidden=on;set(on)}};fades.push(f)});
   for(const t of list){
    obstacles.push({x:t.x,z:t.z,r:t.r*.85,y0:t.y+t.h*(t.trunk||.3),y1:t.y+t.h,kind:'tree'});
    if(t.trunk)obstacles.push({x:t.x,z:t.z,r:.32*thick(t)+.1,y0:t.y-1,y1:t.y+t.h*t.trunk,kind:'trunk'}); // dicker Stamm: Ball prallt ab
@@ -76,7 +90,7 @@ function water(g,x,z,y=0){const m=flat(mesh(g,0x2f8fc4,x,y-.25,z));m.rotation.x=
 function teeMarkers(hole){
  const {x,z}=hole.tee,a=hole.teeDir,rx=Math.cos(a),rz=Math.sin(a);
  for(const s of[-1,1]){const px=x+rx*s*3.2,pz=z+rz*s*3.2,y=hole.height(px,pz);
-  mesh(new THREE.SphereGeometry(.22,12,8),0xd92b2b,px,y+.2,pz);mesh(new THREE.CylinderGeometry(.05,.05,.12,6),0xffffff,px,y+.05,pz)}
+  mesh(new THREE.SphereGeometry(.12,12,8),0xd92b2b,px,y+.12,pz);mesh(new THREE.CylinderGeometry(.03,.03,.08,6),0xffffff,px,y+.04,pz)}
 }
 
 // Sternenhimmel und Erde für Plätze im All
@@ -98,7 +112,8 @@ function space(hole,rng){
 
 export function buildScenery(hole,th,rng){
  // Reste eines vorher gebauten Lochs vergessen (world/index.js entfernt sie aus der Szene)
- trees.length=clouds.length=wings.length=0;bird.clear();flag.clear();
+ for(const f of fades)if(f.hidden)f.set(false);
+ trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();
  obstacles=hole.obstacles;theme=th;
  hole.decorate.call(hole,{...kit,rng});
  teeMarkers(hole);
@@ -117,7 +132,7 @@ export function buildScenery(hole,th,rng){
 
  // Loch, Fahnenstange und Fahne
  const {x,z}=hole.pin,y=hole.height(x,z);
- flat(mesh(new THREE.CircleGeometry(.6,10),0x111111,x,y+.03,z)).rotation.x=-Math.PI/2;
+ flat(mesh(new THREE.CircleGeometry(.35,12),0x111111,x,y+.03,z)).rotation.x=-Math.PI/2;
  mesh(new THREE.CylinderGeometry(.1,.1,7,5),0xffffff,x,y+3.5,z);
  flag.position.set(x,y+6.3,z);scene.add(flag);
  const cloth=mesh(cg,0xe8503a,0,0,0);cloth.material.side=THREE.DoubleSide;flag.add(cloth);

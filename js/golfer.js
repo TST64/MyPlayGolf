@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import {scene,mesh} from './scene.js';
 import {S,R} from './state.js';
 
-export const golfer=new THREE.Group();const arms=new THREE.Group();scene.add(golfer);
+// Die Figur ist in eigenen Einheiten gebaut (gut 3,4 m hoch) und wird auf echte Größe gebracht (etwa 1,80 m).
+export const GOLFER_SCALE=.52;
+export const golfer=new THREE.Group();const arms=new THREE.Group();scene.add(golfer);golfer.scale.setScalar(GOLFER_SCALE);
 function part(g,c,x,y,z,parent=golfer){const m=mesh(g,c,x,y,z);parent.add(m);return m}
 const box=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),SKIN=0xe8b48c,SHIRT=0x4aa3d8,PANTS=0x34405a;
@@ -116,5 +118,5 @@ export function updateGolfer(now,sec,b){
   if(phase===4){knees[1].rotation.z=-Math.max(0,Math.sin(sec*8))*.3*e;noggin.rotation.y=-.5*e}
   if(phase===5){const q=1.15*e;legs.forEach(g=>g.rotation.z=q);knees.forEach(g=>g.rotation.z=-2*q);drop=1.28*(1-Math.cos(q));shR.rotation.z=.9*e;elR.rotation.z=.7*e;elL.rotation.z=.8*e}
  }
- golfer.position.y=baseY-drop;
+ golfer.position.y=baseY-drop*GOLFER_SCALE;
 }
