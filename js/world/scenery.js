@@ -8,6 +8,21 @@ import {wind} from '../wind.js';
 export const trees=[],clouds=[],wings=[];
 // Bäume aus forest(): {x,z,r,hidden,set(an)} zum Durchsichtigmachen, wenn sie zwischen Kamera und Ball stehen
 export const fades=[];
+// Instanzen durchsichtig machen: verschwinden lassen (Größe 0) und an ihrer Stelle eine blasse Kopie zeigen.
+// parts = [[InstancedMesh, Index], …] gehören zu einem Baum oder Busch an (x,z) mit Radius r.
+const zero=new THREE.Matrix4().makeScale(0,0,0);
+function addFade(x,z,r,parts){
+ const saved=parts.map(([m,i])=>{const t=new THREE.Matrix4();m.getMatrixAt(i,t);return t});let ghosts=[];
+ const f={x,z,r,hidden:false,set(on){
+  f.hidden=on;
+  parts.forEach(([m,i],k)=>{m.setMatrixAt(i,on?zero:saved[k]);m.instanceMatrix.needsUpdate=true});
+  if(on)ghosts=parts.map(([m,i],k)=>{const c=new THREE.Color();m.getColorAt(i,c);
+   const g=new THREE.Mesh(m.geometry,new THREE.MeshLambertMaterial({color:c,transparent:true,opacity:.18,depthWrite:false}));
+   g.matrixAutoUpdate=false;g.matrix.copy(saved[k]);g.castShadow=true;scene.add(g);return g});
+  else{for(const g of ghosts){scene.remove(g);g.material.dispose()}ghosts=[]}
+ }};
+ fades.push(f);
+}
 export const bird=new THREE.Group();
 export const flag=new THREE.Group();
 const cg=new THREE.PlaneGeometry(2.4,1.4,24,8);cg.translate(1.2,0,0);const rest=cg.attributes.position.array.slice();
@@ -62,22 +77,24 @@ const kit={
   dec.forEach((t,i)=>t.trunk?put(D,i,t.x,t.y+t.h*(1+t.trunk)/2,t.z,t.r,t.h*(1-t.trunk)/2,t.r,t.x+t.z,[0x4d8f3f,0x5a9a40,0x3f7f38,0x6f9e3a][i%4])
    :put(D,i,t.x,t.y+t.h*.62,t.z,t.r,Math.max(t.r,t.h*.4),t.r,t.x+t.z,[0x4d8f3f,0x5a9a40,0x3f7f38,0x6f9e3a][i%4]));
   con.forEach((t,i)=>put(C,i,t.x,t.y+t.h*.2,t.z,t.r*.75,t.h*.82,t.r*.75,t.x,[0x2e6b3a,0x3c7d45][i%2]));
-  // Durchsichtig: die Instanz verschwinden lassen (Größe 0) und an ihrer Stelle eine blasse Kopie zeigen
-  const zero=new THREE.Matrix4().makeScale(0,0,0);
-  const fade=(parts)=>{const saved=parts.map(([m,i])=>{const x=new THREE.Matrix4();m.getMatrixAt(i,x);return x});let ghosts=[];
-   return on=>{
-    parts.forEach(([m,i],k)=>{m.setMatrixAt(i,on?zero:saved[k]);m.instanceMatrix.needsUpdate=true});
-    if(on)ghosts=parts.map(([m,i],k)=>{const c=new THREE.Color();m.getColorAt(i,c);
-     const g=new THREE.Mesh(m.geometry,new THREE.MeshLambertMaterial({color:c,transparent:true,opacity:.18,depthWrite:false}));
-     g.matrixAutoUpdate=false;g.matrix.copy(saved[k]);g.castShadow=true;scene.add(g);return g});
-    else{for(const g of ghosts){scene.remove(g);g.material.dispose()}ghosts=[]}
-   }};
   let di=0,ci=0;
-  list.forEach((t,i)=>{const set=fade([[T,i],t.conifer?[C,ci++]:[D,di++]]),f={x:t.x,z:t.z,r:t.r,hidden:false,set:on=>{f.hidden=on;set(on)}};fades.push(f)});
+  list.forEach((t,i)=>addFade(t.x,t.z,t.r,[[T,i],t.conifer?[C,ci++]:[D,di++]]));
   for(const t of list){
    obstacles.push({x:t.x,z:t.z,r:t.r*.85,y0:t.y+t.h*(t.trunk||.3),y1:t.y+t.h,kind:'tree'});
    if(t.trunk)obstacles.push({x:t.x,z:t.z,r:.32*thick(t)+.1,y0:t.y-1,y1:t.y+t.h*t.trunk,kind:'trunk'}); // dicker Stamm: Ball prallt ab
   }
+ },
+ // Büsche und Hecken: dichtes Laub vom Boden bis oben, der Ball kommt nicht hindurch. b = {x,y,z,h,d}
+ // (Höhe und Durchmesser in m; Hecken sind eng gesetzte Büsche entlang einer Linie).
+ bushes(list){
+  if(!list.length)return;
+  const o=new THREE.Object3D(),c=new THREE.Color(),cols=[0x2f6b2c,0x3a7a33,0x2a5f2a,0x447f36];
+  const m=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial({color:0xffffff}),list.length);m.castShadow=true;scene.add(m);
+  list.forEach((b,i)=>{const j=((b.x*7.1+b.z*3.3)%1+1)%1;o.position.set(b.x,b.y+b.h*.47,b.z);o.rotation.set(0,b.x*1.3+b.z,0);
+   o.scale.set(b.d/2*(.95+j*.12),b.h*.53,b.d/2*(1.05-j*.12));o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c.setHex(cols[i%4]).multiplyScalar(.9+j*.2));
+   addFade(b.x,b.z,b.d/2,[[m,i]]);
+   obstacles.push({x:b.x,z:b.z,r:b.d/2*.95,y0:b.y-1,y1:b.y+b.h,kind:'bush'});
+  });
  },
  // Wasserfläche nach Umriss [[x,z],…] auf Höhe y
  waterArea(pts,y=0){const g=new THREE.ShapeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1]))));g.rotateX(-Math.PI/2);

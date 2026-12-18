@@ -62,6 +62,18 @@ def poly_mask(poly, e0, n1, w, h):
     return np.array(img, bool)
 
 
+def hedge_bushes(pts, h, w):
+    """Hecke als Reihe dicht gesetzter Büsche entlang der Linie (wie hedgeBushes in js/courses/real.js)."""
+    out, step = [], max(.8, w * .55)
+    for i in range(1, len(pts)):
+        a, b = pts[i - 1], pts[i]
+        n = max(1, round(math.dist(a, b) / step))
+        for k in range(0 if i == 1 else 1, n + 1):
+            t = k / n
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, h, w))
+    return out
+
+
 def main():
     src = sys.argv[1] if len(sys.argv) > 1 else SRC
     course = json.load(open(src, encoding='utf-8'))
@@ -149,19 +161,25 @@ def main():
         x, z = local((e, n))
         trees.append([x, z, h, rad, conifer])
 
+    bushes = [local((e, n)) + [h, d] for e, n, h, d in
+              [(b['e'], b['n'], b['h'], b['d']) for hh in course['holes'] for b in hh.get('buesche', [])]
+              + [q for hh in course['holes'] for k in hh.get('hecken', []) for q in hedge_bushes(k['pts'], k['h'], k['w'])]
+              if inbox(e, n)]
     data = {
         'name': course.get('name', 'Bremer Schweiz'), 'quelle': course.get('quelle', ''),
         'origin': [ORIGIN_E, ORIGIN_N], 'base': base,
         'hoehen': {'datei': 'bremer-schweiz-hoehen.bin', 'x0': e0 - ORIGIN_E, 'z0': ORIGIN_N - n1,
                    'step': STEP, 'nx': int(nx), 'nz': int(nz)},
         'holes': out_holes, 'shapes': out_shapes, 'trees': trees,
+        # Büsche und Hecken (als Büsche): [x, z, Höhe, Durchmesser]
+        'bushes': bushes,
         # Kuppen und Mulden aus dem Editor: [x, z, Radius, Höhe]
         'formen': [local((f['e'], f['n'])) + [f['r'], f['dh']] for h in course['holes'] for f in h.get('formen', [])],
     }
     with open(os.path.join(OUT, 'bremer-schweiz.json'), 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
     print(f'Höhenraster {nx} x {nz} ({STEP} m), Grundhöhe {base} m, {len(out_shapes)} Flächen, {len(trees)} Bäume ('
-          f'davon {len(own)} gesetzt, {len(gone)}x Baum weg)')
+          f'davon {len(own)} gesetzt, {len(gone)}x Baum weg), {len(bushes)} Büsche (mit Hecken)')
     for h in out_holes:
         print(f"  Loch {h['nr']}: Par {h['par']}, {h['length']} m, Boden {h['ground']['width']} x {h['ground']['depth']} m"
               + (f"  ({h['vorlaeufig']})" if h.get('vorlaeufig') else ''))

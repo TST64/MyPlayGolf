@@ -3,7 +3,8 @@
 // (tools/platz-vorschau.html, Daten direkt aus dem Editor). Beide sehen dadurch genau dasselbe.
 //
 // d = {holes:[{nr,par,length,path:[[x,z],…],ground:{x,z,width,depth},wellen}],
-//      shapes:[{type,pts:[[x,z],…],level?,tiefe?,wellen?}], trees:[[x,z,h,r,nadel,stamm?],…], formen:[[x,z,r,dh],…]}
+//      shapes:[{type,pts:[[x,z],…],level?,tiefe?,wellen?}], trees:[[x,z,h,r,nadel,stamm?],…], formen:[[x,z,r,dh],…],
+//      bushes:[[x,z,h,d],…]}   (Büsche und die zu Büschen aufgeteilten Hecken)
 // terrain(x,z) = gemessene Geländehöhe (m). Koordinaten: x nach Osten, -z nach Norden.
 //
 // Modellierung auf dem Gelände:
@@ -20,6 +21,14 @@ const GREEN_R=11;                                              // Ersatzgrün um
 export const DEFAULTS={wellen:.15,gruen:.04,tiefe:.7};
 // Stufen für den Editor (Stärke in m; Gefälle meist unter 2 bis 3 %, an einzelnen Stellen bis etwa das Doppelte)
 export const LEVELS={wellen:[["keine",0],["leicht",.15],["mittel",.3],["stark",.5]],gruen:[["flach",0],["sanft",.04],["mittel",.08],["stark",.13]]};
+
+// Hecke als Reihe dicht gesetzter Büsche entlang der Linie pts (Höhe h, Breite w), Ergebnis [[x,z,h,d],…]
+export function hedgeBushes(pts,h,w){
+ const out=[],step=Math.max(.8,w*.55);
+ for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(L/step));
+  for(let k=i===1?0:1;k<=n;k++){const t=k/n;out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,h,w])}}
+ return out;
+}
 
 // Ecken abrunden: jede Ecke wird durch zwei Punkte bei 1/4 und 3/4 der Kanten ersetzt, dreimal.
 export function smooth(pts,n=3){
@@ -79,6 +88,7 @@ export function buildHoles(d,terrain){
    // Bäume weg vom Abschlag und von der Fahne, sonst wie gemessen bzw. gesetzt
    k.forest(d.trees.filter(([x,z])=>inG(x,z)&&Math.hypot(x-tee.x,z-tee.z)>6&&Math.hypot(x-pin.x,z-pin.z)>8)
     .map(([x,z,h,r,c,trunk])=>({x,y:height(x,z),z,h,r,conifer:!!c,trunk})));
+   k.bushes((d.bushes||[]).filter(([x,z])=>inG(x,z)).map(([x,z,h,dd])=>({x,y:height(x,z),z,h,d:dd})));
    for(const s of shapes)if(s.type==='wasser'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,200))k.waterArea(s.pts,s.level);
    // Zielpfosten an den Knicken (gibt es in echt nicht, hilft aber beim Zielen)
    for(let j=1;j<path.length-1;j++)k.post(path[j].x,height(path[j].x,path[j].z),path[j].z);

@@ -147,7 +147,8 @@ des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
    nach Änderungen keine alten Dateien hängen bleiben) und `http://localhost:8080/tools/platz-editor.html` öffnen.
    Je Loch Bahnlinie (Abschlag, Knicke, Grünmitte), Grün, Fairways, Bunker, Wasser und Abschläge einzeichnen.
    Bäume: Die Ebene „erkannte Bäume“ zeigt, was aus dem Laserscan ins Spiel kommt. „Baum weg“ nimmt einzelne heraus,
-   „Baum 10/15/20 m“ setzt eigene (Höhe = Kronendurchmesser, große Laubbäume mit Krone ab gut einem Drittel der Höhe).
+   „Baum 5 bis 30 m“ setzt eigene (Höhe = Kronendurchmesser, große Laubbäume mit Krone ab gut einem Drittel der Höhe).
+   „Busch“ und „Hecke“ (eine Linie, daraus wird eine Reihe Büsche) sind dicht bis zum Boden; der Ball bleibt darin hängen.
    Gelände: „Bodenwellen“ je Loch (keine, leicht, mittel, stark) legt sanfte Wellen über die Bahn; ein gewähltes Grün
    bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe; Kuppe und Mulde heben oder senken runde Stellen.
    Die Flächenränder werden im Spiel geglättet. „Vorschau zeigen“ (P) baut das Loch in 3D wie im Spiel und rechnet bei

@@ -47,7 +47,7 @@ try{
  $('wait').innerHTML='<div><h2>Der Browser zeigt alte Dateien</h2><p>Bitte den Server mit <b>python tools/server.py</b> starten (ohne Browser-Cache)<br>und den Editor mit Strg+F5 neu laden.</p></div>';
  throw e;
 }
-const [{scene,cam,ren,followSun},{buildWorld},CI,{default:course},{buildHoles},{advanceBall,launch,final},{golfer},{R}]=M;
+const [{scene,cam,ren,followSun},{buildWorld},CI,{default:course},{buildHoles,hedgeBushes},{advanceBall,launch,final},{golfer},{R}]=M;
 const hole=()=>CI.hole;
 
 const BASE='../geodaten/bremer-schweiz/editor/';
@@ -96,7 +96,10 @@ function toGame(ed,cur){
  }
  return{holes:[{nr:h.nr,par:h.par,length:Math.round(L),path:h.path.map(local),wellen:h.wellen,
    ground:{x:gc[0],z:gc[1],width:Math.round(e1-e0),depth:Math.round(n1-n0)}}],
-  shapes,trees,formen:ed.holes.flatMap(x=>(x.formen||[]).map(f=>[...local([f.e,f.n]),f.r,f.dh]))};
+  shapes,trees,
+  bushes:[...ed.holes.flatMap(x=>(x.buesche||[]).map(b=>[b.e,b.n,b.h,b.d])),...ed.holes.flatMap(x=>(x.hecken||[]).flatMap(k=>hedgeBushes(k.pts,k.h,k.w)))]
+   .filter(([e,n])=>inbox(e,n)).map(([e,n,hh,d])=>[...local([e,n]),hh,d]),
+  formen:ed.holes.flatMap(x=>(x.formen||[]).map(f=>[...local([f.e,f.n]),f.r,f.dh]))};
 }
 
 // ---------- Kamera: um einen Zielpunkt kreisen ----------
