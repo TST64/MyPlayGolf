@@ -40,6 +40,7 @@ $('courseBack').onclick=()=>show('start');
 function chosen(id){
  buildWorld(id);newWind(theme.wind);
  if(mode==='solo'){
+  $('reload').hidden=true; // zum Hauptmenü geht es über das Menü oben im Bild
   takeTurn(addPlayer({id:'local',name:'Spieler 1',local:true}));
   show(null);updateCard();say('Halte den roten Knopf, um die Kraft zu laden. Loslassen schlägt.');
   return;

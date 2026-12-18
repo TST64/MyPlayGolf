@@ -12,6 +12,10 @@ Der Startbildschirm fragt nach der Rolle:
   Dann ist das Handy der Schläger.
 - **Allein spielen:** Platz wählen und direkt auf diesem Gerät spielen.
 
+Im Spiel öffnet „☰ Menü“ (unten links am Bildschirm) die Punkte Weiterspielen, Runde neu starten
+(wieder ab Loch 1, Scorecard leer) und Spiel beenden. Beim Beenden kehren alle zum Hauptmenü zurück;
+die Handys landen im Beitreten-Bildschirm und können mit demselben Code wieder einsteigen.
+
 ## Plätze
 
 - **Übungsloch:** ein Par 3 über 135 m mit Teich, Bunker und Wassergraben.
@@ -95,6 +99,7 @@ Dann http://localhost:8080 öffnen.
 | `js/courses/neunloch.js` | Testplatz mit 9 Löchern |
 | `js/courses/mond.js` | Mondbasis mit eigenem Thema (Schwerkraft, Farben, Himmel) |
 | `js/ui/screens.js` | Startbildschirm, Platzwahl, Lobby mit QR-Code, Beitreten, Warteraum |
+| `js/ui/menu.js` | Spielmenü: weiterspielen, Runde neu starten, Spiel beenden |
 | `js/world/index.js` | Welt für ein Loch aufbauen, beim Wechsel die alte entfernen |
 | `js/world/terrain.js` | Bodennetz aus `hole.height` und `hole.surface`, Kraterebene auf dem Mond |
 | `js/world/scenery.js` | Bausteine (Bäume, Büsche, Felsen, Wasser, Pfähle, Berge), Abschlagmarken, Himmel, Erde, Fahne |

@@ -18,6 +18,7 @@
 //   msg {v}                    Meldungstext
 //   club {v}                   Schläger des Spielers wurde geändert
 //   shot {lines}               Auswertung des eigenen Schlags (Textzeilen)
+//   end                        Bildschirm hat das Spiel beendet, Handy geht zum Beitreten zurück
 // Eingaben nimmt der Bildschirm nur vom Spieler an, der gerade dran ist.
 import {$} from './util.js';
 import {S,send} from './state.js';
@@ -126,9 +127,19 @@ export function join(code,name){
    if(m.t==='shot')renderShot($('padShot'),m.lines);
    if(m.t==='card')padCard(m.c,m.show);
    if(m.t==='turn'){S.myTurn=!!m.all||m.id===S.myId;padTurn(m.name,m.all&&(m.label||'Neue Runde'))}
+   if(m.t==='end')ended();
   });
   link.on('close',()=>{if(link!==S.link)return;S.myTurn=false;padTurn('');show('join','Verbindung getrennt. Tippe auf „Verbinden“, um weiterzuspielen.')});
  });
+}
+
+// Bildschirm hat das Spiel beendet: Verbindung lösen und zum Beitreten zurück (gleicher Code geht wieder).
+function ended(){
+ S.link=null;S.myTurn=false;S.pad=false;padTurn('');
+ if(padPeer){padPeer.destroy();padPeer=null}
+ document.documentElement.classList.remove('pad');
+ for(const id of['padShot','padCard'])$(id).hidden=true;
+ show('join','Der Bildschirm hat das Spiel beendet. Mit dem Code kannst du wieder beitreten.');
 }
 
 // Schlagknopf am Handy zeigt, ob man dran ist. all = Beschriftung, wenn das Loch vorbei ist (jeder darf weiter).

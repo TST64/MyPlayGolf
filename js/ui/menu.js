@@ -1,0 +1,36 @@
+// Spielmenü am Bildschirm (und beim Alleinspielen): weiterspielen, Runde neu starten, Spiel beenden.
+// Beenden schickt allen Handys „end“, dann geht es zurück zum Hauptmenü. Die Handys landen
+// im Beitreten-Bildschirm und können mit demselben Code wieder einsteigen.
+// Neu starten und Beenden brauchen ein zweites Antippen, damit nichts aus Versehen passiert.
+import {$} from '../util.js';
+import {S} from '../state.js';
+import {newRound} from '../game.js';
+import {broadcast} from '../players.js';
+
+const LABELS={menuRestart:'Runde neu starten',menuEnd:'Spiel beenden'};
+let armed='';
+const arm=id=>{armed=id;for(const k in LABELS)$(k).textContent=k===id?'Wirklich? Nochmal tippen':LABELS[k]};
+
+export function openMenu(on=true){
+ $('menu').hidden=!on;arm('');
+ $('menuRestart').disabled=S.flying||S.lobby;
+}
+
+// Alte index.html aus dem Browser-Cache ohne Menü: dann nichts tun statt das ganze Spiel anzuhalten.
+if($('menuBtn'))init();
+function init(){
+$('menuBtn').onclick=()=>openMenu(true);
+$('menuResume').onclick=()=>openMenu(false);
+$('menu').onclick=e=>{if(e.target===$('menu'))openMenu(false)};
+$('menuRestart').onclick=()=>{
+ if(armed!=='menuRestart')return arm('menuRestart');
+ openMenu(false);newRound();
+};
+$('menuEnd').onclick=()=>{
+ if(armed!=='menuEnd')return arm('menuEnd');
+ if(S.host)broadcast({t:'end'});
+ // kurz warten, damit die Nachricht die Handys erreicht, bevor die Verbindung abreißt
+ setTimeout(()=>location.replace(location.pathname),S.host?300:0);
+};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('menu').hidden)openMenu(false)});
+}

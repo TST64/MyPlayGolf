@@ -16,6 +16,7 @@ import {norm} from './input.js';
 import './swinglab.js';
 import {windSound} from './audio.js';
 import {boot} from './ui/screens.js';
+import './ui/menu.js';
 
 // Ziellinie vor dem Ball
 const aimLine=mesh(new THREE.BoxGeometry(.2,.05,6),0xffffff,0,0,0);aimLine.castShadow=false;
@@ -43,7 +44,11 @@ let prev=performance.now();
  // Wind: Bäume, Fahne, Wolken
  const sec=now/1000,wa=Math.atan2(-wind.z,wind.x);
  const wv=wind.v||1;trees.forEach((g,i)=>{const k=wind.v*.008*(.6+Math.sin(sec*1.8+i));g.rotation.z=-k*wind.x/wv;g.rotation.x=k*wind.z/wv});
- flag.rotation.y=wa+Math.sin(sec*2)*.08;wave(sec);
+ // Fahne: weht mit dem Wind, aber nie genau auf die Kamera zu oder von ihr weg,
+ // sonst sieht man nur die Kante (und trotzdem den vollen Schatten). Mindestens 40° zur Blickachse.
+ const cy=Math.atan2(-fz,fx);let d=wa+Math.sin(sec*2)*.08-cy;d=Math.atan2(Math.sin(d),Math.cos(d));
+ const base=Math.round(d/Math.PI)*Math.PI;let e=d-base;if(Math.abs(e)<.7)e=(e<0?-1:1)*.7;
+ flag.rotation.y=cy+base+e;wave(sec);
  // Wolken ziehen mit dem Wind und kommen auf der anderen Seite des Lochs wieder herein
  const {x:gx,z:gz,depth:gd}=hole.ground,wrap=(v,c,h)=>c-h+(((v-c+h)%(2*h))+2*h)%(2*h);
  for(const c of clouds){c.position.x=wrap(c.position.x+wind.x*dt*.4,gx,170);c.position.z=wrap(c.position.z+wind.z*dt*.4,gz,gd/2+40)}
