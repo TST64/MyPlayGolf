@@ -56,18 +56,19 @@ und der Ball wird seitlich verzogen, um gut 0,2° je Prozentpunkt über 100 (bei
 Die Seite ist zufällig, solange der Sensor die Schlagfläche noch nicht erkennt.
 
 **Putten:** Ein Putt ist ein kurzer, sanfter Schwung. Beim Putter zählt der Handyschwung deshalb doppelt
-(ein halber Vollschwung ist volle Putterkraft). Überschwung gibt es beim Putter nicht.
+(ein halber Vollschwung ist volle Putterkraft). Überschwung gibt es beim Putter nicht. Liegt der Ball auf dem
+Grün, ist nur der Putter erlaubt.
 
 **Schlagweiten:** Die Weite wächst im Verhältnis zur Kraft (70 % Schwung ergeben etwa 70 % der vollen Weite).
 Im Menü unter „Einstellungen: Schlagweiten“ steht, wie weit der Driver mit vollem Schwung und der Putter mit
-voller Kraft rollen (auf flachem Boden ohne Wind, Standard 220 m und 20 m); die übrigen Schläger richten sich nach
+voller Kraft rollen (auf flachem Boden ohne Wind, Standard 220 m und 30 m); die übrigen Schläger richten sich nach
 dem Driver in fester Reihenfolge (bei 220 m: Eisen 4 185 m, Holz 5 178 m, Eisen 5 169 m, Eisen 7 147 m,
 Pitching Wedge 112 m, Sand Wedge 88 m). Die Werte bleiben auf dem Gerät gespeichert, das rechnet (Bildschirm bzw.
 beim Alleinspielen).
 
 **Ballflug:** Luftwiderstand und Rückdrall (Auftrieb) formen die Flugbahn; der Ball startet flacher, als der Schläger
-geneigt ist, und landet steil. Der Driver fliegt gut 200 m und rollt gut 10 m aus, Eisen rollen wenige Meter, Wedges
-kaum. Aus dem Rough kommt der Ball etwa 17 % weniger weit, aus dem Sand etwa 36 %; das Rough bremst auch das Ausrollen.
+geneigt ist, und landet steil. Der Driver fliegt gut 200 m und rollt auf dem Fairway gut 20 m aus, Eisen etwa 15 m,
+Wedges unter 10 m. Aus dem Rough kommt der Ball etwa 17 % weniger weit, aus dem Sand etwa 36 %; das Rough bremst auch das Ausrollen.
 Auf dem Mond gibt es keine Luft: dort wird eigens kalibriert, in derselben Reihenfolge, etwa 4,5-mal so weit.
 
 ## Schwungmessung

@@ -5,10 +5,11 @@ import {CLUBS,PUTTER} from './clubs.js';
 import {calibrate} from './physics.js';
 
 const KEY='golfSettings';
-export const DEFAULTS={driver:220,putter:20};
-export const LIMITS={driver:[100,350],putter:[3,40]};
+export const DEFAULTS={driver:220,putter:30};
+export const LIMITS={driver:[100,350],putter:[3,60]};
 export const settings={...DEFAULTS};
-try{Object.assign(settings,JSON.parse(localStorage[KEY]||'{}'))}catch(e){}
+// v2: Putter-Standard von 20 auf 30 m; wer den alten Standard gespeichert hatte, bekommt den neuen
+try{const s=JSON.parse(localStorage[KEY]||'{}');if(!s.v&&s.putter===20)s.putter=30;Object.assign(settings,s,{v:2})}catch(e){}
 
 const clamp=(k,v)=>Math.min(LIMITS[k][1],Math.max(LIMITS[k][0],+v||DEFAULTS[k]));
 export const RATIO={'Driver':1,'Eisen 4':.84,'Holz 5':.81,'Eisen 5':.77,'Eisen 6':.72,'Eisen 7':.67,'Eisen 8':.62,'Eisen 9':.57,'Pitching Wedge':.51,'Sand Wedge':.4};

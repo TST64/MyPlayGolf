@@ -56,7 +56,7 @@ export function host(onCode,onFail){
    if(m.t==='up')release(m.motion,m.p,m.peak,m.raw);
    if(m.t==='cancel')S.holding=false;
    if(m.t==='turn')S.turn=m.v;
-   if(m.t==='club'){if(S.flying)tell(p,{t:'club',v:S.shown});else setClub(m.v)}
+   if(m.t==='club'){if(S.flying)tell(p,{t:'club',v:S.shown});else{setClub(m.v);if(+$('club').value!==+m.v)tell(p,{t:'club',v:+$('club').value})}}
   });
   c.on('close',()=>{
    const p=players.find(p=>p.conn===c);if(!p)return;

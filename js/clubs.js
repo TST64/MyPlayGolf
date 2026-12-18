@@ -4,7 +4,7 @@ import {S,send} from './state.js';
 import {dress} from './golfer.js';
 import {info} from './hud.js';
 import {current,distance,tell} from './players.js';
-import {target} from './courses/index.js';
+import {target,hole} from './courses/index.js';
 import {reach} from './physics.js';
 
 // [Name, Höchstgeschwindigkeit in m/s, Loft in Grad]
@@ -18,17 +18,19 @@ const wear=i=>dress(i,CLUBS[i][2]);
 wear(4);
 
 export const mark=i=>[...$('clubs').children].forEach((x,k)=>x.classList.toggle('on',k===+i));
-CLUBS.forEach((c,i)=>{const x=document.createElement('button');x.textContent=c[0].replace('Pitching Wedge','PW').replace('Sand Wedge','SW');x.onclick=()=>{if(!S.myTurn)return;$('club').value=i;mark(i);send({t:'club',v:i})};$('clubs').append(x)});
+CLUBS.forEach((c,i)=>{const x=document.createElement('button');x.textContent=c[0].replace('Pitching Wedge','PW').replace('Sand Wedge','SW');x.onclick=()=>{if(!S.myTurn)return;if(S.pad){$('club').value=i;mark(i);send({t:'club',v:i})}else setClub(i)};$('clubs').append(x)});
 
+// Liegt der Ball des aktuellen Spielers auf dem Grün, ist nur der Putter erlaubt.
+export const onGreen=()=>{const b=current?.ball?.position;return!!(b&&hole&&hole.surface(b.x,b.z)==='green')};
 // Schläger des aktuellen Spielers wechseln; der Golfer greift dabei zum Bag (changeAt), der Kopf wechselt nach 0,7 s.
-export function setClub(i){mark(i);$('club').value=i;if(current)current.club=+i;if(+i!==S.shown){S.shown=+i;S.changeAt=performance.now();setTimeout(()=>wear(S.shown),700)}info()}
+export function setClub(i){if(onGreen())i=PUTTER;mark(i);$('club').value=i;if(current)current.club=+i;if(+i!==S.shown){S.shown=+i;S.changeAt=performance.now();setTimeout(()=>wear(S.shown),700)}info()}
 $('club').onchange=()=>{const i=+$('club').value;if(S.pad)send({t:'club',v:i});else setClub(i)};
 
-// Schläger vorschlagen wie ein Caddie: nahe am Loch den Putter, sonst den kürzesten Schläger, der das Ziel
+// Schläger vorschlagen wie ein Caddie: auf dem Grün und nahe am Loch den Putter, sonst den kürzesten Schläger, der das Ziel
 // (Fahne bzw. Knick der Bahn) mit voller Kraft erreicht; reicht keiner, den Driver. Das Handy erfährt die Wahl.
 export function pickClub(x,z){
  const t=target(x,z),dist=Math.hypot(t.x-x,t.z-z);
- if(distance(current)<12)return 10;
+ if(onGreen()||distance(current)<12)return PUTTER;
  for(let i=9;i>=0;i--)if(reach(CLUBS[i],i)>=dist*.97)return i;
  return 0;
 }

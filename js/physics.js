@@ -5,7 +5,11 @@ import {d} from './util.js';
 import {R} from './state.js';
 import {hole,theme,THEME} from './courses/index.js';
 
-const BRAKE={green:3,tee:6,fairway:6,rough:14,sand:30}; // Rollbremse in m/s² auf der Erde
+// Rollbremse in m/s² auf der Erde. 'ref' ist der Boden, auf dem kalibriert wird (Flugweite bleibt gleich,
+// wenn sich das Fairway ändert): ein kurz gemähtes Fairway lässt den Ball weiter rollen als die Kalibrierung.
+export const BRAKE={green:3,tee:6,fairway:6,rough:14,sand:30,ref:6};
+// Anteil des Tempoverlusts beim Aufspringen (1 = voll); das feste Fairway schluckt weniger, der Ball rollt weiter
+export const SOAK={fairway:.7};
 
 // Einstellbare Weiten (siehe settings.js und calibrate): Faktor auf die Geschwindigkeit je Schlägername.
 export const tune={};
@@ -78,7 +82,7 @@ export function advanceBall(b,v,dt,w,H=hole,T=theme){
  if(s==='water')return'water';
  // Aufspringen: ein harter Aufprall kostet viel Tempo, ein leichtes Aufsetzen wenig (stufenlos, sonst würde ein
  // etwas stärkerer Schlag durch einen zweiten Hüpfer kürzer als ein schwächerer)
- if(v.y<-3&&s!=='sand'){const k=(1-(1-keep)*Math.min(1,(-v.y-3)/9))*Math.max(.2,1-AIR.grip*(v.spin||0));v.y*=-up;v.x*=k;v.z*=k;v.spin=(v.spin||0)*.2;return'bounce'}
+ if(v.y<-3&&s!=='sand'){const q=SOAK[s]??1,k=(1-(1-keep)*q*Math.min(1,(-v.y-3)/9))*Math.max(.2,1-AIR.grip*q*(v.spin||0));v.y*=-up;v.x*=k;v.z*=k;v.spin=(v.spin||0)*.2;return'bounce'}
  v.y=0;const h=Math.hypot(v.x,v.z),n=Math.max(0,h-BRAKE[s]*(T.brake??1)*g/9.81*dt);
  if(h){v.x*=n/h;v.z*=n/h}
  b.x+=v.x*dt;b.z+=v.z*dt;b.y=G(b.x,b.z)+R;
@@ -109,9 +113,9 @@ export function reach(club,i){
 // (gesamt mit Rollen; der Putter auf flachem Grün, die anderen auf flachem Fairway). list = [[club, m], …]
 export function calibrate(list){targets=list;tunes.clear();fit(tune,THEME,list);reachFor=null}
 function fit(t,T,list){
- const green={...FLAT,surface:()=>'green'};
+ const green={...FLAT,surface:()=>'green'},ref={...FLAT,surface:()=>'ref'};
  for(const [club,m] of list){
-  const H=club[2]===0?green:FLAT;
+  const H=club[2]===0?green:ref;
   for(let i=0;i<8;i++){const got=-simulate({x:0,y:R,z:0},0,1,club,{x:0,z:0},1/60,H,T).z;if(got>0)t[club[0]]=(t[club[0]]??1)*Math.sqrt(m/got)}
  }
 }

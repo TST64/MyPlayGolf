@@ -12,7 +12,7 @@ import {players,current,setCurrent,whoIsNext,toTee,broadcast,css} from './player
 import {wind,newWind} from './wind.js';
 import {noise,tone} from './audio.js';
 import {setShirt} from './golfer.js';
-import {CLUBS,PUTTER,PUTT_GAIN,setClub,autoClub} from './clubs.js';
+import {CLUBS,PUTTER,PUTT_GAIN,setClub,autoClub,onGreen} from './clubs.js';
 import {info,say} from './hud.js';
 import {updateCard,showCard} from './scorecard.js';
 
@@ -38,6 +38,7 @@ export function overswing(raw){
 let shot=null;
 export function hit(power,swing=null){
  const p=current;if(!p||S.flying||p.done)return;
+ if(onGreen()&&+$('club').value!==PUTTER)setClub(PUTTER);
  const b=p.ball.position,clubIndex=+$('club').value,spray=swing?.spray||0;
  p.last={x:b.x,y:b.y,z:b.z};
  shot={start:{...p.last},aim:S.aim,spray,power,clubIndex,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
