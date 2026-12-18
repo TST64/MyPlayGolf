@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platz-Editor – Bremer Schweiz</title>
+<!--
+ Platz-Editor: Spielbahnen eines echten Golfplatzes auf dem Luftbild einzeichnen.
+ Daten vorher aufbereiten: tools/geodaten-bremer-schweiz.ps1, dann python tools/platz-vorbereiten.py
+ Aufruf über den lokalen Server im Projektordner: http://localhost:8080/tools/platz-editor.html
+ Koordinaten: UTM 32 (EPSG:25832) in Metern, Ost (e) und Nord (n).
+ Gespeichert wird eine JSON-Datei (Format schwungloch-platz-1), aus der der Platz für das Spiel gebaut wird.
+-->
+<style>
+:root{--bg:#14201a;--panel:#1d2b23;--ink:#eef4ef;--mut:#9fb3a6;--hot:#e8503a;--line:#33463a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 "Segoe UI",system-ui,sans-serif}
+body{display:grid;grid-template-columns:1fr 340px;grid-template-rows:1fr auto}
+#map{grid-row:1;grid-column:1;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#map.draw{cursor:crosshair}
+#status{grid-row:2;grid-column:1;padding:4px 10px;background:#0d1511;color:var(--mut);font:12px/1.6 Consolas,monospace;white-space:nowrap;overflow:hidden}
+#panel{grid-row:1/3;grid-column:2;background:var(--panel);overflow:auto;padding:12px;display:grid;gap:12px;align-content:start;border-left:1px solid var(--line)}
+h1{font-size:17px;margin:0}
+h2{font-size:13px;margin:0 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.src{font-size:11px;color:var(--mut)}
+button{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--line);border-radius:5px;padding:5px 8px;cursor:pointer}
+button:hover{background:#36493e}
+button.on{background:var(--hot);border-color:var(--hot);color:#fff}
+#holes{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+#holes button{padding:4px 0;position:relative}
+#holes button.done::after{content:"";position:absolute;right:3px;top:3px;width:6px;height:6px;border-radius:50%;background:#7be37b}
+#holes button.part::after{content:"";position:absolute;right:3px;top:3px;width:6px;height:6px;border-radius:50%;background:#e8c14a}
+#info b{font-size:16px}
+#info .diff{color:var(--mut)}
+#tools{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#tools button{text-align:left;display:flex;align-items:center;gap:6px}
+#tools i,#list i{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+#tools kbd{margin-left:auto;font:11px Consolas,monospace;color:var(--mut)}
+#hint{font-size:12px;color:var(--mut);min-height:2.8em}
+#list{display:grid;gap:3px}
+#list div{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:4px;background:#24352b;cursor:pointer}
+#list div.sel{outline:1px solid var(--hot)}
+#list span{flex:1}
+#list small{color:var(--mut)}
+#list button{padding:0 6px;line-height:1.4}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+label{display:flex;gap:5px;align-items:center;cursor:pointer}
+#birdie{width:100%;border-radius:4px;cursor:zoom-in;display:block}
+#big{position:fixed;inset:0;background:#000c;display:grid;place-items:center;z-index:5;cursor:zoom-out}
+#big[hidden]{display:none}
+#big img{max-width:96vw;max-height:96vh}
+#note{font-size:12px;color:#ffd27a;min-height:1.4em}
+details summary{cursor:pointer;color:var(--mut)}
+details ul{margin:6px 0 0;padding-left:18px;font-size:12px;color:var(--mut)}
+#err{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);padding:20px;text-align:center}
+#err[hidden]{display:none}
+</style>
+</head><body>
+<canvas id="map"></canvas>
+<div id="status">Lade Daten …</div>
+<aside id="panel">
+ <div><h1>Platz-Editor: Bremer Schweiz</h1><div class="src" id="src"></div></div>
+ <div><h2>Loch</h2><div id="holes"></div></div>
+ <div id="info"></div>
+ <div><h2>Werkzeug</h2><div id="tools"></div><div id="hint"></div></div>
+ <div><h2>Elemente dieses Lochs</h2><div id="list"></div></div>
+ <div><h2>Ebenen</h2><div class="row">
+  <label><input type="checkbox" id="lRelief"> Relief</label>
+  <label><input type="checkbox" id="lTrees"> Bäume/Gebäude</label>
+  <label><input type="checkbox" id="lOther" checked> andere Löcher</label>
+ </div></div>
+ <div id="birdieBox" hidden><h2>Birdie-Book</h2><img id="birdie" alt="Bahnskizze aus dem Birdie-Book"></div>
+ <div><h2>Datei</h2><div class="row">
+  <button id="save">Speichern …</button><button id="open">Öffnen …</button><button id="undo" title="Strg+Z">Rückgängig</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+ </div><div id="note">Änderungen werden zusätzlich automatisch im Browser gesichert.</div></div>
+ <details><summary>Bedienung</summary><ul>
+  <li>Verschieben: Karte mit der Maus ziehen. Zoomen: Mausrad.</li>
+  <li>Bahnlinie: Abschlag (weiß) anklicken, dann jeden Knick, zuletzt die Grünmitte (Fahne). Doppelklick oder Enter beendet.</li>
+  <li>Flächen (Grün, Fairway, Bunker, Wasser, Abschlag): Eckpunkte anklicken; Klick auf den ersten Punkt, Doppelklick oder Enter schließt.</li>
+  <li>Beim Zeichnen: Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.</li>
+  <li>Auswählen (V): Element anklicken, Punkte ziehen; die kleinen Kreise zwischen zwei Punkten fügen einen Punkt ein; Rechtsklick auf einen Punkt löscht ihn; Entf löscht das ganze Element.</li>
+  <li>Tasten: V Auswählen, L Bahnlinie, G Grün, F Fairway, B Bunker, W Wasser, A Abschlag, Strg+Z rückgängig, Bild↑/Bild↓ voriges/nächstes Loch.</li>
+ </ul></details>
+</aside>
+<div id="big" hidden><img alt=""></div>
+<div id="err" hidden></div>
+<script type="module">
+const BASE='../geodaten/bremer-schweiz/editor/';
+const KEY='platzEditor.bremerSchweiz';
+// Scorecard GC Bremer Schweiz: Par und Längen in Metern (Herren weiß, Damen rot)
+const SC={par:[4,5,3,4,4,5,4,4,3,4,3,4,4,3,5,4,4,4],
+ weiss:[348,508,130,386,339,466,367,270,150,260,168,299,373,174,523,364,288,325],
+ rot:[290,424,112,332,286,396,310,222,126,217,149,250,312,152,443,318,236,251]};
+const TYPES={
+ green:{label:'Grün',key:'g',stroke:'#b8ff8a',fill:'rgba(150,255,100,.35)'},
+ fairway:{label:'Fairway',key:'f',stroke:'#3be07a',fill:'rgba(40,200,100,.22)'},
+ bunker:{label:'Bunker',key:'b',stroke:'#ffe7a0',fill:'rgba(255,230,160,.5)'},
+ wasser:{label:'Wasser',key:'w',stroke:'#5ab4ff',fill:'rgba(70,160,255,.45)'},
+ abschlag:{label:'Abschlag',key:'a',stroke:'#ff86dd',fill:'rgba(255,120,220,.35)'},
+};
+const $=id=>document.getElementById(id);
+const cv=$('map'),g=cv.getContext('2d');
+
+// ---------- Daten laden ----------
+let meta,overview,relief,trees,dgm;
+const img=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
+try{
+ meta=await (await fetch(BASE+'meta.json')).json();
+ [overview,relief,trees]=await Promise.all(['uebersicht.jpg','relief.png','baeume.png'].map(f=>img(BASE+f)));
+ dgm=new Uint16Array(await (await fetch(BASE+'dgm.bin')).arrayBuffer());
+}catch(e){
+ $('err').hidden=false;
+ $('err').innerHTML='<div><h1>Keine aufbereiteten Daten gefunden</h1><p>Im Projektordner nacheinander ausführen:</p><pre>powershell -ExecutionPolicy Bypass -File tools\\geodaten-bremer-schweiz.ps1\npython tools\\platz-vorbereiten.py\npython -m http.server 8080</pre><p>Dann <b>http://localhost:8080/tools/platz-editor.html</b> öffnen.</p></div>';
+ throw e;
+}
+$('src').textContent=meta.quelle;
+const tileSet=new Set(meta.tiles),tileCache=new Map();
+function heightAt(e,n){const c=Math.floor(e-meta.e0),r=Math.floor(meta.n0+meta.size-n);if(c<0||r<0||c>=meta.size||r>=meta.size)return null;return dgm[r*meta.size+c]/100}
+
+// ---------- Platzdaten ----------
+const blank=()=>({format:'schwungloch-platz-1',name:'Bremer Schweiz',crs:'EPSG:25832',quelle:meta.quelle,
+ holes:SC.par.map((par,i)=>({nr:i+1,par,length:SC.weiss[i],path:[],shapes:[]}))});
+let course=(()=>{try{const c=JSON.parse(localStorage[KEY]);if(c?.holes?.length===18)return c}catch(e){}return blank()})();
+let cur=0,mode='select',draft=[],sel=null,undoStack=[],dirty=false;
+const H=()=>course.holes[cur];
+const snapshot=()=>{undoStack.push(JSON.stringify(course));if(undoStack.length>200)undoStack.shift()};
+function changed(){try{localStorage[KEY]=JSON.stringify(course)}catch(e){}dirty=true;panel();draw()}
+const r1=v=>Math.round(v*10)/10;
+
+// ---------- Ansicht ----------
+let W=0,Hh=0,dpr=1;
+const view={e:473080,n:5895440,s:.5}; // Mitte des Platzes, Pixel je Meter
+const toS=(e,n)=>[(e-view.e)*view.s+W/2,(view.n-n)*view.s+Hh/2];
+const toW=(x,y)=>[view.e+(x-W/2)/view.s,view.n-(y-Hh/2)/view.s];
+function resize(){const r=cv.getBoundingClientRect();dpr=devicePixelRatio||1;W=r.width;Hh=r.height;cv.width=W*dpr;cv.height=Hh*dpr;draw()}
+addEventListener('resize',resize);
+function fitHole(){
+ const h=H(),pts=[...h.path,...h.shapes.flatMap(s=>s.pts)];if(!pts.length)return draw();
+ const es=pts.map(p=>p[0]),ns=pts.map(p=>p[1]);
+ const e0=Math.min(...es),e1=Math.max(...es),n0=Math.min(...ns),n1=Math.max(...ns);
+ view.e=(e0+e1)/2;view.n=(n0+n1)/2;view.s=Math.min(6,Math.max(.3,Math.min(W/((e1-e0)+80),Hh/((n1-n0)+80))));draw();
+}
+
+// ---------- Zeichnen ----------
+let queued=false;
+function draw(){if(!queued){queued=true;requestAnimationFrame(render)}}
+function render(){
+ queued=false;g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#0b120e';g.fillRect(0,0,W,Hh);
+ const [ox,oy]=toS(meta.e0,meta.n0+meta.size),os=meta.size*view.s;
+ g.imageSmoothingEnabled=true;g.drawImage(overview,ox,oy,os,os);
+ // Detailkacheln (0,2 m) ab etwa 1,3 Pixel je Meter
+ if(view.s>1.3){
+  const [we0,wn1]=toW(0,0),[we1,wn0]=toW(W,Hh),T=meta.tile;
+  for(let e=Math.floor(we0/T)*T;e<we1;e+=T)for(let n=Math.floor(wn0/T)*T;n<wn1;n+=T){
+   const name=`${e}_${n}.jpg`;if(!tileSet.has(name))continue;
+   let t=tileCache.get(name);
+   if(!t){t=new Image();t.onload=draw;t.src=BASE+'kacheln/'+name;tileCache.set(name,t)}
+   if(t.complete&&t.naturalWidth){const [x,y]=toS(e,n+T);g.drawImage(t,x,y,T*view.s+.5,T*view.s+.5)}
+  }
+ }
+ if($('lRelief').checked){g.globalCompositeOperation='multiply';g.globalAlpha=.7;g.drawImage(relief,ox,oy,os,os);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
+ if($('lTrees').checked){g.globalAlpha=.65;g.imageSmoothingEnabled=false;g.drawImage(trees,ox,oy,os,os);g.imageSmoothingEnabled=true;g.globalAlpha=1}
+ // andere Löcher gedämpft, aktuelles Loch kräftig
+ course.holes.forEach((h,i)=>{if(i!==cur&&$('lOther').checked)drawHole(h,false)});
+ drawHole(H(),true);
+ course.holes.forEach((h,i)=>{if(h.path.length&&(i===cur||$('lOther').checked))badge(h,i===cur)});
+ if(draft.length)drawDraft();
+}
+function poly(pts,close){g.beginPath();pts.forEach((p,i)=>{const [x,y]=toS(p[0],p[1]);i?g.lineTo(x,y):g.moveTo(x,y)});if(close)g.closePath()}
+function drawHole(h,active){
+ g.globalAlpha=active?1:.45;
+ const order=['fairway','abschlag','green','wasser','bunker'];
+ [...h.shapes.entries()].sort((a,b)=>order.indexOf(a[1].type)-order.indexOf(b[1].type)).forEach(([i,s])=>{
+  const t=TYPES[s.type];poly(s.pts,true);g.fillStyle=t.fill;g.fill();
+  g.lineWidth=active&&sel?.kind==='shape'&&sel.i===i?3:1.5;g.strokeStyle=t.stroke;g.stroke();
+ });
+ if(h.path.length){
+  poly(h.path,false);g.lineCap=g.lineJoin='round';
+  g.strokeStyle='#000a';g.lineWidth=5;g.stroke();g.strokeStyle=active?'#fff':'#ddd';g.lineWidth=active&&sel?.kind==='path'?3:2;g.setLineDash([8,6]);g.stroke();g.setLineDash([]);
+  h.path.forEach((p,i)=>{const [x,y]=toS(p[0],p[1]);g.beginPath();g.arc(x,y,i===0||i===h.path.length-1?6:4,0,7);
+   g.fillStyle=i===0?'#fff':i===h.path.length-1?'#e8503a':'#ffd24a';g.fill();g.strokeStyle='#000';g.lineWidth=1.5;g.stroke()});
+  if(active)for(let i=1;i<h.path.length;i++){const a=h.path[i-1],b=h.path[i],[x,y]=toS((a[0]+b[0])/2,(a[1]+b[1])/2);label(`${Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]))} m`,x,y)}
+ }
+ g.globalAlpha=1;
+ if(active&&sel)handles(sel.kind==='path'?h.path:h.shapes[sel.i]?.pts||[],sel.kind!=='path');
+}
+function handles(pts,close){
+ pts.forEach(p=>{const [x,y]=toS(p[0],p[1]);g.fillStyle='#fff';g.strokeStyle='#e8503a';g.lineWidth=2;g.fillRect(x-4,y-4,8,8);g.strokeRect(x-4,y-4,8,8)});
+ mids(pts,close).forEach(m=>{const [x,y]=toS(m.p[0],m.p[1]);g.beginPath();g.arc(x,y,3.5,0,7);g.fillStyle='#e8503acc';g.fill()});
+}
+function mids(pts,close){const r=[];const n=close?pts.length:pts.length-1;for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%pts.length];r.push({i:i+1,p:[(a[0]+b[0])/2,(a[1]+b[1])/2]})}return r}
+function label(t,x,y){g.font='bold 12px Segoe UI,sans-serif';const w=g.measureText(t).width+8;g.fillStyle='#000b';g.fillRect(x-w/2,y-9,w,18);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y);g.textAlign='left';g.textBaseline='alphabetic'}
+function badge(h,active){const [x,y]=toS(h.path[0][0],h.path[0][1]);g.beginPath();g.arc(x-14,y-14,10,0,7);g.fillStyle=active?'#e8503a':'#1d2b23';g.fill();g.strokeStyle='#fff';g.lineWidth=1.5;g.stroke();g.fillStyle='#fff';g.font='bold 11px Segoe UI,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(h.nr,x-14,y-13.5);g.textAlign='left';g.textBaseline='alphabetic'}
+let mouseW=null;
+function drawDraft(){
+ const t=TYPES[mode],pts=mouseW?[...draft,mouseW]:draft;
+ poly(pts,false);g.strokeStyle=t?.stroke||'#fff';g.lineWidth=2;g.setLineDash([5,4]);g.stroke();g.setLineDash([]);
+ draft.forEach((p,i)=>{const [x,y]=toS(p[0],p[1]);g.beginPath();g.arc(x,y,i===0?6:4,0,7);g.fillStyle=t?.stroke||'#fff';g.fill();g.strokeStyle='#000';g.lineWidth=1;g.stroke()});
+ if(mouseW){const a=draft[draft.length-1],[x,y]=toS(mouseW[0],mouseW[1]);label(`${Math.round(Math.hypot(mouseW[0]-a[0],mouseW[1]-a[1]))} m`,x+28,y-16)}
+}
+
+// ---------- Geometrie ----------
+const len=p=>p.slice(1).reduce((s,b,i)=>s+Math.hypot(b[0]-p[i][0],b[1]-p[i][1]),0);
+const area=p=>Math.abs(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-b[0]*a[1]},0)/2);
+function inside(p,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function segDist(x,y,a,b){const [ax,ay]=toS(a[0],a[1]),[bx,by]=toS(b[0],b[1]),dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-t*dx,y-ay-t*dy)}
+const near=(x,y,p,r=8)=>{const [px,py]=toS(p[0],p[1]);return Math.hypot(px-x,py-y)<=r};
+function selPts(){if(!sel)return null;return sel.kind==='path'?H().path:H().shapes[sel.i]?.pts}
+// Treffer auf einen Punkt: zuerst im gewählten Element, dann im ganzen Loch
+function hitVertex(x,y){
+ const h=H(),groups=[];if(sel)groups.push(sel);groups.push({kind:'path'},...h.shapes.map((s,i)=>({kind:'shape',i})));
+ for(const s of groups){const pts=s.kind==='path'?h.path:h.shapes[s.i].pts;const k=pts.findIndex(p=>near(x,y,p));if(k>=0)return{s,k}}
+ return null;
+}
+function hitElement(x,y){
+ const h=H(),w=toW(x,y);
+ if(h.path.length>1&&h.path.slice(1).some((b,i)=>segDist(x,y,h.path[i],b)<7))return{kind:'path'};
+ let best=null,ba=Infinity;h.shapes.forEach((s,i)=>{if(inside(w,s.pts)){const a=area(s.pts);if(a<ba){ba=a;best={kind:'shape',i}}}});
+ return best;
+}
+
+// ---------- Maus und Tasten ----------
+let down=null;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{
+ cv.setPointerCapture(e.pointerId);const x=e.offsetX,y=e.offsetY;
+ down={x,y,moved:false,btn:e.button,e:view.e,n:view.n,act:null};
+ if(e.button!==0){
+  if(e.button===2&&mode==='select'){const v=hitVertex(x,y);if(v){removeVertex(v);down=null;return}}
+  down.act='pan';return;
+ }
+ if(mode!=='select')return; // Zeichnen: Klick oder Ziehen entscheidet sich beim Loslassen
+ if(sel){const pts=selPts(),m=pts&&mids(pts,sel.kind!=='path').find(m=>near(x,y,m.p,7));
+  if(m){snapshot();pts.splice(m.i,0,[r1(m.p[0]),r1(m.p[1])]);down.act={v:{s:sel,k:m.i},ins:true};return}}
+ const v=hitVertex(x,y);if(v){snapshot();sel=v.s;down.act={v};panel();draw();return}
+ const el=hitElement(x,y);
+ if(el){sel=el;panel();draw()}else{if(sel){sel=null;panel();draw()}}
+ down.act='pan';
+});
+cv.addEventListener('pointermove',e=>{
+ const x=e.offsetX,y=e.offsetY,[we,wn]=toW(x,y);mouseW=[we,wn];
+ const h=heightAt(we,wn);
+ $('status').textContent=`Ost ${we.toFixed(1)}  Nord ${wn.toFixed(1)}  Höhe ${h==null?'–':h.toFixed(1)+' m'}   Maßstab ${(1/view.s).toFixed(2)} m/Pixel   Loch ${cur+1}`;
+ if(down){
+  if(Math.hypot(x-down.x,y-down.y)>4)down.moved=true;
+  if(down.act?.v&&down.moved){const {s,k}=down.act.v,pts=s.kind==='path'?H().path:H().shapes[s.i].pts;pts[k]=[r1(we),r1(wn)];draw();return}
+  if((down.act==='pan'||mode!=='select')&&down.moved){view.e=down.e-(x-down.x)/view.s;view.n=down.n+(y-down.y)/view.s;cv.style.cursor='grabbing'}
+ }
+ if(draft.length||down)draw();
+});
+cv.addEventListener('pointerup',e=>{
+ const d=down;down=null;cv.style.cursor='';if(!d)return;
+ if(d.act?.v&&d.moved){const [we,wn]=toW(e.offsetX,e.offsetY),{s,k}=d.act.v;(s.kind==='path'?H().path:H().shapes[s.i].pts)[k]=[r1(we),r1(wn)]}
+ if(d.act?.v&&(d.moved||d.act.ins)){changed();return}
+ if(d.act?.v&&!d.moved){undoStack.pop();return} // nur angeklickt, nichts verschoben
+ if(mode!=='select'&&d.btn===0&&!d.moved){
+  const w=toW(e.offsetX,e.offsetY),p=[r1(w[0]),r1(w[1])];mouseW=w;
+  if(mode!=='path'&&draft.length>=3&&near(e.offsetX,e.offsetY,draft[0],9))return finish();
+  draft.push(p);draw();
+ }
+});
+cv.addEventListener('dblclick',()=>{if(mode!=='select'&&draft.length){
+ // Doppelklick hat zwei Punkte gesetzt: den doppelten wieder entfernen
+ const a=draft[draft.length-1],b=draft[draft.length-2];if(b&&Math.hypot(a[0]-b[0],a[1]-b[1])<.5)draft.pop();finish()}});
+cv.addEventListener('wheel',e=>{
+ e.preventDefault();const [we,wn]=toW(e.offsetX,e.offsetY);
+ view.s=Math.min(14,Math.max(.15,view.s*Math.pow(1.0015,-e.deltaY)));
+ view.e=we-(e.offsetX-W/2)/view.s;view.n=wn+(e.offsetY-Hh/2)/view.s;draw();
+},{passive:false});
+addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT')return;
+ const k=e.key.toLowerCase();
+ if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();return undo()}
+ if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();return save()}
+ if(e.key==='Enter')return finish();
+ if(e.key==='Escape'){if(draft.length){draft=[];draw()}else if(sel){sel=null;panel();draw()}else setMode('select');return}
+ if(e.key==='Backspace'&&draft.length){e.preventDefault();draft.pop();return draw()}
+ if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();return removeSel()}
+ if(e.key==='PageDown'||e.key==='PageUp'){e.preventDefault();return pick((cur+(e.key==='PageDown'?1:17))%18)}
+ if(k==='v')setMode('select');if(k==='l')setMode('path');
+ for(const [t,o] of Object.entries(TYPES))if(k===o.key)setMode(t);
+});
+
+// ---------- Bearbeiten ----------
+function finish(){
+ if(!draft.length)return;
+ const h=H();
+ if(mode==='path'){
+  if(draft.length<2)return note('Die Bahnlinie braucht mindestens Abschlag und Grün.');
+  snapshot();h.path=draft;sel={kind:'path'};
+ }else{
+  if(draft.length<3)return note('Eine Fläche braucht mindestens drei Punkte.');
+  snapshot();h.shapes.push({type:mode,pts:draft});sel={kind:'shape',i:h.shapes.length-1};
+ }
+ draft=[];changed();
+}
+function removeVertex({s,k}){
+ const pts=s.kind==='path'?H().path:H().shapes[s.i].pts;
+ if(pts.length<=(s.kind==='path'?2:3))return note('Weniger Punkte geht nicht – mit Entf das ganze Element löschen.');
+ snapshot();pts.splice(k,1);sel=s;changed();
+}
+function removeSel(){
+ if(!sel)return;snapshot();
+ if(sel.kind==='path')H().path=[];else H().shapes.splice(sel.i,1);
+ sel=null;changed();
+}
+function undo(){if(!undoStack.length)return note('Nichts mehr rückgängig zu machen.');course=JSON.parse(undoStack.pop());sel=null;draft=[];changed()}
+let noteT=0;function note(t){$('note').textContent=t;clearTimeout(noteT);noteT=setTimeout(()=>$('note').textContent='',5000)}
+
+// ---------- Seitenleiste ----------
+const MODES=[['select','Auswählen','v','#fff'],['path','Bahnlinie','l','#ffd24a'],...Object.entries(TYPES).map(([t,o])=>[t,o.label,o.key,o.stroke])];
+const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählte Element.',
+ path:'Weißen Abschlag anklicken, dann jeden Knick (Zielpunkt), zuletzt die Grünmitte. Doppelklick oder Enter beendet. Ersetzt eine vorhandene Linie.',
+ green:'Rand des Grüns umfahren.',fairway:'Fairway umfahren; mehrere Teile sind erlaubt.',bunker:'Jeden Bunker einzeln umfahren.',
+ wasser:'Teich oder Graben umfahren. Gehört er zu mehreren Löchern, reicht es bei einem.',abschlag:'Abschlagflächen umfahren (alle Farben in einer oder getrennt).'};
+function setMode(m){mode=m;draft=[];if(m!=='select')sel=null;cv.classList.toggle('draw',m!=='select');panel();draw()}
+function pick(i){cur=i;sel=null;draft=[];panel();fitHole()}
+function panel(){
+ $('holes').replaceChildren(...course.holes.map((h,i)=>{const b=document.createElement('button');b.textContent=h.nr;
+  const has=h.path.length>1,gr=h.shapes.some(s=>s.type==='green');b.className=(i===cur?'on ':'')+(has&&gr?'done':has||h.shapes.length?'part':'');
+  b.title=`Loch ${h.nr}, Par ${h.par}`;b.onclick=()=>pick(i);return b}));
+ const h=H(),L=len(h.path),hasL=h.path.length>1;
+ $('info').innerHTML=`<b>Loch ${h.nr}</b> · Par ${h.par} · Scorecard ${SC.weiss[cur]} m weiß, ${SC.rot[cur]} m rot<br>`+
+  (hasL?`Bahnlinie ${Math.round(L)} m <span class="diff">(${L>=SC.weiss[cur]?'+':'−'}${Math.abs(Math.round(L-SC.weiss[cur]))} m zur Scorecard)</span>`:'<span class="diff">Noch keine Bahnlinie.</span>');
+ $('tools').replaceChildren(...MODES.map(([m,l,k,c])=>{const b=document.createElement('button');b.className=m===mode?'on':'';
+  b.innerHTML=`<i style="background:${c}"></i>${l}<kbd>${k.toUpperCase()}</kbd>`;b.onclick=()=>setMode(m);return b}));
+ $('hint').textContent=HINTS[mode];
+ const rows=[];
+ if(h.path.length)rows.push({s:{kind:'path'},c:'#ffd24a',t:'Bahnlinie',d:`${h.path.length} Punkte, ${Math.round(L)} m`});
+ h.shapes.forEach((s,i)=>rows.push({s:{kind:'shape',i},c:TYPES[s.type].stroke,t:TYPES[s.type].label,d:`${Math.round(area(s.pts))} m²`}));
+ $('list').replaceChildren(...(rows.length?rows.map(r=>{const d=document.createElement('div');
+  if(sel&&sel.kind===r.s.kind&&sel.i===r.s.i)d.className='sel';
+  d.innerHTML=`<i style="background:${r.c}"></i><span>${r.t}</span><small>${r.d}</small>`;
+  const x=document.createElement('button');x.textContent='✕';x.title='Löschen';x.onclick=ev=>{ev.stopPropagation();sel=r.s;removeSel()};d.append(x);
+  d.onclick=()=>{setMode('select');sel=r.s;panel();const pts=selPts();if(pts?.length){view.e=pts.reduce((a,p)=>a+p[0],0)/pts.length;view.n=pts.reduce((a,p)=>a+p[1],0)/pts.length}draw()};
+  return d}):[Object.assign(document.createElement('small'),{textContent:'Noch nichts eingezeichnet.'})]));
+ if(meta.birdie.includes(h.nr)){$('birdieBox').hidden=false;$('birdie').src=BASE+`birdie/loch_${String(h.nr).padStart(2,'0')}.jpg`}else $('birdieBox').hidden=true;
+}
+$('birdie').onclick=()=>{$('big').querySelector('img').src=$('birdie').src;$('big').hidden=false};
+$('big').onclick=()=>$('big').hidden=true;
+for(const id of['lRelief','lTrees','lOther'])$(id).onchange=draw;
+
+// ---------- Speichern und Öffnen ----------
+let handle=null;
+async function save(){
+ const text=JSON.stringify({...course,gespeichert:new Date().toISOString()},null,1);
+ try{
+  if(window.showSaveFilePicker){
+   handle??=await showSaveFilePicker({suggestedName:'bremer-schweiz-bahnen.json',types:[{description:'Platzdaten',accept:{'application/json':['.json']}}]});
+   const w=await handle.createWritable();await w.write(text);await w.close();dirty=false;return note(`Gespeichert in ${handle.name}. Strg+S speichert erneut dorthin.`);
+  }
+ }catch(e){if(e.name==='AbortError')return;handle=null}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download='bremer-schweiz-bahnen.json';a.click();
+ dirty=false;note('Als Download gespeichert: bremer-schweiz-bahnen.json');
+}
+$('save').onclick=save;
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ const f=$('file').files[0];if(!f)return;
+ try{const c=JSON.parse(await f.text());if(c?.holes?.length!==18)throw new Error();snapshot();course=c;sel=null;draft=[];changed();fitHole();note(`Geöffnet: ${f.name}`)}
+ catch(e){note('Die Datei ist keine Platzdatei dieses Editors.')}
+ $('file').value='';
+};
+$('undo').onclick=undo;
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault()}});
+
+resize();panel();
+if(H().path.length)fitHole();else{view.s=Math.min(W/1750,Hh/1350);draw()}
+$('status').textContent='Bereit. Loch wählen, Werkzeug wählen, auf dem Luftbild klicken.';
+</script>
+</body></html>

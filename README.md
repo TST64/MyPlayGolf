@@ -21,6 +21,8 @@ die Handys landen im Beitreten-Bildschirm und können mit demselben Code wieder 
 - **Übungsloch:** ein Par 3 über 135 m mit Teich, Bunker und Wassergraben.
 - **Testplatz, 9 Loch:** Par 35, gut 3,2 km. Gerade Par 4, Doglegs links und rechts, Par 3 über Wasser,
   Par 5 mit Graben, ein erhöhter Abschlag. Rot-weiße Zielpfosten markieren die Knicke.
+- **Bremer Schweiz (Test):** echter Platz bei Bremen nach Luftbild und Höhendaten, bisher Loch 1 bis 3
+  (siehe unten). Die Daten werden erst beim Auswählen geladen.
 - **Mondbasis:** 3 Löcher, Par 12. Ein Sechstel der Erdschwerkraft und kein Wind, der Ball fliegt etwa sechsmal so weit.
   Grau-silberner Boden mit Kratern und Felsen, Sternenhimmel, die Erde am Horizont, der Golfer im Raumanzug.
   Flüge laufen dreimal so schnell ab, sonst dauert ein Wedge-Schlag fast 25 Sekunden.
@@ -98,6 +100,8 @@ Dann http://localhost:8080 öffnen.
 | `js/courses/testplatz.js` | Übungsloch, von Hand gebaut |
 | `js/courses/neunloch.js` | Testplatz mit 9 Löchern |
 | `js/courses/mond.js` | Mondbasis mit eigenem Thema (Schwerkraft, Farben, Himmel) |
+| `js/courses/bremer.js` | Echter Platz Bremer Schweiz: lädt Bahnen, Gelände und Bäume aus `js/courses/data/` |
+| `tools/` | Geodaten laden, Platz-Editor, Platz aus Editor-Datei und Geodaten bauen |
 | `js/ui/screens.js` | Startbildschirm, Platzwahl, Lobby mit QR-Code, Beitreten, Warteraum |
 | `js/ui/menu.js` | Spielmenü: weiterspielen, Runde neu starten, Spiel beenden |
 | `js/world/index.js` | Welt für ein Loch aufbauen, beim Wechsel die alte entfernen |
@@ -124,3 +128,20 @@ Dann http://localhost:8080 öffnen.
    die Parameter sind oben in `builder.js` beschrieben. Ein Loch kann auch von Hand gebaut werden (siehe `testplatz.js`).
 2. Optional `theme` für andere Schwerkraft, Farben oder Himmel (siehe `mond.js` und `THEME` in `courses/index.js`).
 3. In `js/courses/index.js` importieren und in `COURSES` eintragen.
+
+## Echter Platz: Bremer Schweiz (in Arbeit)
+
+Gelände, Bäume und Luftbild kommen aus OpenGeoData.NI (LGLN, Datenlizenz Deutschland – Namensnennung 2.0),
+die Spielbahnen werden mit dem Platz-Editor auf dem Luftbild eingezeichnet. Die Rohdaten und die Unterlagen
+des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
+
+1. `powershell -ExecutionPolicy Bypass -File tools\geodaten-bremer-schweiz.ps1` lädt DGM1, DOM1 und Luftbild
+   (18 Kacheln, etwa 80 MB) nach `geodaten/bremer-schweiz/`.
+2. `python tools/platz-vorbereiten.py` (Pillow, numpy; für das Birdie-Book zusätzlich pymupdf) erzeugt daraus
+   Luftbildkacheln, Relief, Baumhöhen und Geländehöhen für den Editor.
+3. Im Projektordner `python -m http.server 8080` starten und `http://localhost:8080/tools/platz-editor.html` öffnen.
+   Je Loch Bahnlinie (Abschlag, Knicke, Grünmitte), Grün, Fairways, Bunker, Wasser und Abschläge einzeichnen;
+   „Speichern“ schreibt `bremer-schweiz-bahnen.json`; die Datei gehört nach `geodaten/bremer-schweiz/`.
+4. `python tools/platz-bauen.py` baut daraus `js/courses/data/bremer-schweiz.json` (Bahnen, Flächen, Bäume) und
+   `bremer-schweiz-hoehen.bin` (Gelände, 2-m-Raster). Übernommen werden alle Löcher mit Bahnlinie. Bäume kommen aus
+   dem Laserscan (Oberfläche minus Gelände), Nadelbäume erkennt das Skript am Luftbild aus dem März.

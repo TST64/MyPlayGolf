@@ -44,6 +44,24 @@ const kit={
  stake(color,x,y,z){mesh(new THREE.CylinderGeometry(.12,.12,1.2,6),{white:0xffffff,red:0xd92b2b,yellow:0xf2d21b}[color]??color,x,y+.6,z)},
  // Zielpfosten am Knick eines Doglegs: rot-weiß gestreift, von weitem zu sehen
  post(x,y,z){for(let i=0;i<6;i++)mesh(new THREE.CylinderGeometry(.18,.18,1,8),i%2?0xffffff:0xd92b2b,x,y+.5+i,z)},
+ // Wald aus Messdaten: viele Bäume als Instanzen (ein Zeichenaufruf je Teil). t = {x,y,z,h,r,conifer}
+ forest(list){
+  if(!list.length)return;
+  const o=new THREE.Object3D(),c=new THREE.Color();
+  const inst=(geo,n)=>{const m=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:0xffffff}),Math.max(1,n));m.count=n;m.castShadow=true;scene.add(m);return m};
+  const trunk=new THREE.CylinderGeometry(.2,.32,1,6);trunk.translate(0,.5,0);
+  const crown=new THREE.IcosahedronGeometry(1,1),cone=new THREE.ConeGeometry(1,1,8);cone.translate(0,.5,0);
+  const dec=list.filter(t=>!t.conifer),con=list.filter(t=>t.conifer);
+  const T=inst(trunk,list.length),D=inst(crown,dec.length),C=inst(cone,con.length);
+  const put=(m,i,x,y,z,sx,sy,sz,rot,col)=>{o.position.set(x,y,z);o.rotation.set(0,rot,0);o.scale.set(sx,sy,sz);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c.setHex(col).multiplyScalar(.9+((x*7.1+z*3.3)%1+1)%1*.2))};
+  list.forEach((t,i)=>put(T,i,t.x,t.y,t.z,1+t.h*.02,t.h*(t.conifer?.3:.5),1+t.h*.02,0,0x6b4a2e));
+  dec.forEach((t,i)=>put(D,i,t.x,t.y+t.h*.62,t.z,t.r,Math.max(t.r,t.h*.4),t.r,t.x+t.z,[0x4d8f3f,0x5a9a40,0x3f7f38,0x6f9e3a][i%4]));
+  con.forEach((t,i)=>put(C,i,t.x,t.y+t.h*.2,t.z,t.r*.75,t.h*.82,t.r*.75,t.x,[0x2e6b3a,0x3c7d45][i%2]));
+  for(const t of list)obstacles.push({x:t.x,z:t.z,r:t.r*.85,y0:t.y+t.h*.3,y1:t.y+t.h,kind:'tree'});
+ },
+ // Wasserfläche nach Umriss [[x,z],…] auf Höhe y
+ waterArea(pts,y=0){const g=new THREE.ShapeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1]))));g.rotateX(-Math.PI/2);
+  const m=flat(mesh(g,0x2f8fc4,0,y-.05,0));m.material.transparent=true;m.material.opacity=.85;m.material.side=THREE.DoubleSide;return m},
  mountain(x,z,r,h){const m=mesh(new THREE.ConeGeometry(r,h,theme.space?7:5),theme.space?0x6f7177:0x7593a0,x,theme.space?h*.2:8,z);m.castShadow=false;if(theme.space)m.scale.y=.45},
 };
 function water(g,x,z,y=0){const m=flat(mesh(g,0x2f8fc4,x,y-.25,z));m.rotation.x=-Math.PI/2;m.material.transparent=true;m.material.opacity=.8;return m}

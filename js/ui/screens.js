@@ -37,7 +37,14 @@ function courses(){
 }
 $('courseBack').onclick=()=>show('start');
 
-function chosen(id){
+async function chosen(id){
+ // Plätze mit Messdaten laden diese erst jetzt nach
+ const c=COURSES.find(c=>c.id===id);
+ if(c.prepare){
+  $('courseList').style.opacity=.5;$('courseList').style.pointerEvents='none';document.body.style.cursor='progress';
+  try{await c.prepare()}catch(e){console.error(e);alert('Die Platzdaten konnten nicht geladen werden.');return}
+  finally{$('courseList').style.opacity='';$('courseList').style.pointerEvents='';document.body.style.cursor=''}
+ }
  buildWorld(id);newWind(theme.wind);
  if(mode==='solo'){
   $('reload').hidden=true; // zum Hauptmenü geht es über das Menü oben im Bild
