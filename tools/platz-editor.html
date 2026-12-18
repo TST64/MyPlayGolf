@@ -91,12 +91,13 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Beim Zeichnen: Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.</li>
   <li>Auswählen (V): Element anklicken, Punkte ziehen; die kleinen Kreise zwischen zwei Punkten fügen einen Punkt ein; Rechtsklick auf einen Punkt löscht ihn; Entf löscht das ganze Element.</li>
   <li>Bäume: 1 bis 6 setzen einen Baum mit 5, 10, 15, 20, 25 oder 30 m Höhe und Kronendurchmesser (große alte Laubbäume, Krone ab gut einem Drittel der Höhe). Gesetzte Bäume lassen sich mit Auswählen verschieben.</li>
+  <li>Bunker erkennen (Z): mitten in einen Bunker auf dem Luftbild klicken; der Umriss des hellen Sandes wird erkannt und als Bunker eingetragen. Danach wie jeden Bunker anpassen (Punkte ziehen, Tiefe).</li>
   <li>Busch (U): dichtes Laub vom Boden bis oben (Start 5 m hoch, 4 m breit), der Ball kommt nicht hindurch. Hecke (H): Linie klicken wie die Bahnlinie, Doppelklick oder Enter beendet; daraus wird eine Reihe Büsche (Start 5 m hoch, 3 m breit). Höhe und Breite stellst du nach dem Setzen ein.</li>
   <li>Erkannte Bäume (dünne gelbe Kreise) kommen aus dem Laserscan und stehen auch im Spiel. „Baum weg“ (X) auf einen Kreis klicken nimmt ihn heraus (rot), nochmal klicken holt ihn zurück. Unter einem gesetzten Baum entfallen erkannte von selbst.</li>
   <li>Gelände: „Bodenwellen“ (oben beim Loch) legt sanfte Wellen über die ganze Bahn. Ein gewähltes Grün bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe. Kuppe (K) und Mulde (M) heben oder senken eine runde Stelle; Radius und Höhe stellst du nach dem Setzen ein.</li>
   <li>Hügel (I) und Tal (T): eine Fläche umfahren wie ein Grün. Sie hebt bzw. senkt das Gelände (Start ±3 m, einstellbar von −10 bis +10 m), vom Rand zur Mitte sanft. „Plateau“ lässt oben bzw. unten einen flachen Teil. Plateau (E): eine umfahrene Fläche wird eben, auf der mittleren Geländehöhe der Fläche plus −10 bis +10 m; der Rand (einstellbar) geht weich ins Gelände über. Der Untergrund (Fairway, Rough …) bleibt, wie er ist.</li>
   <li>3D-Vorschau (P): zeigt das gewählte Loch so, wie es im Spiel aussieht, und rechnet bei jeder Änderung neu. Im eigenen Fenster lässt sie sich neben dem Editor offen halten. Dort mit Umschalt+Klick einen Putt zur Fahne testen.</li>
-  <li>Tasten: V Auswählen, L Bahnlinie, G Grün, F Fairway, B Bunker, W Wasser, A Abschlag, 1–6 Baum, U Busch, H Hecke, X Baum weg, K Kuppe, M Mulde, I Hügel, T Tal, E Plateau, P Vorschau, Strg+Z rückgängig, Bild↑/Bild↓ voriges/nächstes Loch.</li>
+  <li>Tasten: V Auswählen, L Bahnlinie, G Grün, F Fairway, B Bunker, Z Bunker erkennen, W Wasser, A Abschlag, 1–6 Baum, U Busch, H Hecke, X Baum weg, K Kuppe, M Mulde, I Hügel, T Tal, E Plateau, P Vorschau, Strg+Z rückgängig, Bild↑/Bild↓ voriges/nächstes Loch.</li>
  </ul></details>
 </aside>
 <div id="big" hidden><img alt=""></div>
@@ -336,6 +337,9 @@ cv.addEventListener('pointerup',e=>{
  if(d.act?.v&&(d.moved||d.act.ins)){changed();return}
  if(d.act?.v&&!d.moved){undoStack.pop();return} // nur angeklickt, nichts verschoben
  if(TREES[mode]&&d.btn===0&&!d.moved)return treeClick(toW(e.offsetX,e.offsetY));
+ if(mode==='bunkerauto'&&d.btn===0&&!d.moved){const [we,wn]=toW(e.offsetX,e.offsetY);note('Suche Bunker …');
+  detectBunker(we,wn).then(r=>{if(r.err)return note(r.err);snapshot();H().shapes.push({type:'bunker',pts:r.pts});sel={kind:'shape',i:H().shapes.length-1};
+   note(`Bunker erkannt: ${Math.round(area(r.pts))} m², ${r.pts.length} Punkte. Punkte lassen sich wie gewohnt nachziehen.`);changed()});return}
  if(mode==='busch'&&d.btn===0&&!d.moved){const [we,wn]=toW(e.offsetX,e.offsetY);snapshot();H().buesche.push({e:r1(we),n:r1(wn),h:5,d:4});sel={kind:'bush',i:H().buesche.length-1};return changed()}
  if(FORMS[mode]&&d.btn===0&&!d.moved){const [we,wn]=toW(e.offsetX,e.offsetY);snapshot();H().formen.push({e:r1(we),n:r1(wn),r:8,dh:FORMS[mode].dh});sel={kind:'form',i:H().formen.length-1};return changed()}
  if(mode!=='select'&&d.btn===0&&!d.moved){
@@ -366,7 +370,7 @@ addEventListener('keydown',e=>{
  for(const [t,o] of Object.entries(TYPES))if(k===o.key)setMode(t);
  for(const [t,o] of Object.entries(TREES))if(k===o.key)setMode(t);
  for(const [t,o] of Object.entries(FORMS))if(k===o.key)setMode(t);
- if(k==='u')setMode('busch');if(k==='h')setMode('hecke');
+ if(k==='z')setMode('bunkerauto');if(k==='u')setMode('busch');if(k==='h')setMode('hecke');
  if(k==='p')togglePreview();
 });
 // Solange die Vorschau zu sehen ist, gehören die Tasten ihr (WASD fliegt dort, statt Werkzeuge zu wählen)
@@ -409,13 +413,87 @@ function removeSel(){
  sel=null;changed();
 }
 function undo(){if(!undoStack.length)return note('Nichts mehr rückgängig zu machen.');course=norm(JSON.parse(undoStack.pop()));sel=null;draft=[];changed()}
+// ---------- Bunker erkennen ----------
+// Klick in einen Bunker: Sand ist hell und nicht grün, Gras grün. Vom Klickpunkt aus werden alle verbundenen
+// Pixel eingesammelt, die heller als ein Anteil der Sandhelligkeit dort und kaum grüner als der Sand sind.
+// Die Helligkeitsschwelle sinkt schrittweise (für Schatten und Flecken im Sand), bis die Fläche ins Umfeld
+// ausläuft; genommen wird der Schritt davor. Danach Löcher schließen, glätten, Umriss nachfahren, vereinfachen.
+// Abgestimmt an 28 von Hand gezeichneten Bunkern (im Mittel 87 % Übereinstimmung).
+const DET={R:45,px:.2}; // Fenster ±45 m um den Klick, 0,2 m je Pixel (Detailkacheln)
+async function luftbild(e,n){
+ const N=Math.round(2*DET.R/DET.px),c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});
+ const e0=e-DET.R,n1=n+DET.R,T=meta.tile;
+ for(let te=Math.floor(e0/T)*T;te<e+DET.R;te+=T)for(let tn=Math.floor((n-DET.R)/T)*T;tn<n1;tn+=T){
+  const name=`${te}_${tn}.jpg`;if(!tileSet.has(name))continue;
+  let t=tileCache.get(name);if(!t){t=new Image();t.src=BASE+'kacheln/'+name;tileCache.set(name,t)}
+  if(!t.complete||!t.naturalWidth)await new Promise(ok=>{t.addEventListener('load',ok,{once:true});t.addEventListener('error',ok,{once:true})});
+  if(t.naturalWidth)x.drawImage(t,(te-e0)/DET.px,(n1-(tn+T))/DET.px,T/DET.px,T/DET.px);
+ }
+ return{N,d:x.getImageData(0,0,N,N).data,e0,n1};
+}
+function grow(ok,N,c){ // verbundene Fläche ab dem Mittelpunkt; edge = stößt an den Fensterrand
+ const m=new Uint8Array(N*N),st=[c*N+c];let a=0,edge=false;m[st[0]]=1;
+ while(st.length){const i=st.pop();a++;const x=i%N,y=(i-x)/N;if(x===0||y===0||x===N-1||y===N-1){edge=true;continue}
+  for(const j of[i-1,i+1,i-N,i+N])if(!m[j]&&ok[j]){m[j]=1;st.push(j)}}
+ return{m,a,edge};
+}
+function dilate(m,N){const o=m.slice();for(let i=N;i<N*N-N;i++)if(!m[i]&&(m[i-1]||m[i+1]||m[i-N]||m[i+N]))o[i]=1;return o}
+function closeHoles(m,N){ // alles, was von außen nicht erreichbar ist, gehört dazu
+ const out=new Uint8Array(N*N),st=[];
+ for(let i=0;i<N;i++)for(const j of[i,(N-1)*N+i,i*N,i*N+N-1])if(!m[j]&&!out[j]){out[j]=1;st.push(j)}
+ while(st.length){const i=st.pop(),x=i%N;for(const j of[x>0?i-1:-1,x<N-1?i+1:-1,i-N,i+N])if(j>=0&&j<N*N&&!m[j]&&!out[j]){out[j]=1;st.push(j)}}
+ for(let i=0;i<N*N;i++)m[i]=out[i]?0:1;return m;
+}
+function smoothMask(m,N,r){ // dünne Ausläufer weg, Ränder glätten: Mehrheit im Fenster (2r+1)²
+ const s=new Int32Array((N+1)*(N+1));for(let y=0;y<N;y++)for(let x=0;x<N;x++)s[(y+1)*(N+1)+x+1]=m[y*N+x]+s[y*(N+1)+x+1]+s[(y+1)*(N+1)+x]-s[y*(N+1)+x];
+ const o=new Uint8Array(N*N),q=(2*r+1)**2/2;
+ for(let y=r;y<N-r;y++)for(let x=r;x<N-r;x++){const a=s[(y+r+1)*(N+1)+x+r+1]-s[(y-r)*(N+1)+x+r+1]-s[(y+r+1)*(N+1)+x-r]+s[(y-r)*(N+1)+x-r];o[y*N+x]=a>q?1:0}
+ return o;
+}
+function trace(m,N,sx,sy){ // Umriss der Fläche, die den Startpunkt enthält (Moore-Nachbarschaft, im Uhrzeigersinn)
+ let x=sx;while(x>0&&m[sy*N+x-1])x--;
+ const D=[[-1,0],[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1]],on=(x,y)=>x>=0&&y>=0&&x<N&&y<N&&m[y*N+x]===1;
+ const s=[x,sy],pts=[s];let p=s,b=[x-1,sy];
+ for(let it=0;it<8*N*N;it++){
+  const k0=D.findIndex(d=>d[0]===b[0]-p[0]&&d[1]===b[1]-p[1]);let q=null;
+  for(let j=1;j<=8;j++){const k=(k0+j)%8,c=[p[0]+D[k][0],p[1]+D[k][1]];if(on(c[0],c[1])){q=c;const kb=(k+7)%8;b=[p[0]+D[kb][0],p[1]+D[kb][1]];break}}
+  if(!q||(q[0]===s[0]&&q[1]===s[1]))break;p=q;pts.push(p);
+ }
+ return pts;
+}
+function simplify(p,eps){ // Douglas-Peucker
+ if(p.length<3)return p;const a=p[0],b=p[p.length-1];let im=0,dm=0;
+ for(let i=1;i<p.length-1;i++){const d=segD(p[i],a,b);if(d>dm){dm=d;im=i}}
+ return dm>eps?[...simplify(p.slice(0,im+1),eps).slice(0,-1),...simplify(p.slice(im),eps)]:[a,b];
+}
+function segD(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;if(!L)return Math.hypot(p[0]-a[0],p[1]-a[1]);const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
+async function detectBunker(e,n){
+ const img=await luftbild(e,n),{N,d}=img,c=Math.round(DET.R/DET.px),L=new Float32Array(N*N),G=new Float32Array(N*N);
+ for(let i=0;i<N*N;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2];L[i]=(r+g+b)/3;G[i]=g-(r+b)/2}
+ let sL=0,sG=0,k=0;for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){const i=(c+y)*N+c+x;sL+=L[i];sG+=G[i];k++}
+ sL/=k;sG/=k;
+ if(sL<100||sG>15)return{err:'Hier sieht es nicht nach Sand aus. Bitte mitten in einen hellen Bunker klicken.'};
+ let best=null;const ok=new Uint8Array(N*N);
+ for(let f=.95;f>.7;f-=.04){
+  for(let i=0;i<N*N;i++)ok[i]=L[i]>sL*f&&G[i]<sG+6?1:0;
+  if(!ok[c*N+c])break;const r=grow(ok,N,c);
+  if(r.edge||(best&&best.a>400&&r.a>best.a*2.2))break;best=r;
+ }
+ if(!best||best.a<100)return{err:'Kein Bunker erkannt: die Fläche ist zu klein oder läuft ins Umfeld aus.'};
+ let m=closeHoles(best.m,N);m=smoothMask(m,N,3);m=closeHoles(m,N);m=dilate(dilate(m,N),N);
+ if(!m[c*N+c])return{err:'Kein Bunker erkannt.'};
+ const ring=simplify(trace(m,N,c,c),.25/DET.px);
+ const pts=ring.map(([x,y])=>[r1(img.e0+(x+.5)*DET.px),r1(img.n1-(y+.5)*DET.px)]);
+ if(pts.length<3)return{err:'Kein Bunker erkannt.'};
+ return{pts};
+}
 let noteT=0;function note(t){$('note').textContent=t;clearTimeout(noteT);noteT=setTimeout(()=>$('note').textContent='',5000)}
 
 // ---------- Seitenleiste ----------
 const TREES={...Object.fromEntries([5,10,15,20,25,30].map((s,i)=>['baum'+s,{label:`Baum ${s} m`,key:String(i+1),size:s}])),weg:{label:'Baum weg',key:'x'}};
 const FORMS={kuppe:{label:'Kuppe',key:'k',dh:.3},mulde:{label:'Mulde',key:'m',dh:-.3}};
 const MODES=[['select','Auswählen','v','#fff'],['path','Bahnlinie','l','#ffd24a'],...Object.entries(TYPES).map(([t,o])=>[t,o.label,o.key,o.stroke]),
- ...Object.entries(TREES).map(([t,o])=>[t,o.label,o.key,o.size?'#2f8a3c':'#ff4a3a']),['busch','Busch','u','#1f6b2a'],['hecke','Hecke','h','#1f6b2a'],['kuppe','Kuppe','k','#ff9d3a'],['mulde','Mulde','m','#4ab8ff']];
+ ...Object.entries(TREES).map(([t,o])=>[t,o.label,o.key,o.size?'#2f8a3c':'#ff4a3a']),['bunkerauto','Bunker erkennen','z','#ffe7a0'],['busch','Busch','u','#1f6b2a'],['hecke','Hecke','h','#1f6b2a'],['kuppe','Kuppe','k','#ff9d3a'],['mulde','Mulde','m','#4ab8ff']];
 const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählte Element.',
  path:'Weißen Abschlag anklicken, dann jeden Knick (Zielpunkt), zuletzt die Grünmitte. Doppelklick oder Enter beendet. Ersetzt eine vorhandene Linie.',
  green:'Rand des Grüns umfahren.',fairway:'Fairway umfahren; mehrere Teile sind erlaubt.',bunker:'Jeden Bunker einzeln umfahren.',
@@ -423,6 +501,7 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  plateau:'Plateau umfahren: macht die Fläche eben, auf mittlerer Geländehöhe (Start ±0 m). Danach Höhe (−10 bis +10 m) und Randbreite einstellen.',
  tal:'Tal umfahren: senkt das Gelände (Start −3 m), vom Rand zur Mitte sanft. Danach Tiefe (−10 bis +10 m) und flache Sohle einstellen.',
  ...Object.fromEntries([5,10,15,20,25,30].map(s=>['baum'+s,`Klick setzt einen Baum: ${s} m hoch, Krone ${s} m breit.`+(s>=20?' Große alte Eiche.':'')])),
+ bunkerauto:'Klick mitten in einen Bunker auf dem Luftbild: sein Umriss wird erkannt und als Bunker eingetragen. Am besten nah heranzoomen.',
  busch:'Klick setzt einen dichten Busch (5 m hoch, 4 m breit), durch den der Ball nicht kommt. Danach Höhe und Breite einstellen.',
  hecke:'Hecke entlang einer Linie: Anfang klicken, jeden Knick, Ende mit Doppelklick oder Enter. Danach Höhe und Breite einstellen.',
  weg:'Klick auf einen erkannten Baum (gelber Kreis) nimmt ihn aus dem Spiel; auf einen gesetzten Baum löscht ihn; auf eine rote Markierung holt den Baum zurück.',

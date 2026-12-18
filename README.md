@@ -159,6 +159,7 @@ des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
    bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe; Kuppe und Mulde heben oder senken runde Stellen;
    Hügel und Tal sind umfahrene Flächen, die das Gelände um bis zu 10 m heben oder senken (mit wählbarem Plateau).
    Ein Plateau macht eine umfahrene Fläche eben (mittlere Geländehöhe ±10 m) mit weichem Rand.
+   „Bunker erkennen“ (Z): ein Klick mitten in einen Bunker auf dem Luftbild trägt seinen Umriss ein (heller Sand gegen grünes Gras).
    Die Flächenränder werden im Spiel geglättet. „Vorschau zeigen“ (P) baut das Loch in 3D wie im Spiel und rechnet bei
    jeder Änderung neu; mit Umschalt+Klick lässt sich dort ein Putt zur Fahne testen.
    „Speichern“ schreibt `bremer-schweiz-bahnen.json`; die Datei gehört nach `geodaten/bremer-schweiz/`.
