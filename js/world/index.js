@@ -8,8 +8,8 @@ import {buildScenery} from './scenery.js';
 
 let built=[],builtKey=null;
 
-export function buildWorld(id,i=0){
- if(id+'#'+i===builtKey)return;
+export function buildWorld(id,i=0,force=false){
+ if(!force&&id+'#'+i===builtKey)return;
  for(const o of built){scene.remove(o);o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material)m.material.dispose()})}
  loadCourse(id,i);
  applyTheme(theme);setSuit(theme.suit);

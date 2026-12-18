@@ -1,23 +1,38 @@
 // Bodennetz eines Lochs, eingefärbt nach Untergrund. Auf dem Mond zusätzlich eine weite,
 // grobe Kraterebene bis zum Horizont (auf der Erde verdeckt der Nebel den Rand).
 import * as THREE from 'three';
-import {scene} from '../scene.js';
+import {scene,ren} from '../scene.js';
+import {TEE_HALF} from '../courses/index.js';
 
 const MAX_QUADS=200000; // Obergrenze für die Netzfeinheit, damit auch lange Löcher flüssig laufen (theme.quads)
+
+// Bodenbild (glatte Flächenränder): Leinwand über das ganze Bodennetz, Norden oben.
+// Bis 8 Pixel je Meter, höchstens etwa 6 Millionen Pixel (Speicher auf Handy und Fernseher) und 4096 je Seite.
+function paintGround(hole,theme){
+ const {x:cx,z:cz,width,depth}=hole.ground,ppm=Math.min(8,Math.sqrt(6e6/(width*depth)),4096/Math.max(width,depth));
+ const cv=document.createElement('canvas');cv.width=Math.round(width*ppm);cv.height=Math.round(depth*ppm);
+ const c=cv.getContext('2d');c.setTransform(ppm,0,0,ppm,-(cx-width/2)*ppm,-(cz-depth/2)*ppm);
+ hole.paint(c,theme.colors);
+ // Abschlagfläche, die loadCourse() um den Abschlag legt
+ c.save();c.translate(hole.tee.x,hole.tee.z);c.rotate(hole.teeDir);c.fillStyle='#'+theme.colors.tee.toString(16).padStart(6,'0');
+ c.fillRect(-TEE_HALF.w,-TEE_HALF.l,2*TEE_HALF.w,2*TEE_HALF.l);c.restore();
+ const t=new THREE.CanvasTexture(cv);t.anisotropy=ren.capabilities.getMaxAnisotropy();return t;
+}
 
 export function buildTerrain(hole,theme,rng){
  const {x:cx,z:cz,width,depth}=hole.ground,res=Math.min(1.8,Math.sqrt((theme.quads??MAX_QUADS)/(width*depth)));
  let geo=new THREE.PlaneGeometry(width,depth,Math.round(width*res),Math.round(depth*res));geo.rotateX(-Math.PI/2);geo.translate(cx,0,cz);
  {const q=geo.attributes.position;for(let i=0;i<q.count;i++)q.setY(i,hole.height(q.getX(i),q.getZ(i)))}
  geo=geo.toNonIndexed();
- const p=geo.attributes.position,col=[];
+ const p=geo.attributes.position,col=[],map=hole.paint?paintGround(hole,theme):null;
  for(let i=0;i<p.count;i+=3){
   const x=(p.getX(i)+p.getX(i+1)+p.getX(i+2))/3,z=(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3;
-  const c=new THREE.Color(theme.colors[hole.surface(x,z)]).multiplyScalar(.93+rng()*.12);
+  // mit Bodenbild nur leichte Helligkeitsunterschiede je Dreieck, sonst Farbe nach Untergrund
+  const c=map?new THREE.Color(1,1,1).multiplyScalar(.95+rng()*.08):new THREE.Color(theme.colors[hole.surface(x,z)]).multiplyScalar(.93+rng()*.12);
   for(let k=0;k<3;k++)col.push(c.r,c.g,c.b);
  }
  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();
- const ground=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}));ground.receiveShadow=true;scene.add(ground);
+ const ground=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true,map}));ground.receiveShadow=true;ground.userData.ground=true;scene.add(ground);
 
  if(theme.space){
   // Kraterebene rund um das Loch, etwas tiefer, damit sie den Spielbereich nicht überdeckt

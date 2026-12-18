@@ -21,15 +21,15 @@ function near(H,x,z){
   for(const o of H.obstacles)for(let i=Math.floor((o.x-o.r)/8);i<=Math.floor((o.x+o.r)/8);i++)for(let k=Math.floor((o.z-o.r)/8);k<=Math.floor((o.z+o.r)/8);k++){const key=i+','+k;(grid.get(key)||grid.set(key,[]).get(key)).push(o)}}
  return grid.get(Math.floor(x/8)+','+Math.floor(z/8))||[];
 }
-// Fliegt der Ball durch eine Krone, bremsen Äste ihn ab; an Felsen prallt er zurück.
+// Fliegt der Ball durch eine Krone, bremsen Äste ihn ab; an Felsen und dicken Stämmen prallt er zurück.
 // Liefert 'tree' bzw. 'rock' beim Hineinfliegen (für den Ton), sonst null.
 function obstacle(H,b,v,dt){
  let o=null;for(const q of near(H,b.x,b.z))if(b.y>q.y0&&b.y<q.y1&&d(q,b.x,b.z)<q.r){o=q;break}
  const entered=o&&b.obst!==o;b.obst=o;
  if(!o)return null;
- if(o.kind==='rock'){
+ if(o.kind==='rock'||o.kind==='trunk'){
   if(entered){const nx=b.x-o.x,nz=b.z-o.z,n=Math.hypot(nx,nz)||1,dot=(v.x*nx+v.z*nz)/n;if(dot<0){v.x-=1.6*dot*nx/n;v.z-=1.6*dot*nz/n}v.x*=.6;v.z*=.6}
-  return entered?'rock':null;
+  return entered?(o.kind==='trunk'?'tree':'rock'):null;
  }
  const k=Math.exp(-11*dt);v.x*=k;v.z*=k;if(v.y>0)v.y*=k;
  return entered?'tree':null;

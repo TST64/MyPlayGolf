@@ -7,6 +7,7 @@ Schreibt geodaten/bremer-schweiz/editor/
   kacheln/*.jpg    Luftbild 0,2 m/Pixel in 250-m-Kacheln (lädt der Editor beim Hineinzoomen)
   relief.png       Schummerung aus dem Geländemodell (DGM1)
   baeume.png       Höhe über Boden (DOM1 - DGM1): Bäume, Büsche, Gebäude
+  baumkronen.json  erkannte Bäume (Ost, Nord, Höhe, Kronenradius, Nadelbaum)
   dgm.bin          Geländehöhe in cm, Uint16, 1 m Raster, Zeilen von Nord nach Süd
   birdie/loch_NN.jpg  Seiten aus dem Birdie-Book (nur wenn PyMuPDF installiert ist und das PDF vorliegt)
 
@@ -50,6 +51,41 @@ def load_grid(prefix):
 
 def dop(e, n):
     return Image.open(os.path.join(SRC, f'dop20rgb_32_{e}_{n}_1_ni_2026-03-04.tif')).convert('RGB')
+
+
+def detect_trees(dgm, dom):
+    """Baumkronen aus dem Laserscan: Spitzen der Höhe über Boden (DOM - DGM) ab 4 m.
+    Liefert [[ost, nord, höhe, kronenradius, nadelbaum], ...] und schreibt sie für den Editor nach baumkronen.json.
+    Dicht beieinander liegende Spitzen gehören zu einer Krone: der höhere Gipfel gewinnt im Umkreis von 0,3 x Höhe.
+    Nadelbaum, wenn das Luftbild (März, Laubbäume noch kahl) dort dunkelgrün ist."""
+    chm = np.clip(dom - dgm, 0, 50)
+    sm = chm.copy()
+    sm[1:-1, 1:-1] = sum(chm[1 + dy:chm.shape[0] - 1 + dy, 1 + dx:chm.shape[1] - 1 + dx]
+                         for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
+    win = np.lib.stride_tricks.sliding_window_view(np.pad(sm, 4, mode='edge'), (9, 9))
+    peak = (sm >= 4.0) & (sm >= win.max(axis=(2, 3)) - 1e-6)
+    # Gebäude ausschließen: flache Dächer haben im Umkreis kaum Höhenunterschied
+    flat = np.lib.stride_tricks.sliding_window_view(np.pad(chm, 2, mode='edge'), (5, 5)).std(axis=(2, 3)) < .35
+    peak &= ~flat
+    rows, cols = np.nonzero(peak)
+    order = np.argsort(-sm[rows, cols])
+    photo = np.array(Image.open(os.path.join(OUT, 'uebersicht.jpg')).convert('RGB'), np.int16)
+    cells, trees = {}, []
+    for k in order:
+        r, c = int(rows[k]), int(cols[k])
+        h = float(sm[r, c])
+        sep = max(4.0, .3 * h)
+        if any((r - r2) ** 2 + (c - c2) ** 2 < sep * sep
+               for i in range(r // 8 - 2, r // 8 + 3) for j in range(c // 8 - 2, c // 8 + 3)
+               for r2, c2 in cells.get((i, j), ())):
+            continue
+        cells.setdefault((r // 8, c // 8), []).append((r, c))
+        R, G, B = photo[max(0, r - 1):r + 2, max(0, c - 1):c + 2].reshape(-1, 3).mean(axis=0)
+        trees.append([E0 + c + .5, N0 + SIZE - r - .5, round(h, 1), round(min(6.0, max(1.5, .22 * h + .8)), 1),
+                      int(G > R + 6 and G > B + 4)])
+    with open(os.path.join(OUT, 'baumkronen.json'), 'w', encoding='utf-8') as f:
+        json.dump(trees, f, separators=(',', ':'))
+    return trees
 
 
 def main():
@@ -99,6 +135,7 @@ def main():
     rgba[..., 3] = np.where(h > 1.5, 90 + 140 * a, 0).astype(np.uint8)
     Image.fromarray(rgba, 'RGBA').save(os.path.join(OUT, 'baeume.png'))
     np.clip(dgm * 100, 0, 65535).astype('<u2').tofile(os.path.join(OUT, 'dgm.bin'))
+    print(f'Baumkronen: {len(detect_trees(dgm, dom))}')
 
     birdie = []
     if os.path.exists(BIRDIE):

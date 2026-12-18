@@ -31,7 +31,7 @@ OUT = os.path.join(ROOT, 'js', 'courses', 'data')
 ORIGIN_E, ORIGIN_N = 473000, 5895400
 STEP = 2          # Raster der Geländehöhen im Spiel (m)
 MARGIN = 70       # Rand um eine Bahn für Bodennetz, Wald und Hänge (m)
-TREE_MIN = 4.0    # ab dieser Höhe über Boden zählt etwas als Baum (m)
+OAK_TRUNK = .35   # eigene Bäume (große Laubbäume): Krone beginnt bei 35 % der Höhe
 
 # Gitter der Geodaten: Zeile 0 = Nordrand, Spalte 0 = Westrand, 1 m
 GE0, GN1 = vb.E0, vb.N0 + vb.SIZE
@@ -72,7 +72,6 @@ def main():
 
     dgm = vb.load_grid('dgm1')
     dom = vb.load_grid('dom1')
-    photo = np.array(Image.open(os.path.join(vb.OUT, 'uebersicht.jpg')).convert('RGB'), np.int16)
 
     # Flächen aller Bahnen (auch die gerade nicht gespielte Nachbarbahn liegt im Bild)
     shapes = [s for h in course['holes'] for s in h['shapes']]
@@ -91,6 +90,8 @@ def main():
                           'ground': {'x': g[0], 'z': g[1], 'width': round(e1 - e0), 'depth': round(n1 - n0)}})
         if h.get('vorlaeufig'):
             out_holes[-1]['vorlaeufig'] = h['vorlaeufig']
+        if 'wellen' in h:
+            out_holes[-1]['wellen'] = h['wellen']
 
     # Höhenraster über alle Bahnen
     e0 = math.floor(min(b[0] for b in boxes) / STEP) * STEP
@@ -114,6 +115,7 @@ def main():
     out_shapes = []
     for s in shapes:
         o = {'type': s['type'], 'pts': [local(p) for p in s['pts']]}
+        o.update({k: s[k] for k in ('tiefe', 'wellen') if k in s})
         if s['type'] == 'wasser':
             pe0, pn1 = math.floor(min(p[0] for p in s['pts'])), math.ceil(max(p[1] for p in s['pts']))
             w = math.ceil(max(p[0] for p in s['pts'])) - pe0 + 1
@@ -124,32 +126,28 @@ def main():
             o['level'] = round(float(np.percentile(vals, 20)) - base, 2) if vals.size else 0
         out_shapes.append(o)
 
-    # Bäume: Spitzen im Kronenmodell (DOM - DGM), mindestens 4 m hoch und höchster Punkt im Umkreis von 4 m
-    chm = np.clip(dom - dgm, 0, 50)
-    sm = chm.copy()
-    sm[1:-1, 1:-1] = sum(chm[1 + dy:chm.shape[0] - 1 + dy, 1 + dx:chm.shape[1] - 1 + dx]
-                         for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
-    win = np.lib.stride_tricks.sliding_window_view(np.pad(sm, 4, mode='edge'), (9, 9))
-    peak = (sm >= TREE_MIN) & (sm >= win.max(axis=(2, 3)) - 1e-6)
-    # Gebäude ausschließen: flache Dächer haben im Umkreis kaum Höhenunterschied
-    flat = np.lib.stride_tricks.sliding_window_view(np.pad(chm, 2, mode='edge'), (5, 5)).std(axis=(2, 3)) < .35
-    peak &= ~flat
-    rows, cols = np.nonzero(peak)
+    # Bäume: im Editor gesetzte (Größe = Höhe = Kronendurchmesser) und aus dem Laserscan erkannte.
+    # Erkannte fallen weg auf Grün, Bunker, Abschlag und Wasser, unter einer gesetzten Krone
+    # und dort, wo im Editor "Baum weg" geklickt wurde.
+    own = [t for h in course['holes'] for t in h.get('baeume', [])]
+    gone = [w for h in course['holes'] for w in h.get('weg', [])]
     keep = [s['pts'] for s in shapes if s['type'] in ('green', 'bunker', 'abschlag', 'wasser')]
+    inbox = lambda e, n: any(b[0] <= e <= b[1] and b[2] <= n <= b[3] for b in boxes)
     trees = []
-    for r, c in zip(rows, cols):
-        e, n = GE0 + c + .5, GN1 - r - .5
-        if not any(b[0] <= e <= b[1] and b[2] <= n <= b[3] for b in boxes):
+    for t in own:
+        if inbox(t['e'], t['n']):
+            x, z = local((t['e'], t['n']))
+            trees.append([x, z, t['size'], round(t['size'] / 2, 1), 0, OAK_TRUNK])
+    found = vb.detect_trees(dgm, dom)
+    for e, n, h, rad, conifer in found:
+        if not inbox(e, n) or any(inside((e, n), p) for p in keep):
             continue
-        if any(inside((e, n), p) for p in keep):
+        if any(math.dist((e, n), (t['e'], t['n'])) < t['size'] / 2 for t in own):
             continue
-        h = float(sm[r, c])
-        rad = min(6.0, max(1.5, .22 * h + .8))
-        # Nadelbaum, wenn das Luftbild (März, Laubbäume noch kahl) dort dunkelgrün ist
-        R, G, B = photo[max(0, r - 1):r + 2, max(0, c - 1):c + 2].reshape(-1, 3).mean(axis=0)
-        conifer = int(G > R + 6 and G > B + 4)
+        if any(math.dist((e, n), (w[0], w[1])) < w[2] for w in gone):
+            continue
         x, z = local((e, n))
-        trees.append([x, z, round(h, 1), round(rad, 1), conifer])
+        trees.append([x, z, h, rad, conifer])
 
     data = {
         'name': course.get('name', 'Bremer Schweiz'), 'quelle': course.get('quelle', ''),
@@ -157,10 +155,13 @@ def main():
         'hoehen': {'datei': 'bremer-schweiz-hoehen.bin', 'x0': e0 - ORIGIN_E, 'z0': ORIGIN_N - n1,
                    'step': STEP, 'nx': int(nx), 'nz': int(nz)},
         'holes': out_holes, 'shapes': out_shapes, 'trees': trees,
+        # Kuppen und Mulden aus dem Editor: [x, z, Radius, Höhe]
+        'formen': [local((f['e'], f['n'])) + [f['r'], f['dh']] for h in course['holes'] for f in h.get('formen', [])],
     }
     with open(os.path.join(OUT, 'bremer-schweiz.json'), 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
-    print(f'Höhenraster {nx} x {nz} ({STEP} m), Grundhöhe {base} m, {len(out_shapes)} Flächen, {len(trees)} Bäume')
+    print(f'Höhenraster {nx} x {nz} ({STEP} m), Grundhöhe {base} m, {len(out_shapes)} Flächen, {len(trees)} Bäume ('
+          f'davon {len(own)} gesetzt, {len(gone)}x Baum weg)')
     for h in out_holes:
         print(f"  Loch {h['nr']}: Par {h['par']}, {h['length']} m, Boden {h['ground']['width']} x {h['ground']['depth']} m"
               + (f"  ({h['vorlaeufig']})" if h.get('vorlaeufig') else ''))

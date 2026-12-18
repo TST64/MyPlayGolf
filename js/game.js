@@ -12,7 +12,7 @@ import {players,current,setCurrent,whoIsNext,toTee,broadcast,css} from './player
 import {wind,newWind} from './wind.js';
 import {noise,tone} from './audio.js';
 import {setShirt} from './golfer.js';
-import {CLUBS,setClub,autoClub} from './clubs.js';
+import {CLUBS,PUTTER,PUTT_GAIN,setClub,autoClub} from './clubs.js';
 import {info,say} from './hud.js';
 import {updateCard,showCard} from './scorecard.js';
 
@@ -138,6 +138,9 @@ export function release(isMotion,p,pk,raw){
  if(!S.holding)return;S.holding=false;
  if(!isMotion)return hit(Math.max(.05,S.charge));
  if(pk<60)return say('Zu wenig Schwung. Versuch es nochmal.');
- const r=raw??p,o=overswing(r);
+ const r=raw??p;
+ // Putter: Schwung zählt dreifach, ohne Überschwung (ein zu fester Putt rollt einfach weiter)
+ if(+$('club').value===PUTTER)return hit(Math.min(1,Math.max(.03,r*PUTT_GAIN)),{raw:r,spray:0,putt:true});
+ const o=overswing(r);
  hit(o.power,{raw:r,spray:o.spray});
 }

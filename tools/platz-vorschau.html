@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D-Vorschau – Platz-Editor</title>
+<!--
+ 3D-Vorschau zum Platz-Editor: baut das im Editor gewählte Loch mit denselben Bausteinen wie das Spiel
+ (js/courses/real.js, js/world/…) und baut bei jeder Änderung im Editor neu. Die Daten kommen über
+ BroadcastChannel('platz-editor') direkt aus dem Editor; Gelände und erkannte Bäume aus geodaten/…/editor/.
+-->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd8ee;font:13px/1.4 "Segoe UI",system-ui,sans-serif;color:#eef4ef}
+#view{position:fixed;inset:0;touch-action:none}
+#view canvas{display:block}
+.box{position:fixed;background:#14201ae6;border-radius:6px;padding:8px 10px;box-shadow:0 2px 8px #0005}
+#top{left:10px;top:10px;display:grid;gap:6px;max-width:min(560px,calc(100vw - 40px))}
+#top b{font-size:15px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{font:inherit;color:#eef4ef;background:#2c3d33;border:1px solid #33463a;border-radius:5px;padding:4px 8px;cursor:pointer}
+button:hover{background:#36493e}
+#status{color:#ffd27a}
+#putt{color:#bfe9c4}
+small{color:#9fb3a6}
+#wait{position:fixed;inset:0;display:grid;place-items:center;background:#14201a;text-align:center;padding:20px}
+#wait[hidden]{display:none}
+</style>
+</head><body>
+<div id="view"></div>
+<div id="top" class="box">
+ <div><b id="title">Loch –</b> <span id="status"></span></div>
+ <div class="row"><button id="vTee">Abschlag</button><button id="vGreen">Grün</button><button id="vTop">Von oben</button>
+  <label>Putt-Kraft <input type="range" id="pow" min="5" max="100" value="35"> <span id="powV">35 %</span></label></div>
+ <div id="putt"></div>
+ <small>Ziehen: drehen · rechte Maustaste oder Strg+Ziehen: verschieben · Rad: zoomen · Umschalt+Klick: Putt zur Fahne</small>
+</div>
+<div id="wait"><div><h2>Warte auf den Platz-Editor …</h2><p>Die Vorschau zeigt das Loch, das im Editor gewählt ist. Öffne dazu<br><b>http://localhost:8080/tools/platz-editor.html</b></p></div></div>
+<script type="module">
+import * as THREE from 'three';
+import {scene,cam,ren,followSun} from '../js/scene.js';
+import {buildWorld} from '../js/world/index.js';
+import {hole} from '../js/courses/index.js';
+import course from '../js/courses/bremer.js';
+import {buildHoles} from '../js/courses/real.js';
+import {advanceBall,launch,final} from '../js/physics.js';
+import {golfer} from '../js/golfer.js';
+import {R} from '../js/state.js';
+
+const BASE='../geodaten/bremer-schweiz/editor/';
+const OE=473000,ON=5895400,MARGIN=70,OAK=.35,PUTTER=['Putter',11,0]; // wie tools/platz-bauen.py
+const $=id=>document.getElementById(id);
+golfer.visible=false;
+
+// ---------- Geodaten des Editors ----------
+const meta=await (await fetch(BASE+'meta.json')).json();
+const dgm=new Uint16Array(await (await fetch(BASE+'dgm.bin')).arrayBuffer());
+let found=[];try{found=await (await fetch(BASE+'baumkronen.json')).json()}catch(e){}
+const N=meta.size,BASEH=Math.floor(meta.hoehe.min);
+const raw=(c,r)=>dgm[Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c))]/100;
+// Gelände in Spielkoordinaten, bilinear zwischen den Mitten der 1-m-Zellen
+function terrain(x,z){
+ const c=x+OE-meta.e0-.5,r=meta.n0+N-(ON-z)-.5,i=Math.floor(c),j=Math.floor(r),u=c-i,v=r-j;
+ return(raw(i,j)*(1-u)*(1-v)+raw(i+1,j)*u*(1-v)+raw(i,j+1)*(1-u)*v+raw(i+1,j+1)*u*v)-BASEH;
+}
+const local=p=>[+(p[0]-OE).toFixed(1),+(ON-p[1]).toFixed(1)];
+function inside(pts,e,n){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>n)!==(b[1]>n)&&e<(b[0]-a[0])*(n-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+
+// Editor-Daten -> Spieldaten für ein Loch (dieselben Regeln wie tools/platz-bauen.py)
+function toGame(ed,cur){
+ const h=ed.holes[cur],pts=[...h.path,...h.shapes.flatMap(s=>s.pts)];
+ const es=pts.map(p=>p[0]),ns=pts.map(p=>p[1]);
+ const e0=Math.min(...es)-MARGIN,e1=Math.max(...es)+MARGIN,n0=Math.min(...ns)-MARGIN,n1=Math.max(...ns)+MARGIN;
+ const L=h.path.slice(1).reduce((s,b,i)=>s+Math.hypot(b[0]-h.path[i][0],b[1]-h.path[i][1]),0),gc=local([(e0+e1)/2,(n0+n1)/2]);
+ const all=ed.holes.flatMap(x=>x.shapes);
+ const shapes=all.map(s=>{
+  const o={type:s.type,pts:s.pts.map(local)};if(s.tiefe!=null)o.tiefe=s.tiefe;if(s.wellen!=null)o.wellen=s.wellen;
+  if(s.type==='wasser'){ // Spiegel: untere Höhen im Teich
+   const xs=s.pts.map(p=>p[0]),ys=s.pts.map(p=>p[1]),v=[];
+   for(let e=Math.floor(Math.min(...xs));e<=Math.max(...xs);e++)for(let n=Math.floor(Math.min(...ys));n<=Math.max(...ys);n++)
+    if(inside(s.pts,e+.5,n+.5))v.push(raw(e-meta.e0,meta.n0+N-n-1));
+   v.sort((a,b)=>a-b);o.level=v.length?v[Math.floor(v.length*.2)]-BASEH:0;
+  }
+  return o;
+ });
+ const inbox=(e,n)=>e>=e0&&e<=e1&&n>=n0&&n<=n1;
+ const own=ed.holes.flatMap(x=>x.baeume||[]),gone=ed.holes.flatMap(x=>x.weg||[]);
+ const keep=all.filter(s=>['green','bunker','abschlag','wasser'].includes(s.type)).map(s=>s.pts);
+ const trees=own.filter(t=>inbox(t.e,t.n)).map(t=>[...local([t.e,t.n]),t.size,t.size/2,0,OAK]);
+ for(const [e,n,ht,r,c] of found){
+  if(!inbox(e,n)||keep.some(p=>inside(p,e,n)))continue;
+  if(own.some(t=>Math.hypot(e-t.e,n-t.n)<t.size/2)||gone.some(w=>Math.hypot(e-w[0],n-w[1])<w[2]))continue;
+  trees.push([...local([e,n]),ht,r,c]);
+ }
+ return{holes:[{nr:h.nr,par:h.par,length:Math.round(L),path:h.path.map(local),wellen:h.wellen,
+   ground:{x:gc[0],z:gc[1],width:Math.round(e1-e0),depth:Math.round(n1-n0)}}],
+  shapes,trees,formen:ed.holes.flatMap(x=>(x.formen||[]).map(f=>[...local([f.e,f.n]),f.r,f.dh]))};
+}
+
+// ---------- Kamera: um einen Zielpunkt kreisen ----------
+const orbit={x:0,z:0,yaw:0,pitch:.3,dist:60};
+function place(){
+ const y=hole?.height?hole.height(orbit.x,orbit.z):0,cp=Math.cos(orbit.pitch);
+ cam.position.set(orbit.x+orbit.dist*cp*Math.sin(orbit.yaw),y+orbit.dist*Math.sin(orbit.pitch)+1.5,orbit.z+orbit.dist*cp*Math.cos(orbit.yaw));
+ cam.lookAt(orbit.x,y,orbit.z);followSun({x:orbit.x,y,z:orbit.z});
+}
+function view(kind){
+ if(!hole?.path)return;const p=hole.path,t=p[0],g=hole.pin;
+ if(kind==='tee'){const a=p[1],dx=a.x-t.x,dz=a.z-t.z,L=Math.hypot(dx,dz);Object.assign(orbit,{x:t.x+dx/L*25,z:t.z+dz/L*25,yaw:Math.atan2(-dx,-dz),pitch:.22,dist:32})}
+ if(kind==='green'){const a=p[p.length-2],dx=g.x-a.x,dz=g.z-a.z;Object.assign(orbit,{x:g.x,z:g.z,yaw:Math.atan2(-dx,-dz),pitch:.45,dist:30})}
+ if(kind==='top'){const G=hole.ground;Object.assign(orbit,{x:G.x,z:G.z,yaw:0,pitch:1.35,dist:Math.max(G.width,G.depth)*.85})}
+}
+$('vTee').onclick=()=>view('tee');$('vGreen').onclick=()=>view('green');$('vTop').onclick=()=>view('top');
+
+const el=$('view');let drag=null;
+el.addEventListener('contextmenu',e=>e.preventDefault());
+el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,pan:e.button===2||e.ctrlKey,moved:false,shift:e.shiftKey}});
+el.addEventListener('pointermove',e=>{
+ if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>3)drag.moved=true;drag.x=e.clientX;drag.y=e.clientY;
+ if(drag.pan){const k=orbit.dist/500,s=Math.sin(orbit.yaw),c=Math.cos(orbit.yaw);orbit.x+=(-dx*c-dy*s)*k;orbit.z+=(dx*s-dy*c)*k}
+ else{orbit.yaw-=dx*.006;orbit.pitch=Math.max(.03,Math.min(1.5,orbit.pitch+dy*.005))}
+});
+el.addEventListener('pointerup',e=>{const d=drag;drag=null;if(d&&!d.moved&&d.shift)putt(e)});
+el.addEventListener('wheel',e=>{e.preventDefault();orbit.dist=Math.max(3,Math.min(1500,orbit.dist*Math.pow(1.0015,e.deltaY)))},{passive:false});
+
+// ---------- Putt-Test: Ball rollt mit der eingestellten Kraft zur Fahne ----------
+$('pow').oninput=()=>$('powV').textContent=$('pow').value+' %';
+let trail=null;
+function putt(e){
+ const ray=new THREE.Raycaster(),r=el.getBoundingClientRect();
+ ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
+ const hit=ray.intersectObjects(scene.children.filter(o=>o.userData.ground))[0];if(!hit)return;
+ const g=hole.pin,b={x:hit.point.x,y:hole.height(hit.point.x,hit.point.z)+R,z:hit.point.z},s={...b};
+ const aim=Math.atan2(g.x-b.x,-(g.z-b.z)),v=launch(b,aim,+$('pow').value/100,PUTTER),pts=[new THREE.Vector3(b.x,b.y,b.z)];
+ let ev=null;for(let t=0;t<60&&!final(ev);t+=1/120){ev=advanceBall(b,v,1/120,{x:0,z:0});if(pts.length<3000)pts.push(new THREE.Vector3(b.x,b.y+.03,b.z))}
+ if(trail)scene.remove(trail);
+ trail=new THREE.Group();
+ trail.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffffff})));
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(R*1.6,12,8),new THREE.MeshBasicMaterial({color:ev==='holed'?0x40ff60:0xffffff}));ball.position.copy(pts[pts.length-1]);trail.add(ball);
+ scene.add(trail);
+ // Ergebnis gegenüber der geraden Linie zur Fahne
+ const fx=g.x-s.x,fz=g.z-s.z,D=Math.hypot(fx,fz),ax=b.x-s.x,az=b.z-s.z,along=(ax*fx+az*fz)/D-D,across=(ax*-fz+az*fx)/D;
+ const m=x=>Math.abs(x).toFixed(1).replace('.',',')+' m';
+ $('putt').textContent=ev==='holed'?`Eingelocht aus ${m(D)}.`:ev==='water'||ev==='out'?'Ball im Wasser oder im Aus.':
+  `Putt aus ${m(D)}: ${m(along)} zu ${along<0?'kurz':'lang'}, ${m(across)} ${across>0?'rechts':'links'} der Fahne.`;
+}
+
+// ---------- Daten vom Editor, neu bauen ----------
+let pending=null,shownNr=null;
+function rebuild(){
+ if(!pending)return;const {course:ed,cur}=pending;pending=null;
+ const h=ed.holes[cur];$('wait').hidden=true;$('title').textContent=`Loch ${h.nr} · Par ${h.par}`;
+ if(h.path.length<2){$('status').textContent='Dieses Loch hat noch keine Bahnlinie.';return}
+ const t0=performance.now();
+ try{
+  course.holes=buildHoles(toGame(ed,cur),terrain);
+  if(trail){scene.remove(trail);trail=null}
+  buildWorld('bremer',0,true);
+  scene.fog=null;cam.far=5000;cam.updateProjectionMatrix();
+  if(shownNr!==h.nr){shownNr=h.nr;view('tee');$('putt').textContent=''}
+  $('status').textContent=`${Math.round(hole.length)} m · gebaut in ${Math.round(performance.now()-t0)} ms`;
+ }catch(e){console.error(e);$('status').textContent='Fehler beim Bauen: '+e.message}
+}
+const bc=new BroadcastChannel('platz-editor');
+bc.onmessage=e=>{if(e.data?.t==='platz'){pending=e.data;setTimeout(rebuild,0)}};
+bc.postMessage({t:'hallo'});
+
+(function loop(){requestAnimationFrame(loop);place();ren.render(scene,cam)})();
+</script>
+</body></html>

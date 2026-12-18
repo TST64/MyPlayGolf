@@ -9,6 +9,8 @@ import {reach} from './physics.js';
 
 // [Name, Höchstgeschwindigkeit in m/s, Loft in Grad]
 export const CLUBS=[['Driver',72,11],['Holz 5',55,17],['Eisen 4',46,22],['Eisen 5',42,26],['Eisen 6',38,30],['Eisen 7',35,34],['Eisen 8',32,38],['Eisen 9',29.5,43],['Pitching Wedge',27,49],['Sand Wedge',24,56],['Putter',11,0]];
+// Ein Putt ist ein kurzer, sanfter Schwung: beim Putter zählt der gemessene Schwung dreifach.
+export const PUTTER=CLUBS.length-1,PUTT_GAIN=3;
 CLUBS.forEach((c,i)=>$('club').add(new Option(c[0],i)));$('club').value=4;
 const wear=i=>dress(i,CLUBS[i][2]);
 wear(4);

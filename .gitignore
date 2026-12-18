@@ -4,3 +4,6 @@ geodaten/
 # Unterlagen des Golfclubs (Scorecard, Birdie-Book, Handicap-Tabellen): nur als Vorlage, nicht veröffentlichen
 GC Data/
 GC Bremer Schweiz Score Card.png
+
+# Python-Cache
+__pycache__/

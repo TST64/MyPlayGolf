@@ -55,6 +55,9 @@ Ziel ist die Fahne, bei Doglegs vor dem Knick der Knick der Bahn.
 und der Ball wird seitlich verzogen, um gut 0,2° je Prozentpunkt über 100 (bei 115 % etwa 3°), höchstens gut 11°.
 Die Seite ist zufällig, solange der Sensor die Schlagfläche noch nicht erkennt.
 
+**Putten:** Ein Putt ist ein kurzer, sanfter Schwung. Beim Putter zählt der Handyschwung deshalb dreifach
+(ein Drittel des Vollschwungs ist volle Putterkraft). Überschwung gibt es beim Putter nicht.
+
 ## Schwungmessung
 
 Mit Handyschwung zählt die höchste Drehrate des Schwungs (ungeglättet, in °/s) im Verhältnis zum Kalibrierschwung.
@@ -101,7 +104,8 @@ Dann http://localhost:8080 öffnen.
 | `js/courses/neunloch.js` | Testplatz mit 9 Löchern |
 | `js/courses/mond.js` | Mondbasis mit eigenem Thema (Schwerkraft, Farben, Himmel) |
 | `js/courses/bremer.js` | Echter Platz Bremer Schweiz: lädt Bahnen, Gelände und Bäume aus `js/courses/data/` |
-| `tools/` | Geodaten laden, Platz-Editor, Platz aus Editor-Datei und Geodaten bauen |
+| `js/courses/real.js` | Löcher echter Plätze bauen: geglättete Flächen, Bodenbild, Boden- und Grünwellen, Bunkertiefe, Kuppen und Mulden (auch für die Vorschau) |
+| `tools/` | Geodaten laden, Platz-Editor mit 3D-Vorschau, Platz aus Editor-Datei und Geodaten bauen |
 | `js/ui/screens.js` | Startbildschirm, Platzwahl, Lobby mit QR-Code, Beitreten, Warteraum |
 | `js/ui/menu.js` | Spielmenü: weiterspielen, Runde neu starten, Spiel beenden |
 | `js/world/index.js` | Welt für ein Loch aufbauen, beim Wechsel die alte entfernen |
@@ -140,8 +144,15 @@ des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
 2. `python tools/platz-vorbereiten.py` (Pillow, numpy; für das Birdie-Book zusätzlich pymupdf) erzeugt daraus
    Luftbildkacheln, Relief, Baumhöhen und Geländehöhen für den Editor.
 3. Im Projektordner `python -m http.server 8080` starten und `http://localhost:8080/tools/platz-editor.html` öffnen.
-   Je Loch Bahnlinie (Abschlag, Knicke, Grünmitte), Grün, Fairways, Bunker, Wasser und Abschläge einzeichnen;
+   Je Loch Bahnlinie (Abschlag, Knicke, Grünmitte), Grün, Fairways, Bunker, Wasser und Abschläge einzeichnen.
+   Bäume: Die Ebene „erkannte Bäume“ zeigt, was aus dem Laserscan ins Spiel kommt. „Baum weg“ nimmt einzelne heraus,
+   „Baum 10/15/20 m“ setzt eigene (Höhe = Kronendurchmesser, große Laubbäume mit Krone ab gut einem Drittel der Höhe).
+   Gelände: „Bodenwellen“ je Loch (keine, leicht, mittel, stark) legt sanfte Wellen über die Bahn; ein gewähltes Grün
+   bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe; Kuppe und Mulde heben oder senken runde Stellen.
+   Die Flächenränder werden im Spiel geglättet. „Vorschau zeigen“ (P) baut das Loch in 3D wie im Spiel und rechnet bei
+   jeder Änderung neu; mit Umschalt+Klick lässt sich dort ein Putt zur Fahne testen.
    „Speichern“ schreibt `bremer-schweiz-bahnen.json`; die Datei gehört nach `geodaten/bremer-schweiz/`.
 4. `python tools/platz-bauen.py` baut daraus `js/courses/data/bremer-schweiz.json` (Bahnen, Flächen, Bäume) und
    `bremer-schweiz-hoehen.bin` (Gelände, 2-m-Raster). Übernommen werden alle Löcher mit Bahnlinie. Bäume kommen aus
-   dem Laserscan (Oberfläche minus Gelände), Nadelbäume erkennt das Skript am Luftbild aus dem März.
+   dem Laserscan (Oberfläche minus Gelände), Nadelbäume erkennt das Skript am Luftbild aus dem März. Dazu kommen die
+   im Editor gesetzten Bäume; an ihren dicken Stämmen prallt der Ball ab.

@@ -52,20 +52,32 @@ details summary{cursor:pointer;color:var(--mut)}
 details ul{margin:6px 0 0;padding-left:18px;font-size:12px;color:var(--mut)}
 #err{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);padding:20px;text-align:center}
 #err[hidden]{display:none}
+#props{display:grid;gap:6px;font-size:13px}
+#props:empty{display:none}
+#props label{justify-content:space-between}
+#props input[type=range]{flex:1}
+#props output{min-width:4.5em;text-align:right;font:12px Consolas,monospace}
+select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--line);border-radius:5px;padding:3px 5px}
+#preview{grid-row:1/3;grid-column:1;width:100%;height:100%;border:0;background:#9fd8ee;z-index:2}
+#preview[hidden]{display:none}
 </style>
 </head><body>
 <canvas id="map"></canvas>
+<iframe id="preview" hidden title="3D-Vorschau"></iframe>
 <div id="status">Lade Daten …</div>
 <aside id="panel">
  <div><h1>Platz-Editor: Bremer Schweiz</h1><div class="src" id="src"></div></div>
  <div><h2>Loch</h2><div id="holes"></div></div>
  <div id="info"></div>
+ <div><h2>3D-Vorschau</h2><div class="row"><button id="pvBtn" title="Taste P">Vorschau zeigen</button><button id="pvWin">In eigenem Fenster ↗</button></div></div>
  <div><h2>Werkzeug</h2><div id="tools"></div><div id="hint"></div></div>
+ <div id="props"></div>
  <div><h2>Elemente dieses Lochs</h2><div id="list"></div></div>
  <div><h2>Ebenen</h2><div class="row">
   <label><input type="checkbox" id="lRelief"> Relief</label>
   <label><input type="checkbox" id="lTrees"> Bäume/Gebäude</label>
   <label><input type="checkbox" id="lOther" checked> andere Löcher</label>
+  <label><input type="checkbox" id="lFound" checked> erkannte Bäume</label>
  </div></div>
  <div id="birdieBox" hidden><h2>Birdie-Book</h2><img id="birdie" alt="Bahnskizze aus dem Birdie-Book"></div>
  <div><h2>Datei</h2><div class="row">
@@ -78,12 +90,17 @@ details ul{margin:6px 0 0;padding-left:18px;font-size:12px;color:var(--mut)}
   <li>Flächen (Grün, Fairway, Bunker, Wasser, Abschlag): Eckpunkte anklicken; Klick auf den ersten Punkt, Doppelklick oder Enter schließt.</li>
   <li>Beim Zeichnen: Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.</li>
   <li>Auswählen (V): Element anklicken, Punkte ziehen; die kleinen Kreise zwischen zwei Punkten fügen einen Punkt ein; Rechtsklick auf einen Punkt löscht ihn; Entf löscht das ganze Element.</li>
-  <li>Tasten: V Auswählen, L Bahnlinie, G Grün, F Fairway, B Bunker, W Wasser, A Abschlag, Strg+Z rückgängig, Bild↑/Bild↓ voriges/nächstes Loch.</li>
+  <li>Bäume: 1, 2, 3 setzen einen Baum mit 10, 15 oder 20 m Höhe und Kronendurchmesser (große alte Laubbäume, Krone ab gut einem Drittel der Höhe). Gesetzte Bäume lassen sich mit Auswählen verschieben.</li>
+  <li>Erkannte Bäume (dünne gelbe Kreise) kommen aus dem Laserscan und stehen auch im Spiel. „Baum weg“ (X) auf einen Kreis klicken nimmt ihn heraus (rot), nochmal klicken holt ihn zurück. Unter einem gesetzten Baum entfallen erkannte von selbst.</li>
+  <li>Gelände: „Bodenwellen“ (oben beim Loch) legt sanfte Wellen über die ganze Bahn. Ein gewähltes Grün bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe. Kuppe (K) und Mulde (M) heben oder senken eine runde Stelle; Radius und Höhe stellst du nach dem Setzen ein.</li>
+  <li>3D-Vorschau (P): zeigt das gewählte Loch so, wie es im Spiel aussieht, und rechnet bei jeder Änderung neu. Im eigenen Fenster lässt sie sich neben dem Editor offen halten. Dort mit Umschalt+Klick einen Putt zur Fahne testen.</li>
+  <li>Tasten: V Auswählen, L Bahnlinie, G Grün, F Fairway, B Bunker, W Wasser, A Abschlag, 1/2/3 Baum, X Baum weg, K Kuppe, M Mulde, P Vorschau, Strg+Z rückgängig, Bild↑/Bild↓ voriges/nächstes Loch.</li>
  </ul></details>
 </aside>
 <div id="big" hidden><img alt=""></div>
 <div id="err" hidden></div>
 <script type="module">
+import {smooth,DEFAULTS,LEVELS} from '../js/courses/real.js';
 const BASE='../geodaten/bremer-schweiz/editor/';
 const KEY='platzEditor.bremerSchweiz';
 // Scorecard GC Bremer Schweiz: Par und Längen in Metern (Herren weiß, Damen rot)
@@ -112,18 +129,31 @@ try{
  $('err').innerHTML='<div><h1>Keine aufbereiteten Daten gefunden</h1><p>Im Projektordner nacheinander ausführen:</p><pre>powershell -ExecutionPolicy Bypass -File tools\\geodaten-bremer-schweiz.ps1\npython tools\\platz-vorbereiten.py\npython -m http.server 8080</pre><p>Dann <b>http://localhost:8080/tools/platz-editor.html</b> öffnen.</p></div>';
  throw e;
 }
+// erkannte Baumkronen [ost,nord,höhe,radius,nadelbaum] (von platz-vorbereiten.py; fehlen sie, bleibt die Ebene leer)
+let found=[];try{found=await (await fetch(BASE+'baumkronen.json')).json()}catch(e){}
+const foundGrid=new Map();found.forEach((t,i)=>{const k=Math.floor(t[0]/20)+','+Math.floor(t[1]/20);(foundGrid.get(k)||foundGrid.set(k,[]).get(k)).push(t)});
+function foundNear(e,n,r){const out=[];for(let i=Math.floor((e-r)/20);i<=Math.floor((e+r)/20);i++)for(let j=Math.floor((n-r)/20);j<=Math.floor((n+r)/20);j++)for(const t of foundGrid.get(i+','+j)||[])if(Math.hypot(t[0]-e,t[1]-n)<=r)out.push(t);return out}
 $('src').textContent=meta.quelle;
 const tileSet=new Set(meta.tiles),tileCache=new Map();
 function heightAt(e,n){const c=Math.floor(e-meta.e0),r=Math.floor(meta.n0+meta.size-n);if(c<0||r<0||c>=meta.size||r>=meta.size)return null;return dgm[r*meta.size+c]/100}
 
 // ---------- Platzdaten ----------
 const blank=()=>({format:'schwungloch-platz-1',name:'Bremer Schweiz',crs:'EPSG:25832',quelle:meta.quelle,
- holes:SC.par.map((par,i)=>({nr:i+1,par,length:SC.weiss[i],path:[],shapes:[]}))});
-let course=(()=>{try{const c=JSON.parse(localStorage[KEY]);if(c?.holes?.length===18)return c}catch(e){}return blank()})();
+ holes:SC.par.map((par,i)=>({nr:i+1,par,length:SC.weiss[i],path:[],shapes:[],baeume:[],weg:[]}))});
+// Bäume je Loch: baeume = [{e,n,size}] gesetzt, weg = [[e,n,r]] herausgenommene erkannte Bäume
+// formen = [{e,n,r,dh}] Kuppen (dh>0) und Mulden (dh<0); wellen = Bodenwellen der Bahn (m)
+const norm=c=>{for(const h of c.holes){h.baeume??=[];h.weg??=[];h.formen??=[]}return c};
+let course=norm((()=>{try{const c=JSON.parse(localStorage[KEY]);if(c?.holes?.length===18)return c}catch(e){}return blank()})());
 let cur=0,mode='select',draft=[],sel=null,undoStack=[],dirty=false;
 const H=()=>course.holes[cur];
 const snapshot=()=>{undoStack.push(JSON.stringify(course));if(undoStack.length>200)undoStack.shift()};
-function changed(){try{localStorage[KEY]=JSON.stringify(course)}catch(e){}dirty=true;panel();draw()}
+// touched: Daten geändert, Seitenleiste bleibt (z. B. beim Ziehen eines Schiebers); changed: auch die Seitenleiste neu
+function touched(){try{localStorage[KEY]=JSON.stringify(course)}catch(e){}dirty=true;draw();sendPreview()}
+function changed(){touched();panel()}
+// 3D-Vorschau (tools/platz-vorschau.html, im Editor oder eigenem Fenster) bekommt Platz und Loch über diesen Kanal
+const bc=new BroadcastChannel('platz-editor');let bcT=0;
+function sendPreview(){clearTimeout(bcT);bcT=setTimeout(()=>bc.postMessage({t:'platz',course,cur}),250)}
+bc.onmessage=e=>{if(e.data?.t==='hallo')bc.postMessage({t:'platz',course,cur})};
 const r1=v=>Math.round(v*10)/10;
 
 // ---------- Ansicht ----------
@@ -160,6 +190,7 @@ function render(){
  if($('lRelief').checked){g.globalCompositeOperation='multiply';g.globalAlpha=.7;g.drawImage(relief,ox,oy,os,os);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
  if($('lTrees').checked){g.globalAlpha=.65;g.imageSmoothingEnabled=false;g.drawImage(trees,ox,oy,os,os);g.imageSmoothingEnabled=true;g.globalAlpha=1}
  // andere Löcher gedämpft, aktuelles Loch kräftig
+ drawFound();
  course.holes.forEach((h,i)=>{if(i!==cur&&$('lOther').checked)drawHole(h,false)});
  drawHole(H(),true);
  course.holes.forEach((h,i)=>{if(h.path.length&&(i===cur||$('lOther').checked))badge(h,i===cur)});
@@ -170,7 +201,7 @@ function drawHole(h,active){
  g.globalAlpha=active?1:.45;
  const order=['fairway','abschlag','green','wasser','bunker'];
  [...h.shapes.entries()].sort((a,b)=>order.indexOf(a[1].type)-order.indexOf(b[1].type)).forEach(([i,s])=>{
-  const t=TYPES[s.type];poly(s.pts,true);g.fillStyle=t.fill;g.fill();
+  const t=TYPES[s.type];poly(smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);g.fillStyle=t.fill;g.fill();
   g.lineWidth=active&&sel?.kind==='shape'&&sel.i===i?3:1.5;g.strokeStyle=t.stroke;g.stroke();
  });
  if(h.path.length){
@@ -180,8 +211,33 @@ function drawHole(h,active){
    g.fillStyle=i===0?'#fff':i===h.path.length-1?'#e8503a':'#ffd24a';g.fill();g.strokeStyle='#000';g.lineWidth=1.5;g.stroke()});
   if(active)for(let i=1;i<h.path.length;i++){const a=h.path[i-1],b=h.path[i],[x,y]=toS((a[0]+b[0])/2,(a[1]+b[1])/2);label(`${Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]))} m`,x,y)}
  }
+ drawTrees(h,active);
  g.globalAlpha=1;
- if(active&&sel)handles(sel.kind==='path'?h.path:h.shapes[sel.i]?.pts||[],sel.kind!=='path');
+ if(active&&sel&&!PT[sel.kind])handles(sel.kind==='path'?h.path:h.shapes[sel.i]?.pts||[],sel.kind!=='path');
+}
+// Bäume: gesetzte als Krone mit Größe, herausgenommene erkannte rot durchgestrichen
+const isGone=t=>course.holes.some(h=>h.weg.some(w=>Math.hypot(w[0]-t[0],w[1]-t[1])<w[2])||h.baeume.some(b=>Math.hypot(b.e-t[0],b.n-t[1])<b.size/2));
+function drawFound(){
+ if(!$('lFound').checked||view.s<.8)return;
+ const [we0,wn1]=toW(0,0),[we1,wn0]=toW(W,Hh);
+ for(const t of foundNear((we0+we1)/2,(wn0+wn1)/2,Math.hypot(we1-we0,wn1-wn0)/2+10)){
+  const [x,y]=toS(t[0],t[1]),r=Math.max(2,t[3]*view.s),gone=isGone(t);
+  g.beginPath();g.arc(x,y,r,0,7);g.strokeStyle=gone?'#ff4a3a':t[4]?'#7dffb0cc':'#ffe14acc';g.lineWidth=gone?2:1;g.stroke();
+  if(gone){g.beginPath();g.moveTo(x-r*.7,y-r*.7);g.lineTo(x+r*.7,y+r*.7);g.moveTo(x+r*.7,y-r*.7);g.lineTo(x-r*.7,y+r*.7);g.stroke()}
+ }
+}
+function drawTrees(h,active){
+ h.formen.forEach((f,i)=>{const [x,y]=toS(f.e,f.n),r=Math.max(6,f.r*view.s),on=active&&sel?.kind==='form'&&sel.i===i,c=f.dh>=0?'#ff9d3a':'#4ab8ff';
+  const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,c+'66');gr.addColorStop(1,c+'00');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+  g.setLineDash([6,4]);g.strokeStyle=on?'#fff':c;g.lineWidth=on?2.5:1.5;g.stroke();g.setLineDash([]);
+  g.beginPath();g.arc(x,y,3,0,7);g.fillStyle=c;g.fill();
+  if(active&&view.s>.9)label(`${f.dh>=0?'+':'−'}${Math.abs(f.dh).toFixed(2).replace('.',',')} m`,x,y-12)});
+ h.weg.forEach((w,i)=>{const [x,y]=toS(w[0],w[1]);g.beginPath();g.arc(x,y,Math.max(4,w[2]*view.s),0,7);g.setLineDash([4,3]);
+  g.strokeStyle=active&&sel?.kind==='weg'&&sel.i===i?'#fff':'#ff4a3a';g.lineWidth=1.5;g.stroke();g.setLineDash([])});
+ h.baeume.forEach((b,i)=>{const [x,y]=toS(b.e,b.n),r=Math.max(5,b.size/2*view.s),on=active&&sel?.kind==='tree'&&sel.i===i;
+  g.beginPath();g.arc(x,y,r,0,7);g.fillStyle='rgba(30,110,40,.55)';g.fill();g.strokeStyle=on?'#e8503a':'#fff';g.lineWidth=on?3:1.5;g.stroke();
+  g.beginPath();g.arc(x,y,2.5,0,7);g.fillStyle='#6b4a2e';g.fill();
+  if(active&&view.s>.9)label(`${b.size} m`,x,y-r-10)});
 }
 function handles(pts,close){
  pts.forEach(p=>{const [x,y]=toS(p[0],p[1]);g.fillStyle='#fff';g.strokeStyle='#e8503a';g.lineWidth=2;g.fillRect(x-4,y-4,8,8);g.strokeRect(x-4,y-4,8,8)});
@@ -204,7 +260,11 @@ const area=p=>Math.abs(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0
 function inside(p,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
 function segDist(x,y,a,b){const [ax,ay]=toS(a[0],a[1]),[bx,by]=toS(b[0],b[1]),dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-t*dx,y-ay-t*dy)}
 const near=(x,y,p,r=8)=>{const [px,py]=toS(p[0],p[1]);return Math.hypot(px-x,py-y)<=r};
-function selPts(){if(!sel)return null;return sel.kind==='path'?H().path:H().shapes[sel.i]?.pts}
+function selPts(){if(!sel||PT[sel.kind])return null;return sel.kind==='path'?H().path:H().shapes[sel.i]?.pts}
+const PT={tree:'baeume',weg:'weg',form:'formen'}; // Punkt-Elemente: Art -> Liste im Loch
+function hitForm(x,y){return H().formen.findIndex(f=>near(x,y,[f.e,f.n],10))}
+function hitTree(x,y){const h=H(),w=toW(x,y);let k=-1,bd=Infinity;
+ h.baeume.forEach((b,i)=>{const d=Math.hypot(b.e-w[0],b.n-w[1]);if(d<Math.max(b.size/2,6/view.s)&&d<bd){bd=d;k=i}});return k}
 // Treffer auf einen Punkt: zuerst im gewählten Element, dann im ganzen Loch
 function hitVertex(x,y){
  const h=H(),groups=[];if(sel)groups.push(sel);groups.push({kind:'path'},...h.shapes.map((s,i)=>({kind:'shape',i})));
@@ -232,6 +292,8 @@ cv.addEventListener('pointerdown',e=>{
  if(sel){const pts=selPts(),m=pts&&mids(pts,sel.kind!=='path').find(m=>near(x,y,m.p,7));
   if(m){snapshot();pts.splice(m.i,0,[r1(m.p[0]),r1(m.p[1])]);down.act={v:{s:sel,k:m.i},ins:true};return}}
  const v=hitVertex(x,y);if(v){snapshot();sel=v.s;down.act={v};panel();draw();return}
+ const ti=hitTree(x,y);if(ti>=0){snapshot();sel={kind:'tree',i:ti};down.act={pt:sel};panel();draw();return}
+ const fi=hitForm(x,y);if(fi>=0){snapshot();sel={kind:'form',i:fi};down.act={pt:sel};panel();draw();return}
  const el=hitElement(x,y);
  if(el){sel=el;panel();draw()}else{if(sel){sel=null;panel();draw()}}
  down.act='pan';
@@ -242,6 +304,7 @@ cv.addEventListener('pointermove',e=>{
  $('status').textContent=`Ost ${we.toFixed(1)}  Nord ${wn.toFixed(1)}  Höhe ${h==null?'–':h.toFixed(1)+' m'}   Maßstab ${(1/view.s).toFixed(2)} m/Pixel   Loch ${cur+1}`;
  if(down){
   if(Math.hypot(x-down.x,y-down.y)>4)down.moved=true;
+  if(down.act?.pt&&down.moved){const b=H()[PT[down.act.pt.kind]][down.act.pt.i];b.e=r1(we);b.n=r1(wn);draw();return}
   if(down.act?.v&&down.moved){const {s,k}=down.act.v,pts=s.kind==='path'?H().path:H().shapes[s.i].pts;pts[k]=[r1(we),r1(wn)];draw();return}
   if((down.act==='pan'||mode!=='select')&&down.moved){view.e=down.e-(x-down.x)/view.s;view.n=down.n+(y-down.y)/view.s;cv.style.cursor='grabbing'}
  }
@@ -249,16 +312,19 @@ cv.addEventListener('pointermove',e=>{
 });
 cv.addEventListener('pointerup',e=>{
  const d=down;down=null;cv.style.cursor='';if(!d)return;
+ if(d.act?.pt){if(d.moved){const [we,wn]=toW(e.offsetX,e.offsetY),b=H()[PT[d.act.pt.kind]][d.act.pt.i];b.e=r1(we);b.n=r1(wn);changed()}else undoStack.pop();return}
  if(d.act?.v&&d.moved){const [we,wn]=toW(e.offsetX,e.offsetY),{s,k}=d.act.v;(s.kind==='path'?H().path:H().shapes[s.i].pts)[k]=[r1(we),r1(wn)]}
  if(d.act?.v&&(d.moved||d.act.ins)){changed();return}
  if(d.act?.v&&!d.moved){undoStack.pop();return} // nur angeklickt, nichts verschoben
+ if(TREES[mode]&&d.btn===0&&!d.moved)return treeClick(toW(e.offsetX,e.offsetY));
+ if(FORMS[mode]&&d.btn===0&&!d.moved){const [we,wn]=toW(e.offsetX,e.offsetY);snapshot();H().formen.push({e:r1(we),n:r1(wn),r:8,dh:FORMS[mode].dh});sel={kind:'form',i:H().formen.length-1};return changed()}
  if(mode!=='select'&&d.btn===0&&!d.moved){
   const w=toW(e.offsetX,e.offsetY),p=[r1(w[0]),r1(w[1])];mouseW=w;
   if(mode!=='path'&&draft.length>=3&&near(e.offsetX,e.offsetY,draft[0],9))return finish();
   draft.push(p);draw();
  }
 });
-cv.addEventListener('dblclick',()=>{if(mode!=='select'&&draft.length){
+cv.addEventListener('dblclick',()=>{if(mode!=='select'&&!TREES[mode]&&!FORMS[mode]&&draft.length){
  // Doppelklick hat zwei Punkte gesetzt: den doppelten wieder entfernen
  const a=draft[draft.length-1],b=draft[draft.length-2];if(b&&Math.hypot(a[0]-b[0],a[1]-b[1])<.5)draft.pop();finish()}});
 cv.addEventListener('wheel',e=>{
@@ -267,7 +333,7 @@ cv.addEventListener('wheel',e=>{
  view.e=we-(e.offsetX-W/2)/view.s;view.n=wn+(e.offsetY-Hh/2)/view.s;draw();
 },{passive:false});
 addEventListener('keydown',e=>{
- if(e.target.tagName==='INPUT')return;
+ if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
  const k=e.key.toLowerCase();
  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();return undo()}
  if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();return save()}
@@ -278,6 +344,9 @@ addEventListener('keydown',e=>{
  if(e.key==='PageDown'||e.key==='PageUp'){e.preventDefault();return pick((cur+(e.key==='PageDown'?1:17))%18)}
  if(k==='v')setMode('select');if(k==='l')setMode('path');
  for(const [t,o] of Object.entries(TYPES))if(k===o.key)setMode(t);
+ for(const [t,o] of Object.entries(TREES))if(k===o.key)setMode(t);
+ for(const [t,o] of Object.entries(FORMS))if(k===o.key)setMode(t);
+ if(k==='p')togglePreview();
 });
 
 // ---------- Bearbeiten ----------
@@ -293,6 +362,16 @@ function finish(){
  }
  draft=[];changed();
 }
+function treeClick([we,wn]){
+ const h=H(),t=TREES[mode];
+ if(t.size){snapshot();h.baeume.push({e:r1(we),n:r1(wn),size:t.size});sel={kind:'tree',i:h.baeume.length-1};return changed()}
+ // Baum weg: gesetzten Baum löschen, Markierung zurücknehmen oder den nächsten erkannten Baum herausnehmen
+ const ti=hitTree(...toS(we,wn));if(ti>=0){snapshot();h.baeume.splice(ti,1);sel=null;return changed()}
+ for(const hh of course.holes){const i=hh.weg.findIndex(w=>Math.hypot(w[0]-we,w[1]-wn)<Math.max(w[2],4/view.s));if(i>=0){snapshot();hh.weg.splice(i,1);sel=null;return changed()}}
+ const c=foundNear(we,wn,8).sort((a,b)=>Math.hypot(a[0]-we,a[1]-wn)-Math.hypot(b[0]-we,b[1]-wn))[0];
+ if(!c)return note('Hier ist kein erkannter Baum. Ebene „erkannte Bäume“ einschalten und auf einen Kreis klicken.');
+ snapshot();h.weg.push([c[0],c[1],2]);sel={kind:'weg',i:h.weg.length-1};changed();
+}
 function removeVertex({s,k}){
  const pts=s.kind==='path'?H().path:H().shapes[s.i].pts;
  if(pts.length<=(s.kind==='path'?2:3))return note('Weniger Punkte geht nicht – mit Entf das ganze Element löschen.');
@@ -300,44 +379,80 @@ function removeVertex({s,k}){
 }
 function removeSel(){
  if(!sel)return;snapshot();
- if(sel.kind==='path')H().path=[];else H().shapes.splice(sel.i,1);
+ if(sel.kind==='path')H().path=[];else if(PT[sel.kind])H()[PT[sel.kind]].splice(sel.i,1);else H().shapes.splice(sel.i,1);
  sel=null;changed();
 }
-function undo(){if(!undoStack.length)return note('Nichts mehr rückgängig zu machen.');course=JSON.parse(undoStack.pop());sel=null;draft=[];changed()}
+function undo(){if(!undoStack.length)return note('Nichts mehr rückgängig zu machen.');course=norm(JSON.parse(undoStack.pop()));sel=null;draft=[];changed()}
 let noteT=0;function note(t){$('note').textContent=t;clearTimeout(noteT);noteT=setTimeout(()=>$('note').textContent='',5000)}
 
 // ---------- Seitenleiste ----------
-const MODES=[['select','Auswählen','v','#fff'],['path','Bahnlinie','l','#ffd24a'],...Object.entries(TYPES).map(([t,o])=>[t,o.label,o.key,o.stroke])];
+const TREES={baum10:{label:'Baum 10 m',key:'1',size:10},baum15:{label:'Baum 15 m',key:'2',size:15},baum20:{label:'Baum 20 m',key:'3',size:20},weg:{label:'Baum weg',key:'x'}};
+const FORMS={kuppe:{label:'Kuppe',key:'k',dh:.3},mulde:{label:'Mulde',key:'m',dh:-.3}};
+const MODES=[['select','Auswählen','v','#fff'],['path','Bahnlinie','l','#ffd24a'],...Object.entries(TYPES).map(([t,o])=>[t,o.label,o.key,o.stroke]),
+ ...Object.entries(TREES).map(([t,o])=>[t,o.label,o.key,o.size?'#2f8a3c':'#ff4a3a']),['kuppe','Kuppe','k','#ff9d3a'],['mulde','Mulde','m','#4ab8ff']];
 const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählte Element.',
  path:'Weißen Abschlag anklicken, dann jeden Knick (Zielpunkt), zuletzt die Grünmitte. Doppelklick oder Enter beendet. Ersetzt eine vorhandene Linie.',
  green:'Rand des Grüns umfahren.',fairway:'Fairway umfahren; mehrere Teile sind erlaubt.',bunker:'Jeden Bunker einzeln umfahren.',
+ baum10:'Klick setzt einen Baum: 10 m hoch, Krone 10 m breit.',baum15:'Klick setzt einen Baum: 15 m hoch, Krone 15 m breit.',
+ baum20:'Klick setzt einen Baum: 20 m hoch, Krone 20 m breit (alte Eiche).',
+ weg:'Klick auf einen erkannten Baum (gelber Kreis) nimmt ihn aus dem Spiel; auf einen gesetzten Baum löscht ihn; auf eine rote Markierung holt den Baum zurück.',
+ kuppe:'Klick hebt eine runde Stelle an (Start: 8 m Radius, +0,30 m). Danach Radius und Höhe einstellen.',
+ mulde:'Klick senkt eine runde Stelle ab (Start: 8 m Radius, −0,30 m). Danach Radius und Höhe einstellen.',
  wasser:'Teich oder Graben umfahren. Gehört er zu mehreren Löchern, reicht es bei einem.',abschlag:'Abschlagflächen umfahren (alle Farben in einer oder getrennt).'};
 function setMode(m){mode=m;draft=[];if(m!=='select')sel=null;cv.classList.toggle('draw',m!=='select');panel();draw()}
-function pick(i){cur=i;sel=null;draft=[];panel();fitHole()}
+function pick(i){cur=i;sel=null;draft=[];panel();fitHole();sendPreview()}
+// 3D-Vorschau im Kartenbereich ein- und ausblenden oder in eigenem Fenster öffnen
+const PV='platz-vorschau.html';
+function togglePreview(){const f=$('preview'),show=f.hidden;if(show&&!f.src)f.src=PV;f.hidden=!show;$('pvBtn').classList.toggle('on',show);$('pvBtn').textContent=show?'Zurück zur Karte':'Vorschau zeigen';if(show)sendPreview()}
+$('pvBtn').onclick=togglePreview;$('pvWin').onclick=()=>open(PV,'platzVorschau','width=1100,height=750');
 function panel(){
  $('holes').replaceChildren(...course.holes.map((h,i)=>{const b=document.createElement('button');b.textContent=h.nr;
   const has=h.path.length>1,gr=h.shapes.some(s=>s.type==='green');b.className=(i===cur?'on ':'')+(has&&gr?'done':has||h.shapes.length?'part':'');
   b.title=`Loch ${h.nr}, Par ${h.par}`;b.onclick=()=>pick(i);return b}));
  const h=H(),L=len(h.path),hasL=h.path.length>1;
  $('info').innerHTML=`<b>Loch ${h.nr}</b> · Par ${h.par} · Scorecard ${SC.weiss[cur]} m weiß, ${SC.rot[cur]} m rot<br>`+
-  (hasL?`Bahnlinie ${Math.round(L)} m <span class="diff">(${L>=SC.weiss[cur]?'+':'−'}${Math.abs(Math.round(L-SC.weiss[cur]))} m zur Scorecard)</span>`:'<span class="diff">Noch keine Bahnlinie.</span>');
+  (hasL?`Bahnlinie ${Math.round(L)} m <span class="diff">(${L>=SC.weiss[cur]?'+':'−'}${Math.abs(Math.round(L-SC.weiss[cur]))} m zur Scorecard)</span>`:'<span class="diff">Noch keine Bahnlinie.</span>')+
+  `<div class="row" style="margin-top:4px">Bodenwellen ${levelSelect('wellen',h.wellen??DEFAULTS.wellen,'hw')}</div>`;
+ $('hw').onfocus=snapshot;$('hw').onchange=()=>{H().wellen=+$('hw').value;changed()};
+ props();
  $('tools').replaceChildren(...MODES.map(([m,l,k,c])=>{const b=document.createElement('button');b.className=m===mode?'on':'';
   b.innerHTML=`<i style="background:${c}"></i>${l}<kbd>${k.toUpperCase()}</kbd>`;b.onclick=()=>setMode(m);return b}));
  $('hint').textContent=HINTS[mode];
  const rows=[];
  if(h.path.length)rows.push({s:{kind:'path'},c:'#ffd24a',t:'Bahnlinie',d:`${h.path.length} Punkte, ${Math.round(L)} m`});
  h.shapes.forEach((s,i)=>rows.push({s:{kind:'shape',i},c:TYPES[s.type].stroke,t:TYPES[s.type].label,d:`${Math.round(area(s.pts))} m²`}));
+ h.baeume.forEach((b,i)=>rows.push({s:{kind:'tree',i},c:'#2f8a3c',t:`Baum ${b.size} m`,d:'gesetzt',at:[b.e,b.n]}));
+ h.weg.forEach((w,i)=>rows.push({s:{kind:'weg',i},c:'#ff4a3a',t:'Baum weg',d:'erkannter Baum',at:[w[0],w[1]]}));
+ h.formen.forEach((f,i)=>rows.push({s:{kind:'form',i},c:f.dh>=0?'#ff9d3a':'#4ab8ff',t:f.dh>=0?'Kuppe':'Mulde',d:`${f.r} m, ${f.dh>=0?'+':'−'}${Math.abs(f.dh).toFixed(2)} m`,at:[f.e,f.n]}));
  $('list').replaceChildren(...(rows.length?rows.map(r=>{const d=document.createElement('div');
   if(sel&&sel.kind===r.s.kind&&sel.i===r.s.i)d.className='sel';
   d.innerHTML=`<i style="background:${r.c}"></i><span>${r.t}</span><small>${r.d}</small>`;
   const x=document.createElement('button');x.textContent='✕';x.title='Löschen';x.onclick=ev=>{ev.stopPropagation();sel=r.s;removeSel()};d.append(x);
-  d.onclick=()=>{setMode('select');sel=r.s;panel();const pts=selPts();if(pts?.length){view.e=pts.reduce((a,p)=>a+p[0],0)/pts.length;view.n=pts.reduce((a,p)=>a+p[1],0)/pts.length}draw()};
+  d.onclick=()=>{setMode('select');sel=r.s;panel();const pts=r.at?[r.at]:selPts();if(pts?.length){view.e=pts.reduce((a,p)=>a+p[0],0)/pts.length;view.n=pts.reduce((a,p)=>a+p[1],0)/pts.length}draw()};
   return d}):[Object.assign(document.createElement('small'),{textContent:'Noch nichts eingezeichnet.'})]));
  if(meta.birdie.includes(h.nr)){$('birdieBox').hidden=false;$('birdie').src=BASE+`birdie/loch_${String(h.nr).padStart(2,'0')}.jpg`}else $('birdieBox').hidden=true;
 }
+function levelSelect(kind,v,id){return`<select id="${id}">${LEVELS[kind].map(([n,x])=>`<option value="${x}"${Math.abs(x-v)<1e-6?' selected':''}>${n}</option>`).join('')}</select>`}
+// Eigenschaften des gewählten Elements: Grünwellen, Bunkertiefe, Kuppe/Mulde, Baumgröße
+function slider(label,v,min,max,step,fmt,set){
+ const l=document.createElement('label'),i=Object.assign(document.createElement('input'),{type:'range',min,max,step,value:v}),o=document.createElement('output');
+ o.textContent=fmt(v);l.append(label,i,o);i.onpointerdown=i.onkeydown=snapshot;i.oninput=()=>{set(+i.value);o.textContent=fmt(+i.value);touched()};i.onchange=()=>panel();return l;
+}
+function props(){
+ const p=$('props');p.replaceChildren();if(!sel)return;const h=H(),m=v=>v.toFixed(2).replace('.',',')+' m';
+ const head=t=>{const x=document.createElement('h2');x.textContent=t;p.append(x)};
+ if(sel.kind==='shape'){const s=h.shapes[sel.i];if(!s)return;
+  if(s.type==='green'){head('Grün');const d=document.createElement('div');d.className='row';d.innerHTML='Wellen '+levelSelect('gruen',s.wellen??DEFAULTS.gruen,'gw');p.append(d);
+   $('gw').onfocus=snapshot;$('gw').onchange=()=>{s.wellen=+$('gw').value;changed()}}
+  if(s.type==='bunker'){head('Bunker');p.append(slider('Tiefe',s.tiefe??DEFAULTS.tiefe,.2,2.5,.05,m,v=>s.tiefe=v))}
+ }
+ if(sel.kind==='form'){const f=h.formen[sel.i];if(!f)return;head(f.dh>=0?'Kuppe':'Mulde');
+  p.append(slider('Radius',f.r,2,40,1,v=>v+' m',v=>f.r=v),slider('Höhe',f.dh,-2,2,.05,v=>(v>=0?'+':'')+m(v),v=>f.dh=v))}
+ if(sel.kind==='tree'){const b=h.baeume[sel.i];if(!b)return;head('Baum');p.append(slider('Größe',b.size,6,30,1,v=>v+' m',v=>b.size=v))}
+}
 $('birdie').onclick=()=>{$('big').querySelector('img').src=$('birdie').src;$('big').hidden=false};
 $('big').onclick=()=>$('big').hidden=true;
-for(const id of['lRelief','lTrees','lOther'])$(id).onchange=draw;
+for(const id of['lRelief','lTrees','lOther','lFound'])$(id).onchange=draw;
 
 // ---------- Speichern und Öffnen ----------
 let handle=null;
@@ -356,7 +471,7 @@ $('save').onclick=save;
 $('open').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
  const f=$('file').files[0];if(!f)return;
- try{const c=JSON.parse(await f.text());if(c?.holes?.length!==18)throw new Error();snapshot();course=c;sel=null;draft=[];changed();fitHole();note(`Geöffnet: ${f.name}`)}
+ try{const c=JSON.parse(await f.text());if(c?.holes?.length!==18)throw new Error();snapshot();course=norm(c);sel=null;draft=[];changed();fitHole();note(`Geöffnet: ${f.name}`)}
  catch(e){note('Die Datei ist keine Platzdatei dieses Editors.')}
  $('file').value='';
 };

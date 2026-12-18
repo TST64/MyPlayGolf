@@ -44,7 +44,8 @@ const kit={
  stake(color,x,y,z){mesh(new THREE.CylinderGeometry(.12,.12,1.2,6),{white:0xffffff,red:0xd92b2b,yellow:0xf2d21b}[color]??color,x,y+.6,z)},
  // Zielpfosten am Knick eines Doglegs: rot-weiß gestreift, von weitem zu sehen
  post(x,y,z){for(let i=0;i<6;i++)mesh(new THREE.CylinderGeometry(.18,.18,1,8),i%2?0xffffff:0xd92b2b,x,y+.5+i,z)},
- // Wald aus Messdaten: viele Bäume als Instanzen (ein Zeichenaufruf je Teil). t = {x,y,z,h,r,conifer}
+ // Wald aus Messdaten: viele Bäume als Instanzen (ein Zeichenaufruf je Teil). t = {x,y,z,h,r,conifer,trunk}
+ // trunk: Anteil der Höhe, ab dem die Krone beginnt (große alte Laubbäume); ohne Angabe eine rundere Krone.
  forest(list){
   if(!list.length)return;
   const o=new THREE.Object3D(),c=new THREE.Color();
@@ -54,10 +55,15 @@ const kit={
   const dec=list.filter(t=>!t.conifer),con=list.filter(t=>t.conifer);
   const T=inst(trunk,list.length),D=inst(crown,dec.length),C=inst(cone,con.length);
   const put=(m,i,x,y,z,sx,sy,sz,rot,col)=>{o.position.set(x,y,z);o.rotation.set(0,rot,0);o.scale.set(sx,sy,sz);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c.setHex(col).multiplyScalar(.9+((x*7.1+z*3.3)%1+1)%1*.2))};
-  list.forEach((t,i)=>put(T,i,t.x,t.y,t.z,1+t.h*.02,t.h*(t.conifer?.3:.5),1+t.h*.02,0,0x6b4a2e));
-  dec.forEach((t,i)=>put(D,i,t.x,t.y+t.h*.62,t.z,t.r,Math.max(t.r,t.h*.4),t.r,t.x+t.z,[0x4d8f3f,0x5a9a40,0x3f7f38,0x6f9e3a][i%4]));
+  const thick=t=>t.trunk?.5+t.r*.12:1+t.h*.02;
+  list.forEach((t,i)=>put(T,i,t.x,t.y,t.z,thick(t),t.h*(t.conifer?.3:t.trunk?(1+t.trunk)/2:.5),thick(t),0,0x6b4a2e));
+  dec.forEach((t,i)=>t.trunk?put(D,i,t.x,t.y+t.h*(1+t.trunk)/2,t.z,t.r,t.h*(1-t.trunk)/2,t.r,t.x+t.z,[0x4d8f3f,0x5a9a40,0x3f7f38,0x6f9e3a][i%4])
+   :put(D,i,t.x,t.y+t.h*.62,t.z,t.r,Math.max(t.r,t.h*.4),t.r,t.x+t.z,[0x4d8f3f,0x5a9a40,0x3f7f38,0x6f9e3a][i%4]));
   con.forEach((t,i)=>put(C,i,t.x,t.y+t.h*.2,t.z,t.r*.75,t.h*.82,t.r*.75,t.x,[0x2e6b3a,0x3c7d45][i%2]));
-  for(const t of list)obstacles.push({x:t.x,z:t.z,r:t.r*.85,y0:t.y+t.h*.3,y1:t.y+t.h,kind:'tree'});
+  for(const t of list){
+   obstacles.push({x:t.x,z:t.z,r:t.r*.85,y0:t.y+t.h*(t.trunk||.3),y1:t.y+t.h,kind:'tree'});
+   if(t.trunk)obstacles.push({x:t.x,z:t.z,r:.32*thick(t)+.1,y0:t.y-1,y1:t.y+t.h*t.trunk,kind:'trunk'}); // dicker Stamm: Ball prallt ab
+  }
  },
  // Wasserfläche nach Umriss [[x,z],…] auf Höhe y
  waterArea(pts,y=0){const g=new THREE.ShapeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1]))));g.rotateX(-Math.PI/2);
