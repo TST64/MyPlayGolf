@@ -92,12 +92,13 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Auswählen (V): Element anklicken, Punkte ziehen; die kleinen Kreise zwischen zwei Punkten fügen einen Punkt ein; Rechtsklick auf einen Punkt löscht ihn; Entf löscht das ganze Element.</li>
   <li>Bäume: 1 bis 6 setzen einen Baum mit 5, 10, 15, 20, 25 oder 30 m Höhe und Kronendurchmesser (große alte Laubbäume, Krone ab gut einem Drittel der Höhe). Gesetzte Bäume lassen sich mit Auswählen verschieben.</li>
   <li>Bunker erkennen (Z): mitten in einen Bunker auf dem Luftbild klicken; der Umriss des hellen Sandes wird erkannt und als Bunker eingetragen. Danach wie jeden Bunker anpassen (Punkte ziehen, Tiefe).</li>
+  <li>Bauwerke: Gebäude (O) Ecken anklicken wie eine Fläche, Geschosse (Start 1) danach einstellen; weiße Wände, rotes Walmdach. Terrasse (R) umfahren: Holzdeck mit Tischen, Stühlen und Sonnenschirmen. Brücke (Q) als Linie wie die Hecke: Steinbrücke mit Bogen und Brüstung, Breite und Bogenhöhe einstellbar.</li>
   <li>Busch (U): dichtes Laub vom Boden bis oben (Start 5 m hoch, 4 m breit), der Ball kommt nicht hindurch. Hecke (H): Linie klicken wie die Bahnlinie, Doppelklick oder Enter beendet; daraus wird eine Reihe Büsche (Start 5 m hoch, 3 m breit). Höhe und Breite stellst du nach dem Setzen ein.</li>
   <li>Erkannte Bäume (dünne gelbe Kreise) kommen aus dem Laserscan und stehen auch im Spiel. „Baum weg“ (X) auf einen Kreis klicken nimmt ihn heraus (rot), nochmal klicken holt ihn zurück. Unter einem gesetzten Baum entfallen erkannte von selbst.</li>
   <li>Gelände: „Bodenwellen“ (oben beim Loch) legt sanfte Wellen über die ganze Bahn. Ein gewähltes Grün bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe. Kuppe (K) und Mulde (M) heben oder senken eine runde Stelle; Radius und Höhe stellst du nach dem Setzen ein.</li>
   <li>Hügel (I) und Tal (T): eine Fläche umfahren wie ein Grün. Sie hebt bzw. senkt das Gelände (Start ±3 m, einstellbar von −10 bis +10 m), vom Rand zur Mitte sanft. „Plateau“ lässt oben bzw. unten einen flachen Teil. Plateau (E): eine umfahrene Fläche wird eben, auf der mittleren Geländehöhe der Fläche plus −10 bis +10 m; der Rand (einstellbar) geht weich ins Gelände über. Der Untergrund (Fairway, Rough …) bleibt, wie er ist.</li>
   <li>3D-Vorschau (P): zeigt das gewählte Loch so, wie es im Spiel aussieht, und rechnet bei jeder Änderung neu. Im eigenen Fenster lässt sie sich neben dem Editor offen halten. Dort mit Umschalt+Klick einen Putt zur Fahne testen.</li>
-  <li>Tasten: V Auswählen, L Bahnlinie, G Grün, F Fairway, B Bunker, Z Bunker erkennen, W Wasser, A Abschlag, 1–6 Baum, U Busch, H Hecke, X Baum weg, K Kuppe, M Mulde, I Hügel, T Tal, E Plateau, P Vorschau, Strg+Z rückgängig, Bild↑/Bild↓ voriges/nächstes Loch.</li>
+  <li>Tasten: V Auswählen, L Bahnlinie, G Grün, F Fairway, B Bunker, Z Bunker erkennen, W Wasser, A Abschlag, 1–6 Baum, U Busch, H Hecke, X Baum weg, K Kuppe, M Mulde, I Hügel, T Tal, E Plateau, O Gebäude, R Terrasse, Q Brücke, P Vorschau, Strg+Z rückgängig, Bild↑/Bild↓ voriges/nächstes Loch.</li>
  </ul></details>
 </aside>
 <div id="big" hidden><img alt=""></div>
@@ -119,7 +120,10 @@ const TYPES={
  huegel:{label:'Hügel',key:'i',stroke:'#ff9d3a',fill:'rgba(255,150,50,.16)',dh:3},
  tal:{label:'Tal',key:'t',stroke:'#4ab8ff',fill:'rgba(60,170,255,.16)',dh:-3},
  plateau:{label:'Plateau',key:'e',stroke:'#c58cff',fill:'rgba(190,130,255,.16)',dh:0},
+ gebaeude:{label:'Gebäude',key:'o',stroke:'#c8503a',fill:'rgba(245,240,230,.75)'},
+ terrasse:{label:'Terrasse',key:'r',stroke:'#8a5a32',fill:'rgba(170,120,75,.6)'},
 };
+const OBJ=['gebaeude','terrasse'];
 const RELIEF=['huegel','tal','plateau'];
 const $=id=>document.getElementById(id);
 const cv=$('map'),g=cv.getContext('2d');
@@ -150,7 +154,8 @@ const blank=()=>({format:'schwungloch-platz-1',name:'Bremer Schweiz',crs:'EPSG:2
 // Bäume je Loch: baeume = [{e,n,size}] gesetzt, weg = [[e,n,r]] herausgenommene erkannte Bäume
 // formen = [{e,n,r,dh}] Kuppen (dh>0) und Mulden (dh<0); wellen = Bodenwellen der Bahn (m)
 // buesche = [{e,n,h,d}], hecken = [{pts:[[e,n],…],h,w}] (Höhe, Durchmesser bzw. Breite in m)
-const norm=c=>{for(const h of c.holes){h.baeume??=[];h.weg??=[];h.formen??=[];h.buesche??=[];h.hecken??=[]}return c};
+// bruecken = [{pts:[[e,n],…],w,bogen}] (Breite, Bogenhöhe in m); Gebäude und Terrassen stehen in shapes
+const norm=c=>{for(const h of c.holes){h.baeume??=[];h.weg??=[];h.formen??=[];h.buesche??=[];h.hecken??=[];h.bruecken??=[]}return c};
 let course=norm((()=>{try{const c=JSON.parse(localStorage[KEY]);if(c?.holes?.length===18)return c}catch(e){}return blank()})());
 let cur=0,mode='select',draft=[],sel=null,undoStack=[],dirty=false;
 const H=()=>course.holes[cur];
@@ -207,10 +212,11 @@ function render(){
 function poly(pts,close){g.beginPath();pts.forEach((p,i)=>{const [x,y]=toS(p[0],p[1]);i?g.lineTo(x,y):g.moveTo(x,y)});if(close)g.closePath()}
 function drawHole(h,active){
  g.globalAlpha=active?1:.45;
- const order=['fairway','abschlag','green','wasser','bunker','plateau','huegel','tal'];
+ const order=['fairway','abschlag','green','wasser','bunker','plateau','huegel','tal','terrasse','gebaeude'];
  [...h.shapes.entries()].sort((a,b)=>order.indexOf(a[1].type)-order.indexOf(b[1].type)).forEach(([i,s])=>{
-  const t=TYPES[s.type],rel=RELIEF.includes(s.type);poly(smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);g.fillStyle=t.fill;g.fill();
+  const t=TYPES[s.type],rel=RELIEF.includes(s.type);poly(OBJ.includes(s.type)?s.pts:smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);g.fillStyle=t.fill;g.fill();
   if(rel)g.setLineDash([6,4]);g.lineWidth=active&&sel?.kind==='shape'&&sel.i===i?3:1.5;g.strokeStyle=t.stroke;g.stroke();g.setLineDash([]);
+  if(s.type==='gebaeude'&&active&&view.s>.9){const c=s.pts.reduce((a,p)=>[a[0]+p[0]/s.pts.length,a[1]+p[1]/s.pts.length],[0,0]),[x,y]=toS(c[0],c[1]);label(`${s.geschosse??1} Gesch.`,x,y)}
   if(rel&&active){const c=s.pts.reduce((a,p)=>[a[0]+p[0]/s.pts.length,a[1]+p[1]/s.pts.length],[0,0]),[x,y]=toS(c[0],c[1]);label(`${t.label} ${s.dh>0?'+':''}${String(s.dh).replace('.',',')} m`,x,y)}
  });
  if(h.path.length){
@@ -236,6 +242,11 @@ function drawFound(){
  }
 }
 function drawTrees(h,active){
+ h.bruecken.forEach((k,i)=>{const on=active&&sel?.kind==='bridge'&&sel.i===i;poly(k.pts,false);g.lineCap='butt';g.lineJoin='round';
+  if(on){g.strokeStyle='#fff';g.lineWidth=Math.max(4,k.w*view.s)+4;g.stroke()}
+  g.strokeStyle='rgba(150,142,128,.95)';g.lineWidth=Math.max(4,k.w*view.s);g.stroke();
+  g.strokeStyle='rgba(80,74,66,.9)';g.lineWidth=1.5;g.setLineDash([4,3]);g.stroke();g.setLineDash([]);
+  if(active&&view.s>.9){const p=k.pts[0],[x,y]=toS(p[0],p[1]);label('Brücke',x,y-14)}});
  h.hecken.forEach((k,i)=>{const on=active&&sel?.kind==='hedge'&&sel.i===i;poly(k.pts,false);g.lineCap=g.lineJoin='round';
   if(on){g.strokeStyle='#fff';g.lineWidth=Math.max(4,k.w*view.s)+4;g.stroke()}
   g.strokeStyle='rgba(25,90,35,.85)';g.lineWidth=Math.max(4,k.w*view.s);g.stroke();
@@ -276,7 +287,8 @@ function inside(p,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++
 function segDist(x,y,a,b){const [ax,ay]=toS(a[0],a[1]),[bx,by]=toS(b[0],b[1]),dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-t*dx,y-ay-t*dy)}
 const near=(x,y,p,r=8)=>{const [px,py]=toS(p[0],p[1]);return Math.hypot(px-x,py-y)<=r};
 // Punkte eines Linien- oder Flächenelements: Bahnlinie, Fläche oder Hecke
-function ptsOf(s){return s.kind==='path'?H().path:s.kind==='hedge'?H().hecken[s.i]?.pts:H().shapes[s.i]?.pts}
+const LN={hedge:'hecken',bridge:'bruecken'}; // Linien-Elemente: Art -> Liste im Loch
+function ptsOf(s){return s.kind==='path'?H().path:LN[s.kind]?H()[LN[s.kind]][s.i]?.pts:H().shapes[s.i]?.pts}
 function selPts(){if(!sel||PT[sel.kind])return null;return ptsOf(sel)}
 const PT={tree:'baeume',weg:'weg',form:'formen',bush:'buesche'}; // Punkt-Elemente: Art -> Liste im Loch
 function hitBush(x,y){const w=toW(x,y);return H().buesche.findIndex(b=>Math.hypot(b.e-w[0],b.n-w[1])<Math.max(b.d/2,6/view.s))}
@@ -285,13 +297,14 @@ function hitTree(x,y){const h=H(),w=toW(x,y);let k=-1,bd=Infinity;
  h.baeume.forEach((b,i)=>{const d=Math.hypot(b.e-w[0],b.n-w[1]);if(d<Math.max(b.size/2,6/view.s)&&d<bd){bd=d;k=i}});return k}
 // Treffer auf einen Punkt: zuerst im gewählten Element, dann im ganzen Loch
 function hitVertex(x,y){
- const h=H(),groups=[];if(sel&&!PT[sel.kind])groups.push(sel);groups.push({kind:'path'},...h.shapes.map((s,i)=>({kind:'shape',i})),...h.hecken.map((s,i)=>({kind:'hedge',i})));
+ const h=H(),groups=[];if(sel&&!PT[sel.kind])groups.push(sel);groups.push({kind:'path'},...h.shapes.map((s,i)=>({kind:'shape',i})),...h.hecken.map((s,i)=>({kind:'hedge',i})),...h.bruecken.map((s,i)=>({kind:'bridge',i})));
  for(const s of groups){const pts=ptsOf(s)||[];const k=pts.findIndex(p=>near(x,y,p));if(k>=0)return{s,k}}
  return null;
 }
 function hitElement(x,y){
  const h=H(),w=toW(x,y);
  if(h.path.length>1&&h.path.slice(1).some((b,i)=>segDist(x,y,h.path[i],b)<7))return{kind:'path'};
+ const bri=h.bruecken.findIndex(k=>k.pts.slice(1).some((b,i)=>segDist(x,y,k.pts[i],b)<Math.max(7,k.w*view.s/2)));if(bri>=0)return{kind:'bridge',i:bri};
  const hi=h.hecken.findIndex(k=>k.pts.slice(1).some((b,i)=>segDist(x,y,k.pts[i],b)<Math.max(7,k.w*view.s/2)));if(hi>=0)return{kind:'hedge',i:hi};
  let best=null,ba=Infinity;h.shapes.forEach((s,i)=>{if(inside(w,s.pts)){const a=area(s.pts);if(a<ba){ba=a;best={kind:'shape',i}}}});
  return best;
@@ -344,7 +357,7 @@ cv.addEventListener('pointerup',e=>{
  if(FORMS[mode]&&d.btn===0&&!d.moved){const [we,wn]=toW(e.offsetX,e.offsetY);snapshot();H().formen.push({e:r1(we),n:r1(wn),r:8,dh:FORMS[mode].dh});sel={kind:'form',i:H().formen.length-1};return changed()}
  if(mode!=='select'&&d.btn===0&&!d.moved){
   const w=toW(e.offsetX,e.offsetY),p=[r1(w[0]),r1(w[1])];mouseW=w;
-  if(mode!=='path'&&mode!=='hecke'&&draft.length>=3&&near(e.offsetX,e.offsetY,draft[0],9))return finish();
+  if(mode!=='path'&&mode!=='hecke'&&mode!=='bruecke'&&draft.length>=3&&near(e.offsetX,e.offsetY,draft[0],9))return finish();
   draft.push(p);draw();
  }
 });
@@ -370,7 +383,7 @@ addEventListener('keydown',e=>{
  for(const [t,o] of Object.entries(TYPES))if(k===o.key)setMode(t);
  for(const [t,o] of Object.entries(TREES))if(k===o.key)setMode(t);
  for(const [t,o] of Object.entries(FORMS))if(k===o.key)setMode(t);
- if(k==='z')setMode('bunkerauto');if(k==='u')setMode('busch');if(k==='h')setMode('hecke');
+ if(k==='z')setMode('bunkerauto');if(k==='q')setMode('bruecke');if(k==='u')setMode('busch');if(k==='h')setMode('hecke');
  if(k==='p')togglePreview();
 });
 // Solange die Vorschau zu sehen ist, gehören die Tasten ihr (WASD fliegt dort, statt Werkzeuge zu wählen)
@@ -383,12 +396,15 @@ function finish(){
  if(mode==='path'){
   if(draft.length<2)return note('Die Bahnlinie braucht mindestens Abschlag und Grün.');
   snapshot();h.path=draft;sel={kind:'path'};
+ }else if(mode==='bruecke'){
+  if(draft.length<2)return note('Eine Brücke braucht mindestens Anfang und Ende.');
+  snapshot();h.bruecken.push({pts:draft,w:3,bogen:1.5});sel={kind:'bridge',i:h.bruecken.length-1};
  }else if(mode==='hecke'){
   if(draft.length<2)return note('Eine Hecke braucht mindestens Anfang und Ende.');
   snapshot();h.hecken.push({pts:draft,h:5,w:3});sel={kind:'hedge',i:h.hecken.length-1};
  }else{
   if(draft.length<3)return note('Eine Fläche braucht mindestens drei Punkte.');
-  snapshot();h.shapes.push(mode==='plateau'?{type:mode,pts:draft,dh:0,rand:5}:RELIEF.includes(mode)?{type:mode,pts:draft,dh:TYPES[mode].dh,plateau:0}:{type:mode,pts:draft});sel={kind:'shape',i:h.shapes.length-1};
+  snapshot();h.shapes.push(mode==='gebaeude'?{type:mode,pts:draft,geschosse:1}:mode==='plateau'?{type:mode,pts:draft,dh:0,rand:5}:RELIEF.includes(mode)?{type:mode,pts:draft,dh:TYPES[mode].dh,plateau:0}:{type:mode,pts:draft});sel={kind:'shape',i:h.shapes.length-1};
  }
  draft=[];changed();
 }
@@ -409,7 +425,7 @@ function removeVertex({s,k}){
 }
 function removeSel(){
  if(!sel)return;snapshot();
- if(sel.kind==='path')H().path=[];else if(sel.kind==='hedge')H().hecken.splice(sel.i,1);else if(PT[sel.kind])H()[PT[sel.kind]].splice(sel.i,1);else H().shapes.splice(sel.i,1);
+ if(sel.kind==='path')H().path=[];else if(LN[sel.kind])H()[LN[sel.kind]].splice(sel.i,1);else if(PT[sel.kind])H()[PT[sel.kind]].splice(sel.i,1);else H().shapes.splice(sel.i,1);
  sel=null;changed();
 }
 function undo(){if(!undoStack.length)return note('Nichts mehr rückgängig zu machen.');course=norm(JSON.parse(undoStack.pop()));sel=null;draft=[];changed()}
@@ -493,7 +509,7 @@ let noteT=0;function note(t){$('note').textContent=t;clearTimeout(noteT);noteT=s
 const TREES={...Object.fromEntries([5,10,15,20,25,30].map((s,i)=>['baum'+s,{label:`Baum ${s} m`,key:String(i+1),size:s}])),weg:{label:'Baum weg',key:'x'}};
 const FORMS={kuppe:{label:'Kuppe',key:'k',dh:.3},mulde:{label:'Mulde',key:'m',dh:-.3}};
 const MODES=[['select','Auswählen','v','#fff'],['path','Bahnlinie','l','#ffd24a'],...Object.entries(TYPES).map(([t,o])=>[t,o.label,o.key,o.stroke]),
- ...Object.entries(TREES).map(([t,o])=>[t,o.label,o.key,o.size?'#2f8a3c':'#ff4a3a']),['bunkerauto','Bunker erkennen','z','#ffe7a0'],['busch','Busch','u','#1f6b2a'],['hecke','Hecke','h','#1f6b2a'],['kuppe','Kuppe','k','#ff9d3a'],['mulde','Mulde','m','#4ab8ff']];
+ ...Object.entries(TREES).map(([t,o])=>[t,o.label,o.key,o.size?'#2f8a3c':'#ff4a3a']),['bunkerauto','Bunker erkennen','z','#ffe7a0'],['busch','Busch','u','#1f6b2a'],['hecke','Hecke','h','#1f6b2a'],['bruecke','Brücke','q','#a49c8e'],['kuppe','Kuppe','k','#ff9d3a'],['mulde','Mulde','m','#4ab8ff']];
 const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählte Element.',
  path:'Weißen Abschlag anklicken, dann jeden Knick (Zielpunkt), zuletzt die Grünmitte. Doppelklick oder Enter beendet. Ersetzt eine vorhandene Linie.',
  green:'Rand des Grüns umfahren.',fairway:'Fairway umfahren; mehrere Teile sind erlaubt.',bunker:'Jeden Bunker einzeln umfahren.',
@@ -502,6 +518,9 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  tal:'Tal umfahren: senkt das Gelände (Start −3 m), vom Rand zur Mitte sanft. Danach Tiefe (−10 bis +10 m) und flache Sohle einstellen.',
  ...Object.fromEntries([5,10,15,20,25,30].map(s=>['baum'+s,`Klick setzt einen Baum: ${s} m hoch, Krone ${s} m breit.`+(s>=20?' Große alte Eiche.':'')])),
  bunkerauto:'Klick mitten in einen Bunker auf dem Luftbild: sein Umriss wird erkannt und als Bunker eingetragen. Am besten nah heranzoomen.',
+ gebaeude:'Gebäude: Ecken des Grundrisses anklicken, Klick auf den ersten Punkt oder Enter schließt. Danach Geschosse wählen.',
+ terrasse:'Terrasse: Umriss umfahren; Tische mit Stühlen und Sonnenschirmen werden darauf verteilt.',
+ bruecke:'Steinbrücke entlang einer Linie: Anfang klicken, Knicke (werden gerundet), Ende mit Doppelklick oder Enter. Danach Breite und Bogen einstellen.',
  busch:'Klick setzt einen dichten Busch (5 m hoch, 4 m breit), durch den der Ball nicht kommt. Danach Höhe und Breite einstellen.',
  hecke:'Hecke entlang einer Linie: Anfang klicken, jeden Knick, Ende mit Doppelklick oder Enter. Danach Höhe und Breite einstellen.',
  weg:'Klick auf einen erkannten Baum (gelber Kreis) nimmt ihn aus dem Spiel; auf einen gesetzten Baum löscht ihn; auf eine rote Markierung holt den Baum zurück.',
@@ -534,6 +553,7 @@ function panel(){
  h.baeume.forEach((b,i)=>rows.push({s:{kind:'tree',i},c:'#2f8a3c',t:`Baum ${b.size} m`,d:'gesetzt',at:[b.e,b.n]}));
  h.weg.forEach((w,i)=>rows.push({s:{kind:'weg',i},c:'#ff4a3a',t:'Baum weg',d:'erkannter Baum',at:[w[0],w[1]]}));
  h.buesche.forEach((b,i)=>rows.push({s:{kind:'bush',i},c:'#1f6b2a',t:'Busch',d:`${b.h} m hoch, ${b.d} m breit`,at:[b.e,b.n]}));
+ h.bruecken.forEach((k,i)=>rows.push({s:{kind:'bridge',i},c:'#a49c8e',t:'Brücke',d:`${Math.round(len(k.pts))} m lang, ${k.w} m breit`,at:k.pts[0]}));
  h.hecken.forEach((k,i)=>rows.push({s:{kind:'hedge',i},c:'#1f6b2a',t:'Hecke',d:`${Math.round(len(k.pts))} m lang, ${k.h} m hoch`,at:k.pts[0]}));
  h.formen.forEach((f,i)=>rows.push({s:{kind:'form',i},c:f.dh>=0?'#ff9d3a':'#4ab8ff',t:f.dh>=0?'Kuppe':'Mulde',d:`${f.r} m, ${f.dh>=0?'+':'−'}${Math.abs(f.dh).toFixed(2)} m`,at:[f.e,f.n]}));
  $('list').replaceChildren(...(rows.length?rows.map(r=>{const d=document.createElement('div');
@@ -558,6 +578,9 @@ function props(){
    $('gw').onfocus=snapshot;$('gw').onchange=()=>{s.wellen=+$('gw').value;changed()}}
   if(s.type==='bunker'){head('Bunker');p.append(slider('Tiefe',s.tiefe??DEFAULTS.tiefe,.2,2.5,.05,m,v=>s.tiefe=v))}
   // Hügel und Tal: eine Höhe von -10 bis +10 m; das Vorzeichen bestimmt, ob es ein Hügel oder ein Tal ist
+  if(s.type==='gebaeude'){head('Gebäude');p.append(slider('Geschosse',s.geschosse??1,1,8,1,v=>String(v),v=>s.geschosse=v));
+   const x=document.createElement('small');x.textContent='Weiße Wände (3 m je Geschoss), rotes Walmdach. Ecken mit Auswählen verschieben. Ein Ball im Gebäude ist im Aus.';p.append(x)}
+  if(s.type==='terrasse'){head('Terrasse');const x=document.createElement('small');x.textContent='Holzdeck mit Tischen, je vier Stühlen und Sonnenschirm (etwa alle 3,6 m).';p.append(x)}
   if(s.type==='plateau'){head('Plateau');
    p.append(slider('Höhe',s.dh??0,-10,10,.25,v=>(v>0?'+':'')+v.toFixed(2).replace('.',',')+' m',v=>s.dh=v),
     slider('Rand',s.rand??5,1,30,1,v=>v+' m',v=>s.rand=v));
@@ -571,6 +594,8 @@ function props(){
  if(sel.kind==='tree'){const b=h.baeume[sel.i];if(!b)return;head('Baum');p.append(slider('Größe',b.size,3,35,1,v=>v+' m',v=>b.size=v))}
  if(sel.kind==='bush'){const b=h.buesche[sel.i];if(!b)return;head('Busch');
   p.append(slider('Höhe',b.h,1,8,.5,v=>v+' m',v=>b.h=v),slider('Breite',b.d,1,12,.5,v=>v+' m',v=>b.d=v))}
+ if(sel.kind==='bridge'){const k=h.bruecken[sel.i];if(!k)return;head('Brücke');
+  p.append(slider('Breite',k.w,1.5,8,.5,v=>v+' m',v=>k.w=v),slider('Bogen',k.bogen,0,5,.25,v=>v.toFixed(2).replace('.',',')+' m',v=>k.bogen=v))}
  if(sel.kind==='hedge'){const k=h.hecken[sel.i];if(!k)return;head('Hecke');
   p.append(slider('Höhe',k.h,1,8,.5,v=>v+' m',v=>k.h=v),slider('Breite',k.w,1,8,.5,v=>v+' m',v=>k.w=v))}
 }

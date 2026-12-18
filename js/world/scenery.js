@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import {scene,mesh} from '../scene.js';
 import {wind} from '../wind.js';
+import {building,terrace,bridge} from './buildings.js';
 
 export const trees=[],clouds=[],wings=[];
 // Bäume aus forest(): {x,z,r,hidden,set(an)} zum Durchsichtigmachen, wenn sie zwischen Kamera und Ball stehen
@@ -96,6 +97,10 @@ const kit={
    obstacles.push({x:b.x,z:b.z,r:b.d/2*.95,y0:b.y-1,y1:b.y+b.h,kind:'bush'});
   });
  },
+ // Bauwerke echter Plätze (siehe buildings.js); height(x,z) = Geländehöhe
+ building(pts,floors,height){building(obstacles,pts,floors,height)},
+ terrace(pts,height){terrace(pts,height)},
+ bridge(pts,w,arch,height){bridge(obstacles,pts,w,arch,height)},
  // Wasserfläche nach Umriss [[x,z],…] auf Höhe y
  waterArea(pts,y=0){const g=new THREE.ShapeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1]))));g.rotateX(-Math.PI/2);
   const m=flat(mesh(g,0x2f8fc4,0,y-.05,0));m.material.transparent=true;m.material.opacity=.85;m.material.side=THREE.DoubleSide;return m},

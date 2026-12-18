@@ -127,7 +127,7 @@ def main():
     out_shapes = []
     for s in shapes:
         o = {'type': s['type'], 'pts': [local(p) for p in s['pts']]}
-        o.update({k: s[k] for k in ('tiefe', 'wellen', 'dh', 'plateau', 'rand') if k in s})
+        o.update({k: s[k] for k in ('tiefe', 'wellen', 'dh', 'plateau', 'rand', 'geschosse') if k in s})
         if s['type'] == 'wasser':
             pe0, pn1 = math.floor(min(p[0] for p in s['pts'])), math.ceil(max(p[1] for p in s['pts']))
             w = math.ceil(max(p[0] for p in s['pts'])) - pe0 + 1
@@ -143,7 +143,7 @@ def main():
     # und dort, wo im Editor "Baum weg" geklickt wurde.
     own = [t for h in course['holes'] for t in h.get('baeume', [])]
     gone = [w for h in course['holes'] for w in h.get('weg', [])]
-    keep = [s['pts'] for s in shapes if s['type'] in ('green', 'bunker', 'abschlag', 'wasser')]
+    keep = [s['pts'] for s in shapes if s['type'] in ('green', 'bunker', 'abschlag', 'wasser', 'gebaeude', 'terrasse')]
     inbox = lambda e, n: any(b[0] <= e <= b[1] and b[2] <= n <= b[3] for b in boxes)
     trees = []
     for t in own:
@@ -173,6 +173,9 @@ def main():
         'holes': out_holes, 'shapes': out_shapes, 'trees': trees,
         # Büsche und Hecken (als Büsche): [x, z, Höhe, Durchmesser]
         'bushes': bushes,
+        # Steinbrücken: Linie, Breite und Bogenhöhe
+        'bridges': [{'pts': [local(p) for p in b['pts']], 'w': b.get('w', 3), 'bogen': b.get('bogen', 1.5)}
+                    for hh in course['holes'] for b in hh.get('bruecken', [])],
         # Kuppen und Mulden aus dem Editor: [x, z, Radius, Höhe]
         'formen': [local((f['e'], f['n'])) + [f['r'], f['dh']] for h in course['holes'] for f in h.get('formen', [])],
     }

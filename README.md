@@ -110,6 +110,7 @@ Dann http://localhost:8080 öffnen.
 | `js/courses/neunloch.js` | Testplatz mit 9 Löchern |
 | `js/courses/mond.js` | Mondbasis mit eigenem Thema (Schwerkraft, Farben, Himmel) |
 | `js/courses/bremer.js` | Echter Platz Bremer Schweiz: lädt Bahnen, Gelände und Bäume aus `js/courses/data/` |
+| `js/world/buildings.js` | Gebäude mit Walmdach, Terrasse mit Sitzgruppen, Steinbrücke (für echte Plätze) |
 | `js/courses/real.js` | Löcher echter Plätze bauen: geglättete Flächen, Bodenbild, Boden- und Grünwellen, Bunkertiefe, Kuppen und Mulden, Hügel und Täler (auch für die Vorschau) |
 | `tools/` | Geodaten laden, Platz-Editor mit 3D-Vorschau, Platz aus Editor-Datei und Geodaten bauen |
 | `js/ui/screens.js` | Startbildschirm, Platzwahl, Lobby mit QR-Code, Beitreten, Warteraum |
@@ -159,6 +160,8 @@ des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
    bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe; Kuppe und Mulde heben oder senken runde Stellen;
    Hügel und Tal sind umfahrene Flächen, die das Gelände um bis zu 10 m heben oder senken (mit wählbarem Plateau).
    Ein Plateau macht eine umfahrene Fläche eben (mittlere Geländehöhe ±10 m) mit weichem Rand.
+   Bauwerke: Gebäude (O, Ecken anklicken, Geschosse wählbar; weiße Wände, rotes Walmdach; ein Ball im Gebäude ist im Aus),
+   Terrasse (R, Holzdeck mit Tischen, Stühlen und Sonnenschirmen) und Steinbrücke (Q, Linie mit Bogen und Brüstung).
    „Bunker erkennen“ (Z): ein Klick mitten in einen Bunker auf dem Luftbild trägt seinen Umriss ein (heller Sand gegen grünes Gras).
    Die Flächenränder werden im Spiel geglättet. „Vorschau zeigen“ (P) baut das Loch in 3D wie im Spiel und rechnet bei
    jeder Änderung neu; mit Umschalt+Klick lässt sich dort ein Putt zur Fahne testen.

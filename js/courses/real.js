@@ -4,7 +4,10 @@
 //
 // d = {holes:[{nr,par,length,path:[[x,z],…],ground:{x,z,width,depth},wellen}],
 //      shapes:[{type,pts:[[x,z],…],level?,tiefe?,wellen?,dh?,plateau?,rand?}], trees:[[x,z,h,r,nadel,stamm?],…], formen:[[x,z,r,dh],…],
-//      bushes:[[x,z,h,d],…]}   (Büsche und die zu Büschen aufgeteilten Hecken)
+//      bushes:[[x,z,h,d],…],   (Büsche und die zu Büschen aufgeteilten Hecken)
+//      bridges:[{pts:[[x,z],…],w,bogen}]}   Steinbrücken (Breite, Bogenhöhe in m)
+// Bauwerke als Flächen in shapes: "gebaeude" (geschosse) und "terrasse"; sie ändern den Untergrund nicht.
+// Ein Ball, der in einem Gebäude landet, ist im Aus.
 // terrain(x,z) = gemessene Geländehöhe (m). Koordinaten: x nach Osten, -z nach Norden.
 //
 // Modellierung auf dem Gelände:
@@ -21,7 +24,8 @@
 
 const KIND={wasser:'water',bunker:'sand',green:'green',abschlag:'tee',fairway:'fairway'};
 const ORDER=['wasser','bunker','green','abschlag','fairway']; // was zuerst zählt, wenn Flächen sich überlappen
-const RELIEF=['huegel','tal','plateau'];                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
+const RELIEF=['huegel','tal','plateau'];
+const OBJ=['gebaeude','terrasse'];                             // Bauwerke: nur Schmuck (und Aus im Gebäude)                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
 const GREEN_R=11;                                              // Ersatzgrün um die Fahne, wenn kein Grün gezeichnet ist
 export const DEFAULTS={wellen:.15,gruen:.04,tiefe:.7};
 // Stufen für den Editor (Stärke in m; Gefälle meist unter 2 bis 3 %, an einzelnen Stellen bis etwa das Doppelte)
@@ -80,7 +84,8 @@ function prepareReliefs(list,terrain){
 }
 
 export function buildHoles(d,terrain){
- const shapes=prepareShapes(d.shapes.filter(s=>!RELIEF.includes(s.type))),formen=d.formen||[];
+ const shapes=prepareShapes(d.shapes.filter(s=>!RELIEF.includes(s.type)&&!OBJ.includes(s.type))),formen=d.formen||[];
+ const houses=d.shapes.filter(s=>s.type==='gebaeude'),decks=d.shapes.filter(s=>s.type==='terrasse');
  const reliefs=prepareReliefs(d.shapes.filter(s=>RELIEF.includes(s.type)),terrain);
  // Plateaus zuerst (ebnen das gemessene Gelände ein), Hügel und Täler kommen obendrauf
  const lift=(x,z,t)=>{let v=t;
@@ -107,13 +112,17 @@ export function buildHoles(d,terrain){
    }
   };
   const surface=(x,z)=>{const s=at(x,z);if(s)return KIND[s.type];return!hasGreen&&Math.hypot(x-pin.x,z-pin.z)<GREEN_R?'green':'rough'};
-  const isOut=(x,z)=>Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6;
+  const isOut=(x,z)=>Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6||houses.some(s=>inside(s.pts,x,z));
   const inG=(x,z,m=0)=>Math.abs(x-g.x)<g.width/2+m&&Math.abs(z-g.z)<g.depth/2+m;
   function decorate(k){
    // Bäume weg vom Abschlag und von der Fahne, sonst wie gemessen bzw. gesetzt
    k.forest(d.trees.filter(([x,z])=>inG(x,z)&&Math.hypot(x-tee.x,z-tee.z)>6&&Math.hypot(x-pin.x,z-pin.z)>8)
     .map(([x,z,h,r,c,trunk])=>({x,y:height(x,z),z,h,r,conifer:!!c,trunk})));
    k.bushes((d.bushes||[]).filter(([x,z])=>inG(x,z)).map(([x,z,h,dd])=>({x,y:height(x,z),z,h,d:dd})));
+   const near=p=>p.some(([x,z])=>inG(x,z,40));
+   for(const s of houses)if(near(s.pts))k.building(s.pts,s.geschosse??1,height);
+   for(const s of decks)if(near(s.pts))k.terrace(s.pts,height);
+   for(const b of d.bridges||[])if(near(b.pts))k.bridge(b.pts,b.w??3,b.bogen??1.5,height);
    for(const s of shapes)if(s.type==='wasser'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,200))k.waterArea(s.pts,s.level);
    // Zielpfosten an den Knicken (gibt es in echt nicht, hilft aber beim Zielen)
    for(let j=1;j<path.length-1;j++)k.post(path[j].x,height(path[j].x,path[j].z),path[j].z);
