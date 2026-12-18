@@ -3,7 +3,7 @@
 // (tools/platz-vorschau.html, Daten direkt aus dem Editor). Beide sehen dadurch genau dasselbe.
 //
 // d = {holes:[{nr,par,length,path:[[x,z],…],ground:{x,z,width,depth},wellen}],
-//      shapes:[{type,pts:[[x,z],…],level?,tiefe?,wellen?}], trees:[[x,z,h,r,nadel,stamm?],…], formen:[[x,z,r,dh],…],
+//      shapes:[{type,pts:[[x,z],…],level?,tiefe?,wellen?,dh?,plateau?,rand?}], trees:[[x,z,h,r,nadel,stamm?],…], formen:[[x,z,r,dh],…],
 //      bushes:[[x,z,h,d],…]}   (Büsche und die zu Büschen aufgeteilten Hecken)
 // terrain(x,z) = gemessene Geländehöhe (m). Koordinaten: x nach Osten, -z nach Norden.
 //
@@ -13,10 +13,15 @@
 //   Abschlag     ohne Bodenwellen
 //   Bunker       Mulde mit "tiefe" (m) und steiler Kante
 //   Kuppe/Mulde  formen: Glocke mit Radius r und Höhe dh (+ Kuppe, - Mulde)
+//   Hügel/Tal    Flächen "huegel"/"tal" mit Höhe dh (m, + oder -): vom Rand zur Mitte sanft ansteigend bzw. fallend;
+//                "plateau" (0 … 0,8) = Anteil, der oben flach bleibt (Kuppe oder Talsohle)
+//   Plateau      Fläche "plateau": innen eben auf mittlerer Geländehöhe der Fläche + dh (m, -10 … +10),
+//                am Rand über "rand" m (innen) weich ins Gelände übergeblendet
 // Flächenränder werden geglättet (Chaikin), für Untergrund, Höhen und Bild gleichermaßen.
 
 const KIND={wasser:'water',bunker:'sand',green:'green',abschlag:'tee',fairway:'fairway'};
 const ORDER=['wasser','bunker','green','abschlag','fairway']; // was zuerst zählt, wenn Flächen sich überlappen
+const RELIEF=['huegel','tal','plateau'];                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
 const GREEN_R=11;                                              // Ersatzgrün um die Fahne, wenn kein Grün gezeichnet ist
 export const DEFAULTS={wellen:.15,gruen:.04,tiefe:.7};
 // Stufen für den Editor (Stärke in m; Gefälle meist unter 2 bis 3 %, an einzelnen Stellen bis etwa das Doppelte)
@@ -61,8 +66,28 @@ export function prepareShapes(list){
  });
 }
 
+// Hügel und Täler: Höhe dh innen, zum Rand hin sanft auf 0. Die Flanke ist so breit wie der größte Abstand
+// vom Rand (runde Kuppe), mit Plateau entsprechend schmaler.
+// Plateau: eben auf mittlerer Geländehöhe + dh, Übergang über "rand" Meter am Rand.
+function prepareReliefs(list,terrain){
+ return list.map(s=>{const pts=smooth(s.pts),xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);
+  const bb=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)],st=Math.max(1,Math.min(bb[1]-bb[0],bb[3]-bb[2])/40);
+  let maxD=0,sum=0,n=0;
+  for(let x=bb[0];x<=bb[1];x+=st)for(let z=bb[2];z<=bb[3];z+=st)if(inside(pts,x,z)){maxD=Math.max(maxD,edgeDist(pts,x,z));sum+=terrain(x,z);n++}
+  if(s.type==='plateau')return{pts,bb,flat:true,level:(n?sum/n:0)+(s.dh??0),ramp:Math.max(1,Math.min(s.rand??5,maxD))};
+  return{pts,bb,dh:s.dh??0,ramp:Math.max(1,maxD*(1-Math.min(.8,Math.max(0,s.plateau??0))))};
+ });
+}
+
 export function buildHoles(d,terrain){
- const shapes=prepareShapes(d.shapes),formen=d.formen||[];
+ const shapes=prepareShapes(d.shapes.filter(s=>!RELIEF.includes(s.type))),formen=d.formen||[];
+ const reliefs=prepareReliefs(d.shapes.filter(s=>RELIEF.includes(s.type)),terrain);
+ // Plateaus zuerst (ebnen das gemessene Gelände ein), Hügel und Täler kommen obendrauf
+ const lift=(x,z,t)=>{let v=t;
+  for(const flat of[true,false])for(const r of reliefs)if(!!r.flat===flat&&x>=r.bb[0]&&x<=r.bb[1]&&z>=r.bb[2]&&z<=r.bb[3]&&inside(r.pts,x,z)){
+   const m=ease(edgeDist(r.pts,x,z)/r.ramp);v=flat?v+(r.level-v)*m:v+r.dh*m}
+  return v};
+ if(reliefs.length){const t0=terrain;terrain=(x,z)=>lift(x,z,t0(x,z))}
  const at=(x,z)=>{let best=null;for(const s of shapes)if(x>=s.bb[0]&&x<=s.bb[1]&&z>=s.bb[2]&&z<=s.bb[3]&&(!best||s.rank<best.rank)&&inside(s.pts,x,z))best=s;return best};
  const bumps=(x,z)=>{let v=0;for(const [fx,fz,r,dh] of formen){const q=Math.hypot(x-fx,z-fz);if(q<r)v+=dh*.5*(1+Math.cos(Math.PI*q/r))}return v};
 

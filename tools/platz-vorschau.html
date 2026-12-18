@@ -78,7 +78,7 @@ function toGame(ed,cur){
  const L=h.path.slice(1).reduce((s,b,i)=>s+Math.hypot(b[0]-h.path[i][0],b[1]-h.path[i][1]),0),gc=local([(e0+e1)/2,(n0+n1)/2]);
  const all=ed.holes.flatMap(x=>x.shapes);
  const shapes=all.map(s=>{
-  const o={type:s.type,pts:s.pts.map(local)};if(s.tiefe!=null)o.tiefe=s.tiefe;if(s.wellen!=null)o.wellen=s.wellen;
+  const o={type:s.type,pts:s.pts.map(local)};for(const k of['tiefe','wellen','dh','plateau','rand'])if(s[k]!=null)o[k]=s[k];
   if(s.type==='wasser'){ // Spiegel: untere Höhen im Teich
    const xs=s.pts.map(p=>p[0]),ys=s.pts.map(p=>p[1]),v=[];
    for(let e=Math.floor(Math.min(...xs));e<=Math.max(...xs);e++)for(let n=Math.floor(Math.min(...ys));n<=Math.max(...ys);n++)

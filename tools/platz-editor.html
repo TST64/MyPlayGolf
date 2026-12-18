@@ -94,8 +94,9 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Busch (U): dichtes Laub vom Boden bis oben (Start 5 m hoch, 4 m breit), der Ball kommt nicht hindurch. Hecke (H): Linie klicken wie die Bahnlinie, Doppelklick oder Enter beendet; daraus wird eine Reihe Büsche (Start 5 m hoch, 3 m breit). Höhe und Breite stellst du nach dem Setzen ein.</li>
   <li>Erkannte Bäume (dünne gelbe Kreise) kommen aus dem Laserscan und stehen auch im Spiel. „Baum weg“ (X) auf einen Kreis klicken nimmt ihn heraus (rot), nochmal klicken holt ihn zurück. Unter einem gesetzten Baum entfallen erkannte von selbst.</li>
   <li>Gelände: „Bodenwellen“ (oben beim Loch) legt sanfte Wellen über die ganze Bahn. Ein gewähltes Grün bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe. Kuppe (K) und Mulde (M) heben oder senken eine runde Stelle; Radius und Höhe stellst du nach dem Setzen ein.</li>
+  <li>Hügel (I) und Tal (T): eine Fläche umfahren wie ein Grün. Sie hebt bzw. senkt das Gelände (Start ±3 m, einstellbar von −10 bis +10 m), vom Rand zur Mitte sanft. „Plateau“ lässt oben bzw. unten einen flachen Teil. Plateau (E): eine umfahrene Fläche wird eben, auf der mittleren Geländehöhe der Fläche plus −10 bis +10 m; der Rand (einstellbar) geht weich ins Gelände über. Der Untergrund (Fairway, Rough …) bleibt, wie er ist.</li>
   <li>3D-Vorschau (P): zeigt das gewählte Loch so, wie es im Spiel aussieht, und rechnet bei jeder Änderung neu. Im eigenen Fenster lässt sie sich neben dem Editor offen halten. Dort mit Umschalt+Klick einen Putt zur Fahne testen.</li>
-  <li>Tasten: V Auswählen, L Bahnlinie, G Grün, F Fairway, B Bunker, W Wasser, A Abschlag, 1–6 Baum, U Busch, H Hecke, X Baum weg, K Kuppe, M Mulde, P Vorschau, Strg+Z rückgängig, Bild↑/Bild↓ voriges/nächstes Loch.</li>
+  <li>Tasten: V Auswählen, L Bahnlinie, G Grün, F Fairway, B Bunker, W Wasser, A Abschlag, 1–6 Baum, U Busch, H Hecke, X Baum weg, K Kuppe, M Mulde, I Hügel, T Tal, E Plateau, P Vorschau, Strg+Z rückgängig, Bild↑/Bild↓ voriges/nächstes Loch.</li>
  </ul></details>
 </aside>
 <div id="big" hidden><img alt=""></div>
@@ -114,7 +115,11 @@ const TYPES={
  bunker:{label:'Bunker',key:'b',stroke:'#ffe7a0',fill:'rgba(255,230,160,.5)'},
  wasser:{label:'Wasser',key:'w',stroke:'#5ab4ff',fill:'rgba(70,160,255,.45)'},
  abschlag:{label:'Abschlag',key:'a',stroke:'#ff86dd',fill:'rgba(255,120,220,.35)'},
+ huegel:{label:'Hügel',key:'i',stroke:'#ff9d3a',fill:'rgba(255,150,50,.16)',dh:3},
+ tal:{label:'Tal',key:'t',stroke:'#4ab8ff',fill:'rgba(60,170,255,.16)',dh:-3},
+ plateau:{label:'Plateau',key:'e',stroke:'#c58cff',fill:'rgba(190,130,255,.16)',dh:0},
 };
+const RELIEF=['huegel','tal','plateau'];
 const $=id=>document.getElementById(id);
 const cv=$('map'),g=cv.getContext('2d');
 
@@ -201,10 +206,11 @@ function render(){
 function poly(pts,close){g.beginPath();pts.forEach((p,i)=>{const [x,y]=toS(p[0],p[1]);i?g.lineTo(x,y):g.moveTo(x,y)});if(close)g.closePath()}
 function drawHole(h,active){
  g.globalAlpha=active?1:.45;
- const order=['fairway','abschlag','green','wasser','bunker'];
+ const order=['fairway','abschlag','green','wasser','bunker','plateau','huegel','tal'];
  [...h.shapes.entries()].sort((a,b)=>order.indexOf(a[1].type)-order.indexOf(b[1].type)).forEach(([i,s])=>{
-  const t=TYPES[s.type];poly(smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);g.fillStyle=t.fill;g.fill();
-  g.lineWidth=active&&sel?.kind==='shape'&&sel.i===i?3:1.5;g.strokeStyle=t.stroke;g.stroke();
+  const t=TYPES[s.type],rel=RELIEF.includes(s.type);poly(smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);g.fillStyle=t.fill;g.fill();
+  if(rel)g.setLineDash([6,4]);g.lineWidth=active&&sel?.kind==='shape'&&sel.i===i?3:1.5;g.strokeStyle=t.stroke;g.stroke();g.setLineDash([]);
+  if(rel&&active){const c=s.pts.reduce((a,p)=>[a[0]+p[0]/s.pts.length,a[1]+p[1]/s.pts.length],[0,0]),[x,y]=toS(c[0],c[1]);label(`${t.label} ${s.dh>0?'+':''}${String(s.dh).replace('.',',')} m`,x,y)}
  });
  if(h.path.length){
   poly(h.path,false);g.lineCap=g.lineJoin='round';
@@ -378,7 +384,7 @@ function finish(){
   snapshot();h.hecken.push({pts:draft,h:5,w:3});sel={kind:'hedge',i:h.hecken.length-1};
  }else{
   if(draft.length<3)return note('Eine Fläche braucht mindestens drei Punkte.');
-  snapshot();h.shapes.push({type:mode,pts:draft});sel={kind:'shape',i:h.shapes.length-1};
+  snapshot();h.shapes.push(mode==='plateau'?{type:mode,pts:draft,dh:0,rand:5}:RELIEF.includes(mode)?{type:mode,pts:draft,dh:TYPES[mode].dh,plateau:0}:{type:mode,pts:draft});sel={kind:'shape',i:h.shapes.length-1};
  }
  draft=[];changed();
 }
@@ -413,6 +419,9 @@ const MODES=[['select','Auswählen','v','#fff'],['path','Bahnlinie','l','#ffd24a
 const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählte Element.',
  path:'Weißen Abschlag anklicken, dann jeden Knick (Zielpunkt), zuletzt die Grünmitte. Doppelklick oder Enter beendet. Ersetzt eine vorhandene Linie.',
  green:'Rand des Grüns umfahren.',fairway:'Fairway umfahren; mehrere Teile sind erlaubt.',bunker:'Jeden Bunker einzeln umfahren.',
+ huegel:'Hügel umfahren: hebt das Gelände (Start +3 m), vom Rand zur Mitte sanft. Danach Höhe (−10 bis +10 m) und Plateau einstellen.',
+ plateau:'Plateau umfahren: macht die Fläche eben, auf mittlerer Geländehöhe (Start ±0 m). Danach Höhe (−10 bis +10 m) und Randbreite einstellen.',
+ tal:'Tal umfahren: senkt das Gelände (Start −3 m), vom Rand zur Mitte sanft. Danach Tiefe (−10 bis +10 m) und flache Sohle einstellen.',
  ...Object.fromEntries([5,10,15,20,25,30].map(s=>['baum'+s,`Klick setzt einen Baum: ${s} m hoch, Krone ${s} m breit.`+(s>=20?' Große alte Eiche.':'')])),
  busch:'Klick setzt einen dichten Busch (5 m hoch, 4 m breit), durch den der Ball nicht kommt. Danach Höhe und Breite einstellen.',
  hecke:'Hecke entlang einer Linie: Anfang klicken, jeden Knick, Ende mit Doppelklick oder Enter. Danach Höhe und Breite einstellen.',
@@ -442,7 +451,7 @@ function panel(){
  $('hint').textContent=HINTS[mode];
  const rows=[];
  if(h.path.length)rows.push({s:{kind:'path'},c:'#ffd24a',t:'Bahnlinie',d:`${h.path.length} Punkte, ${Math.round(L)} m`});
- h.shapes.forEach((s,i)=>rows.push({s:{kind:'shape',i},c:TYPES[s.type].stroke,t:TYPES[s.type].label,d:`${Math.round(area(s.pts))} m²`}));
+ h.shapes.forEach((s,i)=>rows.push({s:{kind:'shape',i},c:TYPES[s.type].stroke,t:TYPES[s.type].label,d:(RELIEF.includes(s.type)?`${s.dh>0?'+':''}${String(s.dh).replace('.',',')} m, `:'')+`${Math.round(area(s.pts))} m²`}));
  h.baeume.forEach((b,i)=>rows.push({s:{kind:'tree',i},c:'#2f8a3c',t:`Baum ${b.size} m`,d:'gesetzt',at:[b.e,b.n]}));
  h.weg.forEach((w,i)=>rows.push({s:{kind:'weg',i},c:'#ff4a3a',t:'Baum weg',d:'erkannter Baum',at:[w[0],w[1]]}));
  h.buesche.forEach((b,i)=>rows.push({s:{kind:'bush',i},c:'#1f6b2a',t:'Busch',d:`${b.h} m hoch, ${b.d} m breit`,at:[b.e,b.n]}));
@@ -469,6 +478,14 @@ function props(){
   if(s.type==='green'){head('Grün');const d=document.createElement('div');d.className='row';d.innerHTML='Wellen '+levelSelect('gruen',s.wellen??DEFAULTS.gruen,'gw');p.append(d);
    $('gw').onfocus=snapshot;$('gw').onchange=()=>{s.wellen=+$('gw').value;changed()}}
   if(s.type==='bunker'){head('Bunker');p.append(slider('Tiefe',s.tiefe??DEFAULTS.tiefe,.2,2.5,.05,m,v=>s.tiefe=v))}
+  // Hügel und Tal: eine Höhe von -10 bis +10 m; das Vorzeichen bestimmt, ob es ein Hügel oder ein Tal ist
+  if(s.type==='plateau'){head('Plateau');
+   p.append(slider('Höhe',s.dh??0,-10,10,.25,v=>(v>0?'+':'')+v.toFixed(2).replace('.',',')+' m',v=>s.dh=v),
+    slider('Rand',s.rand??5,1,30,1,v=>v+' m',v=>s.rand=v));
+   const x=document.createElement('small');x.textContent='Höhe gegenüber dem mittleren Gelände in der Fläche. Rand: Breite des Übergangs innen am Rand.';p.append(x)}
+  else if(RELIEF.includes(s.type)){head(TYPES[s.type].label);
+   p.append(slider('Höhe',s.dh??0,-10,10,.25,v=>(v>0?'+':'')+v.toFixed(2).replace('.',',')+' m',v=>{s.dh=v;s.type=v<0?'tal':'huegel'}),
+    slider('Plateau',s.plateau??0,0,.8,.05,v=>Math.round(v*100)+' %',v=>s.plateau=v))}
  }
  if(sel.kind==='form'){const f=h.formen[sel.i];if(!f)return;head(f.dh>=0?'Kuppe':'Mulde');
   p.append(slider('Radius',f.r,2,40,1,v=>v+' m',v=>f.r=v),slider('Höhe',f.dh,-2,2,.05,v=>(v>=0?'+':'')+m(v),v=>f.dh=v))}

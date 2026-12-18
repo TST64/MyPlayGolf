@@ -110,7 +110,7 @@ Dann http://localhost:8080 öffnen.
 | `js/courses/neunloch.js` | Testplatz mit 9 Löchern |
 | `js/courses/mond.js` | Mondbasis mit eigenem Thema (Schwerkraft, Farben, Himmel) |
 | `js/courses/bremer.js` | Echter Platz Bremer Schweiz: lädt Bahnen, Gelände und Bäume aus `js/courses/data/` |
-| `js/courses/real.js` | Löcher echter Plätze bauen: geglättete Flächen, Bodenbild, Boden- und Grünwellen, Bunkertiefe, Kuppen und Mulden (auch für die Vorschau) |
+| `js/courses/real.js` | Löcher echter Plätze bauen: geglättete Flächen, Bodenbild, Boden- und Grünwellen, Bunkertiefe, Kuppen und Mulden, Hügel und Täler (auch für die Vorschau) |
 | `tools/` | Geodaten laden, Platz-Editor mit 3D-Vorschau, Platz aus Editor-Datei und Geodaten bauen |
 | `js/ui/screens.js` | Startbildschirm, Platzwahl, Lobby mit QR-Code, Beitreten, Warteraum |
 | `js/ui/menu.js` | Spielmenü: weiterspielen, Runde neu starten, Spiel beenden |
@@ -156,7 +156,9 @@ des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
    „Baum 5 bis 30 m“ setzt eigene (Höhe = Kronendurchmesser, große Laubbäume mit Krone ab gut einem Drittel der Höhe).
    „Busch“ und „Hecke“ (eine Linie, daraus wird eine Reihe Büsche) sind dicht bis zum Boden; der Ball bleibt darin hängen.
    Gelände: „Bodenwellen“ je Loch (keine, leicht, mittel, stark) legt sanfte Wellen über die Bahn; ein gewähltes Grün
-   bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe; Kuppe und Mulde heben oder senken runde Stellen.
+   bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe; Kuppe und Mulde heben oder senken runde Stellen;
+   Hügel und Tal sind umfahrene Flächen, die das Gelände um bis zu 10 m heben oder senken (mit wählbarem Plateau).
+   Ein Plateau macht eine umfahrene Fläche eben (mittlere Geländehöhe ±10 m) mit weichem Rand.
    Die Flächenränder werden im Spiel geglättet. „Vorschau zeigen“ (P) baut das Loch in 3D wie im Spiel und rechnet bei
    jeder Änderung neu; mit Umschalt+Klick lässt sich dort ein Putt zur Fahne testen.
    „Speichern“ schreibt `bremer-schweiz-bahnen.json`; die Datei gehört nach `geodaten/bremer-schweiz/`.

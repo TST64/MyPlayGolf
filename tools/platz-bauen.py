@@ -127,7 +127,7 @@ def main():
     out_shapes = []
     for s in shapes:
         o = {'type': s['type'], 'pts': [local(p) for p in s['pts']]}
-        o.update({k: s[k] for k in ('tiefe', 'wellen') if k in s})
+        o.update({k: s[k] for k in ('tiefe', 'wellen', 'dh', 'plateau', 'rand') if k in s})
         if s['type'] == 'wasser':
             pe0, pn1 = math.floor(min(p[0] for p in s['pts'])), math.ceil(max(p[1] for p in s['pts']))
             w = math.ceil(max(p[0] for p in s['pts'])) - pe0 + 1
