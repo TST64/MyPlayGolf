@@ -13,11 +13,13 @@ function paintGround(hole,theme){
  const cv=document.createElement('canvas');cv.width=Math.round(width*ppm);cv.height=Math.round(depth*ppm);
  const c=cv.getContext('2d');c.setTransform(ppm,0,0,ppm,-(cx-width/2)*ppm,-(cz-depth/2)*ppm);
  hole.paint(c,theme.colors);
- // Abschlagfläche, die loadCourse() um den Abschlag legt
- c.save();c.translate(hole.tee.x,hole.tee.z);c.rotate(hole.teeDir);c.fillStyle='#'+theme.colors.tee.toString(16).padStart(6,'0');
- c.fillRect(-TEE_HALF.w,-TEE_HALF.l,2*TEE_HALF.w,2*TEE_HALF.l);c.restore();
+ // Abschlagfläche, die loadCourse() um den Abschlag legt (nicht, wenn der Platz selbst eine hat)
+ if(hole.onTee){c.save();c.translate(hole.tee.x,hole.tee.z);c.rotate(hole.teeDir);c.fillStyle='#'+theme.colors.tee.toString(16).padStart(6,'0');
+ c.fillRect(-TEE_HALF.w,-TEE_HALF.l,2*TEE_HALF.w,2*TEE_HALF.l);c.restore()}
  const t=new THREE.CanvasTexture(cv);t.anisotropy=ren.capabilities.getMaxAnisotropy();return t;
 }
+
+export const GROUND_IMAGE=1; // Kennung für die Editor-Vorschau: diese Fassung kann Bodenbilder malen
 
 export function buildTerrain(hole,theme,rng){
  const {x:cx,z:cz,width,depth}=hole.ground,res=Math.min(1.8,Math.sqrt((theme.quads??MAX_QUADS)/(width*depth)));

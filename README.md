@@ -143,7 +143,8 @@ des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
    (18 Kacheln, etwa 80 MB) nach `geodaten/bremer-schweiz/`.
 2. `python tools/platz-vorbereiten.py` (Pillow, numpy; für das Birdie-Book zusätzlich pymupdf) erzeugt daraus
    Luftbildkacheln, Relief, Baumhöhen und Geländehöhen für den Editor.
-3. Im Projektordner `python -m http.server 8080` starten und `http://localhost:8080/tools/platz-editor.html` öffnen.
+3. Im Projektordner `python tools/server.py` starten (wie `python -m http.server 8080`, aber ohne Browser-Cache, damit
+   nach Änderungen keine alten Dateien hängen bleiben) und `http://localhost:8080/tools/platz-editor.html` öffnen.
    Je Loch Bahnlinie (Abschlag, Knicke, Grünmitte), Grün, Fairways, Bunker, Wasser und Abschläge einzeichnen.
    Bäume: Die Ebene „erkannte Bäume“ zeigt, was aus dem Laserscan ins Spiel kommt. „Baum weg“ nimmt einzelne heraus,
    „Baum 10/15/20 m“ setzt eigene (Höhe = Kronendurchmesser, große Laubbäume mit Krone ab gut einem Drittel der Höhe).

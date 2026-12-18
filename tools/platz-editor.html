@@ -126,7 +126,7 @@ try{
  dgm=new Uint16Array(await (await fetch(BASE+'dgm.bin')).arrayBuffer());
 }catch(e){
  $('err').hidden=false;
- $('err').innerHTML='<div><h1>Keine aufbereiteten Daten gefunden</h1><p>Im Projektordner nacheinander ausführen:</p><pre>powershell -ExecutionPolicy Bypass -File tools\\geodaten-bremer-schweiz.ps1\npython tools\\platz-vorbereiten.py\npython -m http.server 8080</pre><p>Dann <b>http://localhost:8080/tools/platz-editor.html</b> öffnen.</p></div>';
+ $('err').innerHTML='<div><h1>Keine aufbereiteten Daten gefunden</h1><p>Im Projektordner nacheinander ausführen:</p><pre>powershell -ExecutionPolicy Bypass -File tools\\geodaten-bremer-schweiz.ps1\npython tools\\platz-vorbereiten.py\npython tools\\server.py</pre><p>Dann <b>http://localhost:8080/tools/platz-editor.html</b> öffnen.</p></div>';
  throw e;
 }
 // erkannte Baumkronen [ost,nord,höhe,radius,nadelbaum] (von platz-vorbereiten.py; fehlen sie, bleibt die Ebene leer)
@@ -153,7 +153,7 @@ function changed(){touched();panel()}
 // 3D-Vorschau (tools/platz-vorschau.html, im Editor oder eigenem Fenster) bekommt Platz und Loch über diesen Kanal
 const bc=new BroadcastChannel('platz-editor');let bcT=0;
 function sendPreview(){clearTimeout(bcT);bcT=setTimeout(()=>bc.postMessage({t:'platz',course,cur}),250)}
-bc.onmessage=e=>{if(e.data?.t==='hallo')bc.postMessage({t:'platz',course,cur})};
+bc.onmessage=e=>{if(e.data?.t==='hallo')bc.postMessage({t:'platz',course,cur});if(e.data?.t==='karte'&&!$('preview').hidden)togglePreview()};
 const r1=v=>Math.round(v*10)/10;
 
 // ---------- Ansicht ----------
@@ -348,6 +348,8 @@ addEventListener('keydown',e=>{
  for(const [t,o] of Object.entries(FORMS))if(k===o.key)setMode(t);
  if(k==='p')togglePreview();
 });
+// Solange die Vorschau zu sehen ist, gehören die Tasten ihr (WASD fliegt dort, statt Werkzeuge zu wählen)
+addEventListener('keydown',e=>{if(!$('preview').hidden&&e.key.toLowerCase()!=='p'){e.stopImmediatePropagation();$('preview').contentWindow?.focus()}},true);
 
 // ---------- Bearbeiten ----------
 function finish(){
@@ -403,7 +405,8 @@ function setMode(m){mode=m;draft=[];if(m!=='select')sel=null;cv.classList.toggle
 function pick(i){cur=i;sel=null;draft=[];panel();fitHole();sendPreview()}
 // 3D-Vorschau im Kartenbereich ein- und ausblenden oder in eigenem Fenster öffnen
 const PV='platz-vorschau.html';
-function togglePreview(){const f=$('preview'),show=f.hidden;if(show&&!f.src)f.src=PV;f.hidden=!show;$('pvBtn').classList.toggle('on',show);$('pvBtn').textContent=show?'Zurück zur Karte':'Vorschau zeigen';if(show)sendPreview()}
+function togglePreview(){const f=$('preview'),show=f.hidden;if(show&&!f.src)f.src=PV;f.hidden=!show;$('pvBtn').classList.toggle('on',show);$('pvBtn').textContent=show?'Zurück zur Karte':'Vorschau zeigen';
+ if(show){sendPreview();f.focus();setTimeout(()=>f.contentWindow?.focus(),50)}else{$('pvBtn').blur();cv.focus?.()}}
 $('pvBtn').onclick=togglePreview;$('pvWin').onclick=()=>open(PV,'platzVorschau','width=1100,height=750');
 function panel(){
  $('holes').replaceChildren(...course.holes.map((h,i)=>{const b=document.createElement('button');b.textContent=h.nr;

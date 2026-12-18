@@ -50,8 +50,8 @@ export function loadCourse(id,i=0){
  const a=base.path[1],dx=a.x-h.tee.x,dz=a.z-h.tee.z,L=Math.hypot(dx,dz)||1,fx=dx/L,fz=dz/L;
  base.teeDir=Math.atan2(fx,-fz);
  const onTee=(x,z)=>{const px=x-h.tee.x,pz=z-h.tee.z,along=px*fx+pz*fz,across=px*-fz+pz*fx;return Math.abs(across)<TEE_HALF.w&&along>-TEE_HALF.l&&along<TEE_HALF.l};
- const surf=base.surface;base.surface=(x,z)=>{const s=surf.call(base,x,z);return s!=='water'&&onTee(x,z)?'tee':s};
- base.onTee=onTee;
+ // Echte Plätze mit gezeichneter Abschlagfläche am Abschlag (teeArea) brauchen das Rechteck nicht.
+ if(!h.teeArea){const surf=base.surface;base.surface=(x,z)=>{const s=surf.call(base,x,z);return s!=='water'&&onTee(x,z)?'tee':s};base.onTee=onTee}
  hole=base;
  return course;
 }

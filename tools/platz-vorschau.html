@@ -31,23 +31,27 @@ small{color:#9fb3a6}
  <div class="row"><button id="vTee">Abschlag</button><button id="vGreen">Grün</button><button id="vTop">Von oben</button>
   <label>Putt-Kraft <input type="range" id="pow" min="5" max="100" value="35"> <span id="powV">35 %</span></label></div>
  <div id="putt"></div>
- <small>Ziehen: drehen · rechte Maustaste oder Strg+Ziehen: verschieben · Rad: zoomen · Umschalt+Klick: Putt zur Fahne</small>
+ <small>W A S D: fliegen · Q E: drehen · R F: höher/tiefer · Umschalt: schneller<br>Ziehen: drehen · rechte Maustaste oder Strg+Ziehen: verschieben · Rad: zoomen · Umschalt+Klick: Putt zur Fahne · P: zurück zur Karte</small>
 </div>
 <div id="wait"><div><h2>Warte auf den Platz-Editor …</h2><p>Die Vorschau zeigt das Loch, das im Editor gewählt ist. Öffne dazu<br><b>http://localhost:8080/tools/platz-editor.html</b></p></div></div>
 <script type="module">
 import * as THREE from 'three';
-import {scene,cam,ren,followSun} from '../js/scene.js';
-import {buildWorld} from '../js/world/index.js';
-import {hole} from '../js/courses/index.js';
-import course from '../js/courses/bremer.js';
-import {buildHoles} from '../js/courses/real.js';
-import {advanceBall,launch,final} from '../js/physics.js';
-import {golfer} from '../js/golfer.js';
-import {R} from '../js/state.js';
+const $=id=>document.getElementById(id);
+// Spielmodule: Passen sie nicht zusammen, hat der Browser alte Fassungen zwischengespeichert.
+let M;
+try{
+ M=await Promise.all(['scene.js','world/index.js','courses/index.js','courses/bremer.js','courses/real.js','physics.js','golfer.js','state.js','world/terrain.js'].map(f=>import('../js/'+f)));
+ if(!M[8].GROUND_IMAGE)throw new Error('alt');
+}catch(e){
+ $('wait').hidden=false;
+ $('wait').innerHTML='<div><h2>Der Browser zeigt alte Dateien</h2><p>Bitte den Server mit <b>python tools/server.py</b> starten (ohne Browser-Cache)<br>und den Editor mit Strg+F5 neu laden.</p></div>';
+ throw e;
+}
+const [{scene,cam,ren,followSun},{buildWorld},CI,{default:course},{buildHoles},{advanceBall,launch,final},{golfer},{R}]=M;
+const hole=()=>CI.hole;
 
 const BASE='../geodaten/bremer-schweiz/editor/';
 const OE=473000,ON=5895400,MARGIN=70,OAK=.35,PUTTER=['Putter',11,0]; // wie tools/platz-bauen.py
-const $=id=>document.getElementById(id);
 golfer.visible=false;
 
 // ---------- Geodaten des Editors ----------
@@ -98,15 +102,15 @@ function toGame(ed,cur){
 // ---------- Kamera: um einen Zielpunkt kreisen ----------
 const orbit={x:0,z:0,yaw:0,pitch:.3,dist:60};
 function place(){
- const y=hole?.height?hole.height(orbit.x,orbit.z):0,cp=Math.cos(orbit.pitch);
+ const y=hole()?.height?hole().height(orbit.x,orbit.z):0,cp=Math.cos(orbit.pitch);
  cam.position.set(orbit.x+orbit.dist*cp*Math.sin(orbit.yaw),y+orbit.dist*Math.sin(orbit.pitch)+1.5,orbit.z+orbit.dist*cp*Math.cos(orbit.yaw));
  cam.lookAt(orbit.x,y,orbit.z);followSun({x:orbit.x,y,z:orbit.z});
 }
 function view(kind){
- if(!hole?.path)return;const p=hole.path,t=p[0],g=hole.pin;
+ const H=hole();if(!H?.path)return;const p=H.path,t=p[0],g=H.pin;
  if(kind==='tee'){const a=p[1],dx=a.x-t.x,dz=a.z-t.z,L=Math.hypot(dx,dz);Object.assign(orbit,{x:t.x+dx/L*25,z:t.z+dz/L*25,yaw:Math.atan2(-dx,-dz),pitch:.22,dist:32})}
  if(kind==='green'){const a=p[p.length-2],dx=g.x-a.x,dz=g.z-a.z;Object.assign(orbit,{x:g.x,z:g.z,yaw:Math.atan2(-dx,-dz),pitch:.45,dist:30})}
- if(kind==='top'){const G=hole.ground;Object.assign(orbit,{x:G.x,z:G.z,yaw:0,pitch:1.35,dist:Math.max(G.width,G.depth)*.85})}
+ if(kind==='top'){const G=H.ground;Object.assign(orbit,{x:G.x,z:G.z,yaw:0,pitch:1.35,dist:Math.max(G.width,G.depth)*.85})}
 }
 $('vTee').onclick=()=>view('tee');$('vGreen').onclick=()=>view('green');$('vTop').onclick=()=>view('top');
 
@@ -128,7 +132,7 @@ function putt(e){
  const ray=new THREE.Raycaster(),r=el.getBoundingClientRect();
  ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
  const hit=ray.intersectObjects(scene.children.filter(o=>o.userData.ground))[0];if(!hit)return;
- const g=hole.pin,b={x:hit.point.x,y:hole.height(hit.point.x,hit.point.z)+R,z:hit.point.z},s={...b};
+ const H=hole(),g=H.pin,b={x:hit.point.x,y:H.height(hit.point.x,hit.point.z)+R,z:hit.point.z},s={...b};
  const aim=Math.atan2(g.x-b.x,-(g.z-b.z)),v=launch(b,aim,+$('pow').value/100,PUTTER),pts=[new THREE.Vector3(b.x,b.y,b.z)];
  let ev=null;for(let t=0;t<60&&!final(ev);t+=1/120){ev=advanceBall(b,v,1/120,{x:0,z:0});if(pts.length<3000)pts.push(new THREE.Vector3(b.x,b.y+.03,b.z))}
  if(trail)scene.remove(trail);
@@ -156,13 +160,37 @@ function rebuild(){
   buildWorld('bremer',0,true);
   scene.fog=null;cam.far=5000;cam.updateProjectionMatrix();
   if(shownNr!==h.nr){shownNr=h.nr;view('tee');$('putt').textContent=''}
-  $('status').textContent=`${Math.round(hole.length)} m · gebaut in ${Math.round(performance.now()-t0)} ms`;
+  $('status').textContent=`${Math.round(hole().length)} m · gebaut in ${Math.round(performance.now()-t0)} ms`;
  }catch(e){console.error(e);$('status').textContent='Fehler beim Bauen: '+e.message}
 }
 const bc=new BroadcastChannel('platz-editor');
 bc.onmessage=e=>{if(e.data?.t==='platz'){pending=e.data;setTimeout(rebuild,0)}};
 bc.postMessage({t:'hallo'});
 
-(function loop(){requestAnimationFrame(loop);place();ren.render(scene,cam)})();
+// ---------- Fliegen mit der Tastatur ----------
+// W/S vor und zurück, A/D seitlich, Q/E drehen, R/F höher und tiefer; Umschalt viermal so schnell.
+// Die Geschwindigkeit wächst mit der Höhe, damit es nah am Boden fein und hoch oben zügig geht.
+const keys=new Set(),taps=new Set(); // gehaltene Tasten; taps: auch kurz angetippte zählen für ein Bild
+addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase();
+ if(k==='p'){bc.postMessage({t:'karte'});return}
+ if('wasdqerf'.includes(k)&&k.length===1){keys.add(k);taps.add(k);e.preventDefault()}
+ if(e.key==='Shift')keys.add('shift');
+});
+addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key==='Shift')keys.delete('shift')});
+addEventListener('blur',()=>keys.clear());
+function fly(dt){
+ const on=new Set([...keys,...taps]);taps.clear();
+ if(!on.size||on.size===1&&on.has('shift'))return;
+ dt=Math.max(dt,1/30);
+ const fast=on.has('shift')?4:1,v=(8+orbit.dist*.9)*fast*dt,s=Math.sin(orbit.yaw),c=Math.cos(orbit.yaw);
+ const f=(on.has('w')?1:0)-(on.has('s')?1:0),r=(on.has('d')?1:0)-(on.has('a')?1:0);
+ orbit.x+=(-s*f+c*r)*v;orbit.z+=(-c*f-s*r)*v;
+ orbit.yaw+=((on.has('q')?1:0)-(on.has('e')?1:0))*1.4*dt*Math.min(2,fast);
+ if(on.has('r'))orbit.dist=Math.min(1500,orbit.dist*(1+1.2*dt*fast));
+ if(on.has('f'))orbit.dist=Math.max(3,orbit.dist/(1+1.2*dt*fast));
+}
+let last=performance.now();
+(function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,((now??last)-last)/1000);last=now??last;fly(dt);place();ren.render(scene,cam)})();
 </script>
 </body></html>

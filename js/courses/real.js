@@ -107,6 +107,7 @@ export function buildHoles(d,terrain){
    }
    if(!hasGreen){c.fillStyle=css(col.green);c.beginPath();c.arc(pin.x,pin.z,GREEN_R,0,7);c.fill()}
   }
-  return{par:h.par,length:h.length,tee,pin,path,ground:g,height,surface,isOut,decorate,paint};
+  const teeArea=shapes.some(s=>s.type==='abschlag'&&inside(s.pts,tee.x,tee.z));
+  return{par:h.par,length:h.length,tee,pin,path,ground:g,height,surface,isOut,decorate,paint,teeArea};
  });
 }
