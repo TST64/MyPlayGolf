@@ -15,6 +15,13 @@
  <button id="menuRestart" class="card"><b>Runde neu starten</b></button>
  <button id="menuEnd" class="card"><b>Spiel beenden</b></button>
  <p class="sub">Neu starten beginnt wieder an Loch 1 und leert die Scorecard. Beenden führt alle zurück zum Hauptmenü.</p>
+ <details id="setup"><summary>Einstellungen: Schlagweiten</summary>
+  <label>Driver, voller Schwung <span><input id="setDriver" type="number" inputmode="numeric" min="100" max="350" step="5"> m</span></label>
+  <label>Putter, volle Kraft <span><input id="setPutter" type="number" inputmode="numeric" min="3" max="40" step="1"> m</span></label>
+  <p class="sub">Weite auf flachem Boden ohne Wind auf der Erde. Die anderen Schläger richten sich nach dem Driver.
+   Der Putter erreicht volle Kraft schon mit halbem Vollschwung. Bleibt auf diesem Gerät gespeichert.</p>
+  <div class="row"><button id="setSave">Übernehmen</button><button id="setReset">Standard</button></div>
+ </details>
 </div></div></div>
 <div id="ui">
 <div id="me"></div>

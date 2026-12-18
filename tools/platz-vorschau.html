@@ -47,12 +47,14 @@ try{
  $('wait').innerHTML='<div><h2>Der Browser zeigt alte Dateien</h2><p>Bitte den Server mit <b>python tools/server.py</b> starten (ohne Browser-Cache)<br>und den Editor mit Strg+F5 neu laden.</p></div>';
  throw e;
 }
-const [{scene,cam,ren,followSun},{buildWorld},CI,{default:course},{buildHoles,hedgeBushes},{advanceBall,launch,final},{golfer},{R}]=M;
+const [{scene,cam,ren,followSun},{buildWorld},CI,{default:course},{buildHoles,hedgeBushes},{advanceBall,launch,final,calibrate},{golfer},{R}]=M;
 const hole=()=>CI.hole;
 
 const BASE='../geodaten/bremer-schweiz/editor/';
 const OE=473000,ON=5895400,MARGIN=70,OAK=.35,PUTTER=['Putter',11,0]; // wie tools/platz-bauen.py
 golfer.visible=false;
+// Schlagweiten wie im Spiel (Menü → Einstellungen, gespeichert in diesem Browser)
+{let s={};try{s=JSON.parse(localStorage.golfSettings||'{}')}catch(e){}calibrate([[PUTTER,s.putter||20]])}
 
 // ---------- Geodaten des Editors ----------
 const meta=await (await fetch(BASE+'meta.json')).json();

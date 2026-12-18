@@ -6,6 +6,8 @@ import {$} from '../util.js';
 import {S} from '../state.js';
 import {newRound} from '../game.js';
 import {broadcast} from '../players.js';
+import {settings,save,DEFAULTS} from '../settings.js';
+import {info} from '../hud.js';
 
 const LABELS={menuRestart:'Runde neu starten',menuEnd:'Spiel beenden'};
 let armed='';
@@ -14,6 +16,7 @@ const arm=id=>{armed=id;for(const k in LABELS)$(k).textContent=k===id?'Wirklich?
 export function openMenu(on=true){
  $('menu').hidden=!on;arm('');
  $('menuRestart').disabled=S.flying||S.lobby;
+ if($('setDriver')){$('setDriver').value=settings.driver;$('setPutter').value=settings.putter;$('setSave').textContent='Übernehmen'}
 }
 
 // Alte index.html aus dem Browser-Cache ohne Menü: dann nichts tun statt das ganze Spiel anzuhalten.
@@ -33,4 +36,10 @@ $('menuEnd').onclick=()=>{
  setTimeout(()=>location.replace(location.pathname),S.host?300:0);
 };
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('menu').hidden)openMenu(false)});
+// Schlagweiten einstellen (gespeichert auf diesem Gerät)
+if($('setSave')){
+ const done=()=>{$('setDriver').value=settings.driver;$('setPutter').value=settings.putter;$('setSave').textContent='Gespeichert ✓';info()};
+ $('setSave').onclick=()=>{save({driver:$('setDriver').value,putter:$('setPutter').value});done()};
+ $('setReset').onclick=()=>{save(DEFAULTS);done()};
+}
 }

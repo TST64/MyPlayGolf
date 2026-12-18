@@ -139,7 +139,7 @@ export function release(isMotion,p,pk,raw){
  if(!isMotion)return hit(Math.max(.05,S.charge));
  if(pk<60)return say('Zu wenig Schwung. Versuch es nochmal.');
  const r=raw??p;
- // Putter: Schwung zählt dreifach, ohne Überschwung (ein zu fester Putt rollt einfach weiter)
+ // Putter: Schwung zählt doppelt (PUTT_GAIN), ohne Überschwung (ein zu fester Putt rollt einfach weiter)
  if(+$('club').value===PUTTER)return hit(Math.min(1,Math.max(.03,r*PUTT_GAIN)),{raw:r,spray:0,putt:true});
  const o=overswing(r);
  hit(o.power,{raw:r,spray:o.spray});

@@ -37,7 +37,7 @@ function bestPower(shot){
 export function analyse(shot,kind,at){
  const lines=[],goal=shot.target,pin=goal.x===hole.pin.x&&goal.z===hole.pin.z;
  if(shot.swing?.putt){const r=shot.swing.raw;
-  lines.push(`Putt: Schwung ${pct(r)} deines Vollschwungs, zählt dreifach – Kraft ${pct(shot.power)}${shot.power>=1?' (mehr geht mit dem Putter nicht)':''}.`)}
+  lines.push(`Putt: Schwung ${pct(r)} deines Vollschwungs, zählt doppelt – Kraft ${pct(shot.power)}${shot.power>=1?' (mehr geht mit dem Putter nicht)':''}.`)}
  else if(shot.swing){const r=shot.swing.raw;
   lines.push(r>1.02?`Schwung ${pct(r)} deines Vollschwungs – zu kräftig: wirkt wie ${pct(shot.power)}, und der Ball ist ${deg(shot.spray)} nach ${side(shot.spray)} verzogen.`:`Schwung ${pct(r)} deines Vollschwungs.`)}
  else lines.push(`Kraft ${pct(shot.power)} (Knopf).`);

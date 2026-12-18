@@ -55,8 +55,14 @@ Ziel ist die Fahne, bei Doglegs vor dem Knick der Knick der Bahn.
 und der Ball wird seitlich verzogen, um gut 0,2° je Prozentpunkt über 100 (bei 115 % etwa 3°), höchstens gut 11°.
 Die Seite ist zufällig, solange der Sensor die Schlagfläche noch nicht erkennt.
 
-**Putten:** Ein Putt ist ein kurzer, sanfter Schwung. Beim Putter zählt der Handyschwung deshalb dreifach
-(ein Drittel des Vollschwungs ist volle Putterkraft). Überschwung gibt es beim Putter nicht.
+**Putten:** Ein Putt ist ein kurzer, sanfter Schwung. Beim Putter zählt der Handyschwung deshalb doppelt
+(ein halber Vollschwung ist volle Putterkraft). Überschwung gibt es beim Putter nicht.
+
+**Schlagweiten:** Die Weite wächst im Verhältnis zur Kraft (70 % Schwung ergeben etwa 70 % der vollen Weite).
+Im Menü unter „Einstellungen: Schlagweiten“ steht, wie weit der Driver mit vollem Schwung und der Putter mit
+voller Kraft rollen (auf flachem Boden ohne Wind, Standard 220 m und 20 m); die übrigen Schläger richten sich nach
+dem Driver mit üblichen Abständen (bei 220 m: Holz 5 180 m, Eisen 7 140 m, Pitching Wedge 110 m, Sand Wedge 80 m).
+Die Werte bleiben auf dem Gerät gespeichert, das rechnet (Bildschirm bzw. beim Alleinspielen).
 
 ## Schwungmessung
 
