@@ -77,6 +77,15 @@ def hedge_bushes(pts, h, w):
 def main():
     src = sys.argv[1] if len(sys.argv) > 1 else SRC
     course = json.load(open(src, encoding='utf-8'))
+    # Doppelt geklickte Punkte der Bahnlinie (weniger als 1 m Abstand) weglassen, sonst stünden Zielpfosten am Grün
+    for h in course['holes']:
+        p = h['path'][:1]
+        for q in h['path'][1:]:
+            if math.dist(p[-1], q) >= 1:
+                p.append(q)
+            else:
+                p[-1] = q if len(p) > 1 else p[-1]
+        h['path'] = p
     holes = [h for h in course['holes'] if len(h['path']) >= 2]
     if not holes:
         sys.exit('Keine Bahn mit Bahnlinie gefunden.')
@@ -112,7 +121,14 @@ def main():
     n1 = math.ceil(max(b[3] for b in boxes) / STEP) * STEP
     nx, nz = (e1 - e0) // STEP + 1, (n1 - n0) // STEP + 1
     r0, c0 = cell(e0, n1)
-    block = dgm[r0:r0 + (nz - 1) * STEP + 2, c0:c0 + (nx - 1) * STEP + 2]
+    # Reicht eine Bahn über den Rand der Geländedaten hinaus, wird die Randhöhe dort fortgesetzt
+    rows, cols = (nz - 1) * STEP + 2, (nx - 1) * STEP + 2
+    pr0, pc0 = max(0, -r0), max(0, -c0)
+    block = dgm[max(0, r0):r0 + rows, max(0, c0):c0 + cols]
+    pad = ((pr0, rows - pr0 - block.shape[0]), (pc0, cols - pc0 - block.shape[1]))
+    if any(x for q in pad for x in q):
+        print('Hinweis: Bahnbereich reicht über die Geländedaten hinaus, Randhöhe wird fortgesetzt.')
+        block = np.pad(block, pad, mode='edge')
     # Knoten (i,j) liegt bei Ost e0+i*STEP, Nord n1-j*STEP: Mittel der vier 1-m-Zellen um den Knoten
     hg = np.zeros((nz, nx), np.float32)
     for j in range(nz):
