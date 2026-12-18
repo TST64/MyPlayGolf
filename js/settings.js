@@ -1,6 +1,6 @@
 // Einstellungen, die auf diesem Gerät gespeichert bleiben (localStorage): Weite des Drivers und des Putters
 // bei voller Kraft auf der Erde. Gilt dort, wo gerechnet wird, also am Bildschirm bzw. beim Alleinspielen.
-// Die übrigen Schläger folgen dem Driver mit üblichen Abständen (bei 220 m: Holz 5 180 m … Sand Wedge 80 m).
+// Die übrigen Schläger folgen dem Driver mit festen Abständen (bei 220 m: Eisen 4 185 m, Holz 5 178 m … Sand Wedge 88 m).
 import {CLUBS,PUTTER} from './clubs.js';
 import {calibrate} from './physics.js';
 
@@ -11,7 +11,7 @@ export const settings={...DEFAULTS};
 try{Object.assign(settings,JSON.parse(localStorage[KEY]||'{}'))}catch(e){}
 
 const clamp=(k,v)=>Math.min(LIMITS[k][1],Math.max(LIMITS[k][0],+v||DEFAULTS[k]));
-export const RATIO={'Driver':1,'Holz 5':.82,'Eisen 4':.77,'Eisen 5':.73,'Eisen 6':.68,'Eisen 7':.64,'Eisen 8':.59,'Eisen 9':.55,'Pitching Wedge':.5,'Sand Wedge':.36};
+export const RATIO={'Driver':1,'Eisen 4':.84,'Holz 5':.81,'Eisen 5':.77,'Eisen 6':.72,'Eisen 7':.67,'Eisen 8':.62,'Eisen 9':.57,'Pitching Wedge':.51,'Sand Wedge':.4};
 export function apply(){calibrate(CLUBS.map(c=>[c,c===CLUBS[PUTTER]?settings.putter:settings.driver*(RATIO[c[0]]??1)]))}
 export function save(next){
  for(const k in DEFAULTS)if(k in next)settings[k]=clamp(k,next[k]);

@@ -41,7 +41,7 @@ export function hit(power,swing=null){
  const b=p.ball.position,clubIndex=+$('club').value,spray=swing?.spray||0;
  p.last={x:b.x,y:b.y,z:b.z};
  shot={start:{...p.last},aim:S.aim,spray,power,clubIndex,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
- const l=launch(b,S.aim+spray,power,CLUBS[clubIndex]);v.set(l.x,l.y,l.z);
+ const l=launch(b,S.aim+spray,power,CLUBS[clubIndex]);v.set(l.x,l.y,l.z);v.spin=l.spin;
  p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];S.swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(`Kraft ${Math.round(power*100)} %`);
  hideShot();updateCard();
  navigator.vibrate&&navigator.vibrate(40);

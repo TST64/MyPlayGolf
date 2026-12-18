@@ -9,15 +9,30 @@ const BRAKE={green:3,tee:6,fairway:6,rough:14,sand:30}; // Rollbremse in m/s² a
 
 // Einstellbare Weiten (siehe settings.js und calibrate): Faktor auf die Geschwindigkeit je Schlägername.
 export const tune={};
-const tuneOf=club=>tune[club[0]]??1;
+// Luft (nicht auf dem Mond): Widerstand bremst den Ball quadratisch mit der Geschwindigkeit gegenüber der Luft,
+// der Rückdrall hebt ihn (Auftrieb quer zur Flugrichtung). Mehr Loft = mehr Drall = steilere Landung, weniger Rollen.
+//   cd, lift[0] + lift[1]·Loft  in 1/m (Beschleunigung = Wert · Geschwindigkeit²)
+//   grip   Rückdrall bremst beim ersten Aufkommen (Anteil = grip · Drall)
+//   start  Abflugwinkel = Loft · start[0] + start[1] Grad (der Ball startet flacher, als der Schläger geneigt ist)
+// Abgestimmt auf: Driver Scheitel 30 m, Landung 39°, 13 m Rollen; Eisen 7 Landung 43°, 7 m; Sand Wedge 3 m.
+export const AIR={cd:.0047,lift:[.0042,.00008],grip:100,start:[.55,5]};
+// Ohne Luft (Mond) fliegen die Schläger anders; dort wird eigens kalibriert, auf das MOON-fache der Weite
+// (der Putter wie auf der Erde), sobald ein solcher Platz zum ersten Mal gebraucht wird.
+const MOON=4.5,tunes=new Map();let targets=[];
+function tuneFor(T){
+ if(!T.space)return tune;
+ let t=tunes.get(T);if(!t){t={};tunes.set(T,t);fit(t,T,targets.map(([c,m])=>[c,c[2]===0?m:m*MOON]))}
+ return t;
+}
+const tuneOf=(club,T=theme)=>tuneFor(T)[club[0]]??1;
 
 // Startgeschwindigkeit für einen Schlag von b aus. club = [Name, m/s bei 100 %, Loft in Grad]
 // H = Loch (Standard: das aktive); reach() rechnet auf einer gedachten flachen Bahn.
 // Die Geschwindigkeit wächst mit der Wurzel der Kraft, damit die Weite etwa im Verhältnis zur Kraft wächst
 // (70 % Schwung ergeben etwa 70 % der vollen Weite, nicht nur die Hälfte).
-export function launch(b,aim,power,club,H=hole){
- const s=H.surface(b.x,b.z),speed=Math.sqrt(Math.max(0,power))*club[1]*tuneOf(club)*(s==='sand'?.55:s==='rough'?.75:1),up=club[2]*Math.PI/180;
- return {x:Math.sin(aim)*Math.cos(up)*speed,y:Math.sin(up)*speed,z:-Math.cos(aim)*Math.cos(up)*speed};
+export function launch(b,aim,power,club,H=hole,T=theme){
+ const s=H.surface(b.x,b.z),speed=Math.sqrt(Math.max(0,power))*club[1]*tuneOf(club,T)*(s==='sand'?.75:s==='rough'?.88:1),up=(club[2]?club[2]*AIR.start[0]+AIR.start[1]:0)*Math.PI/180;
+ return {x:Math.sin(aim)*Math.cos(up)*speed,y:Math.sin(up)*speed,z:-Math.cos(aim)*Math.cos(up)*speed,spin:club[2]>0?AIR.lift[0]+AIR.lift[1]*club[2]:0};
 }
 
 // Hindernisse (Baumkronen, Felsen) in einem 8-m-Raster, damit nur nahe geprüft werden.
@@ -47,7 +62,13 @@ function obstacle(H,b,v,dt){
 export function advanceBall(b,v,dt,w,H=hole,T=theme){
  const G=H.height,g=T.gravity,[up,keep]=T.bounce||[.35,.65];
  let ev=null;
- if(b.y>G(b.x,b.z)+R||v.y>0){v.y-=g*dt;v.x+=w.x*.18*dt;v.z+=w.z*.18*dt;b.x+=v.x*dt;b.y+=v.y*dt;b.z+=v.z*dt;if(H.obstacles.length)ev=obstacle(H,b,v,dt)}
+ if(b.y>G(b.x,b.z)+R||v.y>0){
+  v.y-=g*dt;
+  if(T.space){v.x+=w.x*.18*dt;v.z+=w.z*.18*dt}
+  else{const rx=v.x-w.x,rz=v.z-w.z,s=Math.hypot(rx,v.y,rz),h=Math.hypot(rx,rz),cl=v.spin||0,ry=v.y;
+   v.x-=AIR.cd*s*rx*dt;v.y-=AIR.cd*s*ry*dt;v.z-=AIR.cd*s*rz*dt;
+   if(h>.5&&cl){v.x-=cl*s*ry*rx/h*dt;v.y+=cl*s*h*dt;v.z-=cl*s*ry*rz/h*dt}}
+  b.x+=v.x*dt;b.y+=v.y*dt;b.z+=v.z*dt;if(H.obstacles.length)ev=obstacle(H,b,v,dt)}
  if(b.y>G(b.x,b.z)+R)return ev;
  b.y=G(b.x,b.z)+R;
  // Hangabtrieb
@@ -57,7 +78,7 @@ export function advanceBall(b,v,dt,w,H=hole,T=theme){
  if(s==='water')return'water';
  // Aufspringen: ein harter Aufprall kostet viel Tempo, ein leichtes Aufsetzen wenig (stufenlos, sonst würde ein
  // etwas stärkerer Schlag durch einen zweiten Hüpfer kürzer als ein schwächerer)
- if(v.y<-3&&s!=='sand'){const k=1-(1-keep)*Math.min(1,(-v.y-3)/9);v.y*=-up;v.x*=k;v.z*=k;return'bounce'}
+ if(v.y<-3&&s!=='sand'){const k=(1-(1-keep)*Math.min(1,(-v.y-3)/9))*Math.max(.2,1-AIR.grip*(v.spin||0));v.y*=-up;v.x*=k;v.z*=k;v.spin=(v.spin||0)*.2;return'bounce'}
  v.y=0;const h=Math.hypot(v.x,v.z),n=Math.max(0,h-BRAKE[s]*(T.brake??1)*g/9.81*dt);
  if(h){v.x*=n/h;v.z*=n/h}
  b.x+=v.x*dt;b.z+=v.z*dt;b.y=G(b.x,b.z)+R;
@@ -71,7 +92,7 @@ export const final=e=>e==='out'||e==='water'||e==='holed'||e==='rest';
 
 // Einen Schlag komplett durchrechnen. Liefert {kind,x,z}: wo und wie der Ball zur Ruhe kommt.
 export function simulate(start,aim,power,club,w,dt=1/60,H=hole,T=theme){
- const b={x:start.x,y:start.y,z:start.z},v=launch(start,aim,power,club,H);
+ const b={x:start.x,y:start.y,z:start.z},v=launch(start,aim,power,club,H,T);
  for(let t=0;t<150;t+=dt){const e=advanceBall(b,v,dt,w,H,T);if(final(e))return{kind:e,x:b.x,z:b.z}}
  return{kind:'rest',x:b.x,z:b.z};
 }
@@ -86,11 +107,11 @@ export function reach(club,i){
 
 // Weiten einstellen: jeder Schläger mit voller Kraft ohne Wind auf der Erde soll m Meter weit kommen
 // (gesamt mit Rollen; der Putter auf flachem Grün, die anderen auf flachem Fairway). list = [[club, m], …]
-export function calibrate(list){
+export function calibrate(list){targets=list;tunes.clear();fit(tune,THEME,list);reachFor=null}
+function fit(t,T,list){
  const green={...FLAT,surface:()=>'green'};
  for(const [club,m] of list){
   const H=club[2]===0?green:FLAT;
-  for(let i=0;i<8;i++){const got=-simulate({x:0,y:R,z:0},0,1,club,{x:0,z:0},1/60,H,THEME).z;if(got>0)tune[club[0]]=tuneOf(club)*Math.sqrt(m/got)}
+  for(let i=0;i<8;i++){const got=-simulate({x:0,y:R,z:0},0,1,club,{x:0,z:0},1/60,H,T).z;if(got>0)t[club[0]]=(t[club[0]]??1)*Math.sqrt(m/got)}
  }
- reachFor=null;
 }
