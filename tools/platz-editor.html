@@ -98,7 +98,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Gelände: „Bodenwellen“ (oben beim Loch) legt sanfte Wellen über die ganze Bahn. Ein gewähltes Grün bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe. Kuppe (K) und Mulde (M) heben oder senken eine runde Stelle; Radius und Höhe stellst du nach dem Setzen ein.</li>
   <li>Hügel (I) und Tal (T): eine Fläche umfahren wie ein Grün. Sie hebt bzw. senkt das Gelände (Start ±3 m, einstellbar von −10 bis +10 m), vom Rand zur Mitte sanft. „Plateau“ lässt oben bzw. unten einen flachen Teil. Plateau (E): eine umfahrene Fläche wird eben, auf der mittleren Geländehöhe der Fläche plus −10 bis +10 m; der Rand (einstellbar) geht weich ins Gelände über. Der Untergrund (Fairway, Rough …) bleibt, wie er ist.</li>
   <li>3D-Vorschau (P): zeigt das gewählte Loch so, wie es im Spiel aussieht, und rechnet bei jeder Änderung neu. Im eigenen Fenster lässt sie sich neben dem Editor offen halten. Dort mit Umschalt+Klick einen Putt zur Fahne testen.</li>
-  <li>Tasten: V Auswählen, L Bahnlinie, G Grün, F Fairway, B Bunker, Z Bunker erkennen, W Wasser, A Abschlag, 1–6 Baum, U Busch, H Hecke, X Baum weg, K Kuppe, M Mulde, I Hügel, T Tal, E Plateau, O Gebäude, R Terrasse, Q Brücke, P Vorschau, Strg+Z rückgängig, Bild↑/Bild↓ voriges/nächstes Loch.</li>
+  <li>Tasten: V Auswählen, L Bahnlinie, G Grün, F Fairway, B Bunker, Z Bunker erkennen, W Wasser, A Abschlag, 1–6 Baum, U Busch, H Hecke, X Baum weg, K Kuppe, M Mulde, I Hügel, T Tal, E Plateau, O Gebäude, R Terrasse, Q Brücke, N Aus-Fläche, P Vorschau, Strg+Z rückgängig, Bild↑/Bild↓ voriges/nächstes Loch.</li>
  </ul></details>
 </aside>
 <div id="big" hidden><img alt=""></div>
@@ -122,8 +122,9 @@ const TYPES={
  plateau:{label:'Plateau',key:'e',stroke:'#c58cff',fill:'rgba(190,130,255,.16)',dh:0},
  gebaeude:{label:'Gebäude',key:'o',stroke:'#c8503a',fill:'rgba(245,240,230,.75)'},
  terrasse:{label:'Terrasse',key:'r',stroke:'#8a5a32',fill:'rgba(170,120,75,.6)'},
+ aus:{label:'Aus-Fläche',key:'n',stroke:'#ffffff',fill:'rgba(255,255,255,.22)'},
 };
-const OBJ=['gebaeude','terrasse'];
+const OBJ=['gebaeude','terrasse','aus'];
 const RELIEF=['huegel','tal','plateau'];
 const $=id=>document.getElementById(id);
 const cv=$('map'),g=cv.getContext('2d');
@@ -212,7 +213,7 @@ function render(){
 function poly(pts,close){g.beginPath();pts.forEach((p,i)=>{const [x,y]=toS(p[0],p[1]);i?g.lineTo(x,y):g.moveTo(x,y)});if(close)g.closePath()}
 function drawHole(h,active){
  g.globalAlpha=active?1:.45;
- const order=['fairway','abschlag','green','wasser','bunker','plateau','huegel','tal','terrasse','gebaeude'];
+ const order=['fairway','abschlag','green','wasser','bunker','plateau','huegel','tal','terrasse','gebaeude','aus'];
  [...h.shapes.entries()].sort((a,b)=>order.indexOf(a[1].type)-order.indexOf(b[1].type)).forEach(([i,s])=>{
   const t=TYPES[s.type],rel=RELIEF.includes(s.type);poly(OBJ.includes(s.type)?s.pts:smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);g.fillStyle=t.fill;g.fill();
   if(rel)g.setLineDash([6,4]);g.lineWidth=active&&sel?.kind==='shape'&&sel.i===i?3:1.5;g.strokeStyle=t.stroke;g.stroke();g.setLineDash([]);
@@ -520,6 +521,7 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  bunkerauto:'Klick mitten in einen Bunker auf dem Luftbild: sein Umriss wird erkannt und als Bunker eingetragen. Am besten nah heranzoomen.',
  gebaeude:'Gebäude: Ecken des Grundrisses anklicken, Klick auf den ersten Punkt oder Enter schließt. Danach Geschosse wählen.',
  terrasse:'Terrasse: Umriss umfahren; Tische mit Stühlen und Sonnenschirmen werden darauf verteilt.',
+ aus:'Aus-Fläche: alles, was hinter der Ausgrenze liegt, umfahren (z. B. Straße, Nachbargrundstück, Wald hinter den weißen Pfählen). Die Kante zur Bahn ist die Ausgrenze; dort stehen im Spiel weiße Pfähle. Tipp: Birdie-Book rechts groß öffnen und die Ausgrenze von dort übernehmen.',
  bruecke:'Steinbrücke entlang einer Linie: Anfang klicken, Knicke (werden gerundet), Ende mit Doppelklick oder Enter. Danach Breite und Bogen einstellen.',
  busch:'Klick setzt einen dichten Busch (5 m hoch, 4 m breit), durch den der Ball nicht kommt. Danach Höhe und Breite einstellen.',
  hecke:'Hecke entlang einer Linie: Anfang klicken, jeden Knick, Ende mit Doppelklick oder Enter. Danach Höhe und Breite einstellen.',
@@ -580,6 +582,10 @@ function props(){
   // Hügel und Tal: eine Höhe von -10 bis +10 m; das Vorzeichen bestimmt, ob es ein Hügel oder ein Tal ist
   if(s.type==='gebaeude'){head('Gebäude');p.append(slider('Geschosse',s.geschosse??1,1,8,1,v=>String(v),v=>s.geschosse=v));
    const x=document.createElement('small');x.textContent='Weiße Wände (3 m je Geschoss), rotes Walmdach. Ecken mit Auswählen verschieben. Ein Ball im Gebäude ist im Aus.';p.append(x)}
+  if(s.type==='aus'){head('Aus-Fläche');const x=document.createElement('small');x.textContent='Ein Ball, der hier liegen bleibt, ist im Aus (Schlag und Distanz). Am Rand stehen im Spiel weiße Pfähle etwa alle 10 m. Gilt für alle Löcher; einmal einzeichnen reicht.';p.append(x)}
+  if(s.type==='wasser'){head('Wasser');const d=document.createElement('div');d.className='row';
+   d.innerHTML=`Pfähle <select id="wp"><option value="rot"${s.pfahl!=='gelb'?' selected':''}>rot (seitlich droppen)</option><option value="gelb"${s.pfahl==='gelb'?' selected':''}>gelb (dahinter droppen)</option></select>`;p.append(d);
+   $('wp').onfocus=snapshot;$('wp').onchange=()=>{if($('wp').value==='gelb')s.pfahl='gelb';else delete s.pfahl;changed()}}
   if(s.type==='terrasse'){head('Terrasse');const x=document.createElement('small');x.textContent='Holzdeck mit Tischen, je vier Stühlen und Sonnenschirm (etwa alle 3,6 m).';p.append(x)}
   if(s.type==='plateau'){head('Plateau');
    p.append(slider('Höhe',s.dh??0,-10,10,.25,v=>(v>0?'+':'')+v.toFixed(2).replace('.',',')+' m',v=>s.dh=v),

@@ -28,7 +28,7 @@ Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
   - Gelbe Pfähle: zurück auf die Linie Fahne–Kreuzungspunkt, Drop hinter dem Wasser
   - Kreuzungspunkt aus der aufgezeichneten Flugbahn, Markierung „Drop hier“
   - Aus bleibt Schlag und Distanz (keine Freizeit-Platzregel)
-- [ ] **Ausgrenzen** der Bahnen im Platz-Editor markieren (Bremer Schweiz)
+- [ ] **Ausgrenzen** der Bahnen im Platz-Editor markieren (Bremer Schweiz) – Werkzeug fertig (Aus-Fläche, Taste N; Wasser rot/gelb), Einzeichnen der 18 Bahnen steht noch aus
   - Birdiebook-Seite der Bahn als Hintergrundbild zum Nachzeichnen
   - Weiße Pfähle automatisch entlang der Linie
 

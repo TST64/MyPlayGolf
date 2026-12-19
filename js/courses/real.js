@@ -25,7 +25,7 @@
 const KIND={wasser:'water',bunker:'sand',green:'green',abschlag:'tee',fairway:'fairway'};
 const ORDER=['wasser','bunker','green','abschlag','fairway']; // was zuerst zählt, wenn Flächen sich überlappen
 const RELIEF=['huegel','tal','plateau'];
-const OBJ=['gebaeude','terrasse'];                             // Bauwerke: nur Schmuck (und Aus im Gebäude)                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
+const OBJ=['gebaeude','terrasse','aus'];                             // Bauwerke: nur Schmuck (und Aus im Gebäude)                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
 const GREEN_R=11;                                              // Ersatzgrün um die Fahne, wenn kein Grün gezeichnet ist
 export const DEFAULTS={wellen:.15,gruen:.04,tiefe:.7};
 // Stufen für den Editor (Stärke in m; Gefälle meist unter 2 bis 3 %, an einzelnen Stellen bis etwa das Doppelte)
@@ -86,6 +86,9 @@ function prepareReliefs(list,terrain){
 export function buildHoles(d,terrain){
  const shapes=prepareShapes(d.shapes.filter(s=>!RELIEF.includes(s.type)&&!OBJ.includes(s.type))),formen=d.formen||[];
  const houses=d.shapes.filter(s=>s.type==='gebaeude'),decks=d.shapes.filter(s=>s.type==='terrasse');
+ // Aus-Flächen (Editor: N): alles darin ist im Aus, an ihrem Rand stehen weiße Pfähle
+ const outs=d.shapes.filter(s=>s.type==='aus').map(s=>{const xs=s.pts.map(p=>p[0]),zs=s.pts.map(p=>p[1]);return{pts:s.pts,bb:[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]}});
+ const inOut=(x,z)=>outs.some(o=>x>=o.bb[0]&&x<=o.bb[1]&&z>=o.bb[2]&&z<=o.bb[3]&&inside(o.pts,x,z));
  const reliefs=prepareReliefs(d.shapes.filter(s=>RELIEF.includes(s.type)),terrain);
  // Plateaus zuerst (ebnen das gemessene Gelände ein), Hügel und Täler kommen obendrauf
  const lift=(x,z,t)=>{let v=t;
@@ -114,7 +117,7 @@ export function buildHoles(d,terrain){
   const surface=(x,z)=>{const s=at(x,z);if(s)return KIND[s.type];return!hasGreen&&Math.hypot(x-pin.x,z-pin.z)<GREEN_R?'green':'rough'};
   // Pfahlfarbe am Wasser: rot, außer eine Wasserfläche hat im Editor pfahl:'gelb'
   const penalty=(x,z)=>{const s=at(x,z);return s&&s.pfahl==='gelb'?'yellow':'red'};
-  const isOut=(x,z)=>Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6||houses.some(s=>inside(s.pts,x,z));
+  const isOut=(x,z)=>Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6||houses.some(s=>inside(s.pts,x,z))||inOut(x,z);
   const inG=(x,z,m=0)=>Math.abs(x-g.x)<g.width/2+m&&Math.abs(z-g.z)<g.depth/2+m;
   function decorate(k){
    // Bäume weg vom Abschlag und von der Fahne, sonst wie gemessen bzw. gesetzt
@@ -125,7 +128,17 @@ export function buildHoles(d,terrain){
    for(const s of houses)if(near(s.pts))k.building(s.pts,s.geschosse??1,height);
    for(const s of decks)if(near(s.pts))k.terrace(s.pts,height);
    for(const b of d.bridges||[])if(near(b.pts))k.bridge(b.pts,b.w??3,b.bogen??1.5,height);
-   for(const s of shapes)if(s.type==='wasser'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,200))k.waterArea(s.pts,s.level);
+   for(const s of shapes)if(s.type==='wasser'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,200)){k.waterArea(s.pts,s.level);fence(s.pts,s.pfahl==='gelb'?'yellow':'red',12,1)}
+   // Weiße Pfähle an der Ausgrenze, rote bzw. gelbe am Wasser (etwa alle 10 bzw. 12 m)
+   for(const o of outs)fence(o.pts,'white',10,0);
+   function fence(pts,color,step,outward){
+    for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+     for(let t=0;t<L;t+=step){const x=a[0]+(b[0]-a[0])*t/L,z=a[1]+(b[1]-a[1])*t/L;
+      if(!inG(x,z,-2))continue;
+      // Wasser: Pfahl knapp außerhalb aufs Ufer, sonst stünde er im Teich
+      let px=x,pz=z;if(outward){const nx=(b[1]-a[1])/L,nz=-(b[0]-a[0])/L;for(const sg of[1,-1]){const qx=x+nx*sg*.8,qz=z+nz*sg*.8;if(!inside(pts,qx,qz)){px=qx;pz=qz;break}}}
+      k.stake(color,px,height(px,pz),pz)}}
+   }
    // Zielpfosten an den Knicken (gibt es in echt nicht, hilft aber beim Zielen)
    for(let j=1;j<path.length-1;j++)k.post(path[j].x,height(path[j].x,path[j].z),path[j].z);
   }

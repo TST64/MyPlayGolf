@@ -198,6 +198,9 @@ des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
    Ein Plateau macht eine umfahrene Fläche eben (mittlere Geländehöhe ±10 m) mit weichem Rand.
    Bauwerke: Gebäude (O, Ecken anklicken, Geschosse wählbar; weiße Wände, rotes Walmdach; ein Ball im Gebäude ist im Aus),
    Terrasse (R, Holzdeck mit Tischen, Stühlen und Sonnenschirmen) und Steinbrücke (Q, Linie mit Bogen und Brüstung).
+   Aus: „Aus-Fläche“ (N) umfährt alles hinter der Ausgrenze; ein Ball darin ist im Aus, am Rand stehen weiße Pfähle.
+   Die Bahnskizze aus dem Birdie-Book (rechts, Klick vergrößert) hilft beim Finden der Ausgrenze. Eine gewählte
+   Wasserfläche bekommt rote (seitlich droppen) oder gelbe Pfähle (dahinter droppen).
    „Bunker erkennen“ (Z): ein Klick mitten in einen Bunker auf dem Luftbild trägt seinen Umriss ein (heller Sand gegen grünes Gras).
    Die Flächenränder werden im Spiel geglättet. „Vorschau zeigen“ (P) baut das Loch in 3D wie im Spiel und rechnet bei
    jeder Änderung neu; mit Umschalt+Klick lässt sich dort ein Putt zur Fahne testen.
