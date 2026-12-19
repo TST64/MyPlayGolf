@@ -90,7 +90,7 @@ export function setSuit(on){
 // Schlägerkopf passend zum Schläger (Index in CLUBS) zeigen; loft in Grad.
 export function dress(i,loft){iron.visible=i>1&&i<10;wood.visible=i<2;putterHead.visible=i==10;wood.scale.setScalar(i==0?1.25:1);iron.rotation.x=loft*Math.PI/260}
 
-let baseY=0,swing=0;
+let baseY=0,swing=0,lastNow=0;
 // Pro Bild aufrufen: stellt den Golfer an den Ball b und animiert ihn.
 export function updateGolfer(now,sec,b){
  if(!S.flying&&!S.roundOver){golfer.position.set(b.x,b.y-R,b.z);baseY=b.y-R;golfer.rotation.y=-S.aim}
@@ -99,7 +99,8 @@ export function updateGolfer(now,sec,b){
  else if(t<180){aimS=-p+p*(t/180)**2;k=1}
  else if(t<600){aimS=p*Math.sin((t-180)/420*Math.PI/2);k=1}
  else if(t<1800){aimS=p;k=1}
- swing+=(aimS-swing)*k;
+ const f=Math.min(3,Math.max(.1,(now-lastNow)/16.7||1));lastNow=now;
+ swing+=(aimS-swing)*(1-Math.pow(1-k,f));
  arms.rotation.x=swing*2.1;
  noggin.rotation.set(0,0,0);
  for(const g of[...shoulders,...elbows,...legs,...knees])g.rotation.z=0;

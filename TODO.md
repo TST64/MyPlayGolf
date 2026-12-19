@@ -5,11 +5,11 @@ Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
 
 ## Technik
 
-- [ ] **Stromverbrauch senken**
+- [x] **Stromverbrauch senken** (Handy rendert im Spiel nicht mehr, Ruhe = 30 fps, Netz halb so fein, Pixeldichte max. 1,5, kein Ton auf dem Handy)
   - Handy als Schläger baut keine 3D-Szene auf und rendert nicht
   - Bildschirm-Gerät rendert nur ca. 30 fps, solange der Ball ruht (im Flug volle Bildrate)
   - Gelände gröber (ca. ein Viertel der Dreiecke), gleiche Bäume/Büsche zusammenfassen
-- [ ] **Kraftbalken** nach dem Schlag auf null zurücksetzen (sonst kann kurzes Antippen die alte Kraft verwenden)
+- [x] **Kraftbalken** nach dem Schlag auf null zurücksetzen (sonst kann kurzes Antippen die alte Kraft verwenden)
 - [ ] **Verbindung robuster** (Spielen z. B. im Hotel ohne gemeinsames WLAN)
   1. Statusanzeige: direkt / umgeleitet / gescheitert, mit Hinweis „Probiert es über einen Hotspot“
   2. Zuverlässigerer TURN-Umleitungsserver als Rückfallebene

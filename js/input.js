@@ -48,7 +48,7 @@ sw.onpointerdown=e=>{
  if(!S.pad){S.remote=false;return press()}
  if(!S.myTurn&&!S.cal)return; // Handy: nur wer dran ist (Kalibrieren geht immer)
  $('padShot').hidden=true;
- S.holding=true;S.peak=0;send({t:'down',motion:S.motion});
+ S.holding=true;S.charge=0;S.peak=0;send({t:'down',motion:S.motion});
 };
 sw.onpointerup=()=>{
  if(S.tail)return;

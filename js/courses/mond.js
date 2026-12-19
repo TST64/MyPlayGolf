@@ -14,7 +14,7 @@ export default {
   brake:3,          // Rollbremse: Schwerkraft ist kleiner, weicher Staub bremst stärker als Rasen
   bounce:[.3,.55],  // Staub schluckt Aufprall
   wind:false,space:true,suit:true,
-  quads:320000,     // feineres Bodennetz erlaubt: ohne Bäume ist die Szene leicht
+  quads:160000,     // feineres Bodennetz erlaubt: ohne Bäume ist die Szene leicht
   sky:0x04050a,fog:null,far:4200,
   hemi:[0xc8ccd6,0x2a2c33,.45],sun:[0xffffff,1.05],
   colors:{sand:0x8c8c90,green:0xc9cbd0,fairway:0xa4a6ab,rough:0x7d7f85,tee:0xb4b6bb,water:0x55575c},

@@ -7,7 +7,7 @@ THREE.ColorManagement.enabled=false;
 
 export const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fd8ee);scene.fog=new THREE.Fog(0x9fd8ee,120,320);
 export const cam=new THREE.PerspectiveCamera(60,1,.1,600);
-export const ren=new THREE.WebGLRenderer({antialias:true});ren.outputColorSpace=THREE.LinearSRGBColorSpace;ren.setPixelRatio(Math.min(devicePixelRatio,2));$('view').prepend(ren.domElement);
+export const ren=new THREE.WebGLRenderer({antialias:true});ren.outputColorSpace=THREE.LinearSRGBColorSpace;ren.setPixelRatio(Math.min(devicePixelRatio,1.5));$('view').prepend(ren.domElement);
 export const hemi=new THREE.HemisphereLight(0xffffff,0x4a6b3a,.75*Math.PI);scene.add(hemi);
 
 // Sonne mit weichen, hellen Schatten. Die Schattenkamera wandert mit dem Ball (followSun),

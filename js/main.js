@@ -29,16 +29,28 @@ S.aim=hole.teeDir;
 mark(4);info();
 boot();
 
-let prev=performance.now();
+// Strom sparen:
+// - Handy als Schläger (S.pad) zeigt im Spiel keine 3D-Ansicht: dann wird nichts berechnet und nichts gezeichnet,
+//   nur der Kraftbalken läuft mit.
+// - Liegt der Ball still und niemand schwingt oder zielt, reichen 30 Bilder pro Sekunde (auch hinter den Menüs).
+// Kamera und Golfer gleichen sich über dt aus, damit sie bei 30 und 60 Bildern gleich schnell folgen.
+let prev=performance.now(),lastFill=-1;
+const IDLE_MS=1000/30-4; // etwas Luft, sonst fällt man bei 60-Hz-Bildschirmen auf 20 Bilder
+function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;$('fill').style.width=w+'%'}}
 (function loop(now=prev){
- const dt=Math.min(.033,(now-prev)/1000);prev=now;
- if(S.flying){if(now-S.swingAt>180){tick(dt);info()}}else S.aim+=S.turn*dt*.6;
+ requestAnimationFrame(loop);
+ const menus=!$('screens').hidden;
+ if(S.pad&&!menus){prev=now;if(S.holding)S.charge=S.motion?norm():(1-Math.cos((now-S.t0)/450))/2;bar();return}
+ const busy=S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
+ if(!busy&&now-prev<IDLE_MS)return;
+ const dt=Math.min(.05,(now-prev)/1000);prev=now;
+ if(S.flying){if(now-S.swingAt>180){tick(Math.min(.033,dt));info()}}else S.aim+=S.turn*dt*.6;
  if(S.holding)S.charge=(S.remote||S.motion)?(S.remote?S.remotePeak:norm()):(1-Math.cos((now-S.t0)/450))/2;
- $('fill').style.width=S.charge*100+'%';
+ bar();
  const fx=Math.sin(S.aim),fz=-Math.cos(S.aim),b=focus();
  // Kamera hinter dem Ball, Höhe relativ zum Boden unter dem Ball (erhöhte Abschläge, Hügel)
  const gy=hole.height(b.x,b.z),air=Math.max(0,b.y-gy);
- cam.position.lerp(new THREE.Vector3(b.x-fx*7,gy+3.6+air*.25,b.z-fz*7),.1);
+ cam.position.lerp(new THREE.Vector3(b.x-fx*7,gy+3.6+air*.25,b.z-fz*7),1-Math.pow(.9,dt*60));
  cam.lookAt(b.x+fx*12,gy+air*.85,b.z+fz*12);
  aimLine.visible=!S.flying&&!S.roundOver&&!!current;aimLine.position.set(b.x+fx*5,b.y+.3,b.z+fz*5);aimLine.rotation.y=-S.aim;
  // Wind: Bäume, Fahne, Wolken
@@ -65,5 +77,5 @@ let prev=performance.now();
  for(const f of fades){const u=Math.max(0,Math.min(1,((f.x-ax)*dx+(f.z-az)*dz)/len)),hide=Math.hypot(f.x-ax-u*dx,f.z-az-u*dz)<f.r+.8;if(hide!==f.hidden)f.set(hide)}
  cam.position.y=Math.max(cam.position.y,hole.height(cam.position.x,cam.position.z)+2.5);
  followSun(b);
- ren.render(scene,cam);requestAnimationFrame(loop);
+ ren.render(scene,cam);
 })();
