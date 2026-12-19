@@ -51,10 +51,10 @@ Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
 
 ## Wertung
 
-- [ ] **Leaderboard im Augusta-Stil** für die Spieler am selben Tablet (kein Online-Leaderboard)
+- [x] **Leaderboard im Augusta-Stil** für die Spieler am selben Tablet (kein Online-Leaderboard)
   - Grüne Tafel, weiße Namensschilder, unter Par rot, Par und darüber grün
   - Scorecard schöner gestalten (wirkt bisher pixelig)
-- [ ] **Platz-Bestenliste („All-Time Best“)**: die besten Runden je Platz, auf dem Gerät gespeichert
+- [x] **Platz-Bestenliste („All-Time Best“)** (localStorage golfBest, Top 10 je Platz, Rekord in der Platzwahl): die besten Runden je Platz, auf dem Gerät gespeichert
 
 ## Neuer Spielmodus
 

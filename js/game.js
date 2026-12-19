@@ -15,7 +15,7 @@ import {noise,tone} from './audio.js';
 import {setShirt} from './golfer.js';
 import {CLUBS,PUTTER,PUTT_GAIN,setClub,autoClub,onGreen} from './clubs.js';
 import {info,say} from './hud.js';
-import {updateCard,showCard} from './scorecard.js';
+import {updateCard,showCard,recordBest} from './scorecard.js';
 
 const v=new THREE.Vector3();
 const many=()=>players.length>1;
@@ -151,10 +151,13 @@ export function advance(t=''){
   S.roundOver=true;const end=last(),label=end?'Neue Runde':'Nächstes Loch';
   broadcast({t:'turn',all:true,label});if(!S.host)$('swing').textContent=label;
   let m;
+  // Runde komplett: in die Platz-Bestenliste eintragen
+  const fresh=end?recordBest():[];
+  if(fresh.length)t=`${t} ${fresh.join(' und ')} ${fresh.length>1?'stehen':'steht'} jetzt in der Bestenliste dieses Platzes!`;
   if(end&&holeCount()>1)m=`${t} Runde beendet: ${players.map(p=>`${p.name} ${total(p)} (${sign(parTo(p))})`).join(', ')}. Tippe auf den roten Knopf für eine neue Runde.`;
   else if(end)m=`${t}${many()?' '+players.map(p=>`${p.name} ${p.strokes}`).join(', ')+'.':''} Tippe auf den roten Knopf für eine neue Runde.`;
   else m=`${t} Loch ${holeIndex+1} beendet. Tippe auf den roten Knopf für Loch ${holeIndex+2}.`;
-  say(m.trim());info();updateCard();if(holeCount()>1)showCard(true);return;
+  say(m.trim());info();updateCard();if(holeCount()>1||fresh.length)showCard(true);return;
  }
  const same=n===current;
  takeTurn(n);

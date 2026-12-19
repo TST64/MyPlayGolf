@@ -7,7 +7,7 @@ import {takeTurn} from '../game.js';
 import {say} from '../hud.js';
 import {theme} from '../courses/index.js';
 import {newWind} from '../wind.js';
-import {updateCard} from '../scorecard.js';
+import {updateCard,bestOf} from '../scorecard.js';
 import {host,startRound,join,load} from '../net.js';
 import {loadTurn,saveTurn,ROUTE_TEXT} from '../ice.js';
 
@@ -32,7 +32,10 @@ function courses(){
   const b=document.createElement('button');b.className='card';
   const h=document.createElement('b'),p=document.createElement('small');h.textContent=c.name;p.textContent=c.description||'';
   if(c.theme?.space)b.classList.add('moon');
-  b.append(h,p);b.onclick=()=>chosen(c.id);return b;
+  b.append(h,p);
+  // Bestleistung auf diesem Gerät
+  const top=bestOf(c.id)[0];if(top){const r=document.createElement('small');r.className='rec';const d=top.toPar;r.textContent=`Platzrekord: ${top.name}, ${top.total} (${d===0?'Par':d>0?'+'+d:'−'+(-d)})`;b.append(r)}
+  b.onclick=()=>chosen(c.id);return b;
  }));
  show('course');
 }

@@ -29,6 +29,7 @@ body:has(#screens:not([hidden])) :is(#ui,#info,#board,#cardBtn,#scorecard,#shot,
 #screens .note:empty{display:none}
 #screens .card{display:grid;gap:4px;text-align:left;padding:14px 16px;min-height:0}
 #screens .card small{font-weight:normal;font-size:15px;opacity:.85}
+#screens .card small.rec{font-size:13px;opacity:1;color:#f2c21b}
 #courseList{display:grid;gap:10px}
 #screens .primary{background:var(--hot);color:#fff}
 #screens .primary:disabled{opacity:.45}
@@ -89,23 +90,43 @@ html:not(.pad) #padShot{display:none}
 html.pad #cardBtn,html:not(.pad) #padCardBtn{display:none}
 #scorecard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 24px);max-height:calc(100% - 80px);overflow:auto;box-shadow:0 8px 30px #0006;cursor:pointer}
 #padCard{grid-column:1/-1;overflow-x:auto}
-.sc{background:var(--panel);border-radius:8px;padding:10px 12px}
-.sc table{border-collapse:collapse;font-size:16px}
-#padCard table{font-size:13px;width:100%}
-.sc caption{font-weight:bold;text-align:left;padding-bottom:6px}
-.sc th,.sc td{padding:3px 4px;text-align:center;min-width:1.7em}
-.sc th:first-child,.sc td:first-child{text-align:left;white-space:nowrap;padding-right:10px}
-.sc thead th{font-size:.85em;opacity:.75;border-bottom:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
-.sc tr.par td{font-size:.85em;opacity:.7}
-.sc .cur{background:color-mix(in srgb,var(--hot) 16%,transparent)}
-.sc tr.me td:first-child{font-weight:bold}
-.sc td i{display:inline-block;width:.75em;height:.75em;border-radius:50%;margin-right:6px;vertical-align:-.05em;box-shadow:0 0 0 1px #0004}
-.sc td b,.sc .key b{display:inline-block;min-width:1.6em;line-height:1.5em;font-weight:normal;border:1.5px solid transparent}
-.sc b.birdie,.sc b.eagle{border-color:var(--ink);border-radius:50%}
-.sc b.bogey,.sc b.double{border-color:var(--ink)}
-.sc b.eagle,.sc b.double{box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--ink)}
-.sc em{opacity:.6}
-.sc .key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;opacity:.8;margin:10px 0 0}
+/* Scorecard als Leaderboard im Augusta-Stil */
+.sc{background:none;padding:0}
+.board{--aug:#0d4a2b;--aug2:#08361f;--gold:#f2c21b;--red:#c8102e;--grn:#0b6b3a;background:linear-gradient(var(--aug),var(--aug2));color:#fff;border:3px solid var(--gold);border-radius:10px;padding:12px 14px 10px;box-shadow:inset 0 0 0 2px #0006;font-family:"Trebuchet MS",Arial,sans-serif}
+.bHead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
+.bHead b{font-size:26px;letter-spacing:.22em;text-transform:uppercase;font-weight:bold}
+.bHead small{font-size:13px;opacity:.85;text-align:right}
+.bScroll{overflow-x:auto}
+.board table{border-collapse:separate;border-spacing:3px;font-size:15px;font-variant-numeric:tabular-nums}
+.board th{font-size:11px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#d9e8dd;padding:0 2px}
+.board td{text-align:center;padding:0;min-width:1.9em;height:1.9em}
+.board td.name,.board th.name{text-align:left;min-width:6em}
+.board tr.par td{color:#d9e8dd;font-size:12px}
+.board td.pos{color:var(--gold);font-weight:bold;min-width:1.4em}
+.board .plate{display:inline-flex;align-items:center;gap:6px;background:#fbfaf5;color:#111;padding:2px 8px;border-radius:2px;font-weight:bold;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;box-shadow:0 1px 0 #0005}
+.board .plate i{width:.65em;height:.65em;border-radius:50%;box-shadow:0 0 0 1px #0004}
+.board tr.me .plate{outline:2px solid var(--gold)}
+.board .tile{display:inline-block;min-width:1.7em;line-height:1.7em;background:#fbfaf5;font-weight:bold;border-radius:2px;box-shadow:0 1px 0 #0005;position:relative}
+.board .tile.under{color:var(--red)}.board .tile.over{color:var(--grn)}
+.board .tile.birdie,.board .tile.eagle{border-radius:50%}
+.board .tile.eagle{box-shadow:0 0 0 2px var(--aug),0 0 0 4px #fbfaf5}
+.board .tile.bogey{box-shadow:inset 0 0 0 1.5px var(--grn)}
+.board .tile.double{box-shadow:inset 0 0 0 1.5px var(--grn),0 0 0 2px var(--aug),0 0 0 4px #fbfaf5}
+.board .cur{background:#ffffff1f;border-radius:3px}
+.board em{opacity:.7;font-style:normal}
+.board td.tot{font-weight:bold;min-width:2.4em}
+.board .big{display:inline-block;text-align:center;min-width:1.9em;line-height:1.6em;background:#fbfaf5;font-size:1.25em;font-weight:bold;border-radius:2px;box-shadow:0 1px 0 #0005}
+.board .big.under{color:var(--red)}.board .big.over{color:var(--grn)}
+.board .best{margin-top:10px;border-top:1px solid #ffffff40;padding-top:8px}
+.board .best>b{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
+.board .best ol{margin:6px 0 0;padding-left:1.8em;display:grid;gap:4px;color:var(--gold);font-weight:bold}
+.board .best li{display:flex;align-items:center;gap:8px}
+.board .best li small{opacity:.8;font-size:12px}
+.board .best .big{font-size:1em}
+.board .key{font-size:11px;opacity:.8;margin:8px 0 0}
+.board .key .under{color:#ff8a9a;font-weight:bold}.board .key .over{color:#8fe0a8;font-weight:bold}
+#padCard .board table{font-size:13px}
+#padCard .board{padding:10px}
 #screens .card.moon{background:#2b2d34;color:#e9eaee}
 #lobbyQr{position:static;display:block;margin:0 auto;width:200px;height:200px;image-rendering:pixelated;border-radius:6px}
 

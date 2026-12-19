@@ -38,10 +38,12 @@ Der Abschlag ist eine hellere Fläche mit zwei roten Abschlagmarken. Baumkronen 
 werfen ihn zurück. Das Spiel schlägt zu jedem Schlag einen Schläger vor: den kürzesten, der das Ziel
 (Fahne bzw. Knick der Bahn) mit voller Kraft erreicht.
 
-## Scorecard
+## Scorecard (Leaderboard)
 
-Die Scorecard zeigt Par, Schläge je Spieler und Loch, Summe und Ergebnis gegenüber Par
-(Kreis = Birdie, Doppelkreis = Eagle, Quadrat = Bogey, Doppelquadrat = Doppel-Bogey oder mehr).
+Die Scorecard ist eine Anzeigetafel im Stil von Augusta: dunkelgrün mit weißen Schildern, die Spieler nach Ergebnis
+sortiert, unter Par in Rot, Par (E) und darüber in Grün (Kreis = Birdie, Doppelkreis = Eagle, Rahmen = Bogey,
+Doppelrahmen = Doppel-Bogey oder mehr). Darunter steht die Platz-Bestenliste („All-Time Best“): die zehn besten
+vollständigen Runden je Platz, gespeichert auf dem Gerät, das rechnet. Der Rekord steht auch in der Platzwahl.
 Nach jedem Loch erscheint sie am Bildschirm und auf allen Handys; dazwischen öffnet der Knopf „Scorecard“ sie.
 Der rote Knopf führt zum nächsten Loch, nach dem letzten Loch zu einer neuen Runde. Am nächsten Loch beginnt,
 wer am letzten am besten war.
