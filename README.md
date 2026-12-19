@@ -150,6 +150,7 @@ Dann http://localhost:8080 öffnen.
 | `js/ui/menu.js` | Spielmenü: weiterspielen, Runde neu starten, Spiel beenden |
 | `js/world/index.js` | Welt für ein Loch aufbauen, beim Wechsel die alte entfernen |
 | `js/world/terrain.js` | Bodennetz aus `hole.height` und `hole.surface`, Kraterebene auf dem Mond |
+| `js/world/deer.js` | Rehe, die ab und zu das Fairway kreuzen (fliehen vor nahen Bällen) |
 | `js/world/scenery.js` | Bausteine (Bäume, Büsche, Felsen, Wasser, Pfähle, Berge), Abschlagmarken, Himmel, Erde, Fahne |
 | `js/golfer.js` | Golfer-Figur, Raumanzug und Animationen |
 | `js/players.js` | Spielerliste (Ball, Farbe, Schläge, Ergebnisse, Verbindung), wer als Nächstes dran ist |

@@ -8,6 +8,7 @@ import {wind,gust} from './wind.js';
 import {buildWorld} from './world/index.js';
 import {trees,fades,clouds,bird,wings,flag,wave,SWAY} from './world/scenery.js';
 import {updateGolfer} from './golfer.js';
+import {updateDeer} from './world/deer.js';
 import {tick,trace} from './game.js';
 import {focus,current} from './players.js';
 import {mark} from './clubs.js';
@@ -73,6 +74,7 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  const bt=sec%23;bird.visible=bt<9;bird.position.set(b.x-90+bt*20,18+Math.sin(sec*.7)*3,b.z-55);
  wings.forEach((w,i)=>w.rotation.x=(i?1:-1)*Math.sin(sec*11)*.6);
  updateGolfer(now,sec,b);
+ updateDeer(sec,dt,b,S.aim,S.flying?b:null);
  windSound(sec);
  // Bäume zwischen Kamera und Ball durchsichtig machen
  const ax=cam.position.x,az=cam.position.z,dx=b.x-ax,dz=b.z-az,len=dx*dx+dz*dz||1;
