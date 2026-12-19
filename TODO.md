@@ -10,9 +10,9 @@ Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
   - Bildschirm-Gerät rendert nur ca. 30 fps, solange der Ball ruht (im Flug volle Bildrate)
   - Gelände gröber (ca. ein Viertel der Dreiecke), gleiche Bäume/Büsche zusammenfassen
 - [x] **Kraftbalken** nach dem Schlag auf null zurücksetzen (sonst kann kurzes Antippen die alte Kraft verwenden)
-- [ ] **Verbindung robuster** (Spielen z. B. im Hotel ohne gemeinsames WLAN)
+- [x] **Verbindung robuster** (Anzeige des Wegs in Lobby/Warteraum, Hotspot-Hinweis, eigener TURN-Server unter „Verbindung“, PWA mit sw.js) (Spielen z. B. im Hotel ohne gemeinsames WLAN)
   1. Statusanzeige: direkt / umgeleitet / gescheitert, mit Hinweis „Probiert es über einen Hotspot“
-  2. Zuverlässigerer TURN-Umleitungsserver als Rückfallebene
+  2. Zuverlässigerer TURN-Umleitungsserver als Rückfallebene (eintragbar; braucht ein eigenes kostenloses Konto, z. B. Metered oder Cloudflare)
   3. Spiel als installierbare App (PWA), lädt auch bei schlechtem Netz
 
 ## Schwung und Regeln

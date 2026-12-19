@@ -91,6 +91,15 @@ Jedes Handy ist ein eigener Spieler mit eigenem Ball. Wer am weitesten von der F
 Spieler können auch während der Runde dazukommen. Ein Handy, das die Verbindung verliert, landet wieder auf
 „Mitspielen“ und bekommt nach „Verbinden“ seinen Ball zurück (die Spieler-ID bleibt im Handy gespeichert).
 
+## Unterwegs spielen
+
+Die Geräte brauchen kein gemeinsames WLAN, nur Internet: PeerJS vermittelt die Verbindung, danach laufen die Daten
+möglichst direkt. Lobby und Warteraum zeigen den Weg (direkt im selben Netz, direkt über das Internet oder umgeleitet).
+Klappt es nicht (Hotel-WLANs schirmen Geräte oft voneinander ab), hilft ein Handy-Hotspot oder ein eigener
+TURN-Server: Startbildschirm, „Verbindung“, Adresse, Name und Passwort eintragen (bleibt auf dem Gerät gespeichert).
+Über https (GitHub Pages) lässt sich das Spiel als App installieren; `sw.js` hält die Dateien vor, damit es auch bei
+schlechtem Netz startet. Eigene Dateien kommen immer zuerst frisch aus dem Netz.
+
 ## Lokal starten
 
 Die Seite nutzt ES-Module und muss deshalb über einen Webserver laufen (nicht per Doppelklick als `file://`):
@@ -138,6 +147,8 @@ Dann http://localhost:8080 öffnen.
 | `js/audio.js` | Geräusche |
 | `js/net.js` | Verbindung Bildschirm und Handys, Nachrichtenprotokoll (oben in der Datei beschrieben) |
 | `js/wind.js` | Wind |
+| `js/ice.js` | Verbindungswege (STUN/TURN), eigener TURN-Server, Erkennen von direkt oder umgeleitet |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Installierbare App (PWA), Offline-Start |
 
 ## Neuen Platz hinzufügen
 

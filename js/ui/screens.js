@@ -9,6 +9,7 @@ import {theme} from '../courses/index.js';
 import {newWind} from '../wind.js';
 import {updateCard} from '../scorecard.js';
 import {host,startRound,join,load} from '../net.js';
+import {loadTurn,saveTurn,ROUTE_TEXT} from '../ice.js';
 
 const IDS=['start','course','lobby','join','wait'];
 // Einen Bildschirm zeigen (id=null: alle aus, Spiel sichtbar). note = Hinweiszeile darin.
@@ -82,6 +83,14 @@ function qr(canvas,url){
 $('startRound').onclick=()=>{startRound();show(null)};
 $('lobbyCancel').onclick=()=>location.replace(location.pathname);
 
+// ---------- Verbindungseinstellungen (eigener TURN-Server) ----------
+{const t=loadTurn()||{};$('turnUrls').value=t.urls||'';$('turnUser').value=t.username||'';$('turnPass').value=t.credential||''}
+$('turnSave').onclick=()=>{
+ const urls=$('turnUrls').value.trim();
+ saveTurn(urls?{urls,username:$('turnUser').value.trim(),credential:$('turnPass').value}:null);
+ $('turnNote').textContent=urls?'Gespeichert. Gilt ab der nächsten Verbindung.':'Entfernt. Es gelten wieder die Standardserver.';
+};
+
 // ---------- Beitreten (Handy) ----------
 $('code').value=load('golfPad');$('name').value=load('golfName');
 $('joinBtn').onclick=()=>{
@@ -101,6 +110,7 @@ export function showWelcome(name,color){
 export function renderLobby(list,courseName){
  for(const id of['lobbyList','waitList'])$(id).replaceChildren(...list.map(p=>{
   const li=document.createElement('li'),dot=document.createElement('i');dot.style.background=p.color;li.append(dot,p.name);
+  if(p.via){const v=document.createElement('small');v.textContent=` · ${ROUTE_TEXT[p.via]}`;li.append(v)}
   if(!p.on)li.className='off';return li;
  }));
  for(const id of['lobbyCourse','waitCourse'])$(id).textContent=courseName?`Platz: ${courseName}`:'';

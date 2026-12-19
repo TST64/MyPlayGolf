@@ -19,6 +19,8 @@
 //   club {v}                   Schläger des Spielers wurde geändert
 //   shot {lines}               Auswertung des eigenen Schlags (Textzeilen)
 //   end                        Bildschirm hat das Spiel beendet, Handy geht zum Beitreten zurück
+//
+// Verbindungsweg (direkt oder umgeleitet) ermittelt jede Seite selbst aus den WebRTC-Statistiken (ice.js).
 // Eingaben nimmt der Bildschirm nur vom Spieler an, der gerade dran ist.
 import {$} from './util.js';
 import {S,send} from './state.js';
@@ -30,6 +32,7 @@ import {course} from './courses/index.js';
 import {show,renderLobby,showWelcome,enterPad} from './ui/screens.js';
 import {renderShot} from './feedback.js';
 import {updateCard,padCard} from './scorecard.js';
+import {peerOptions,route,ROUTE_TEXT,HOTSPOT} from './ice.js';
 
 const ID='myplaygolf-tst64-';
 export function load(k){try{return localStorage.getItem(k)||''}catch(e){return''}}
@@ -42,10 +45,12 @@ export function host(onCode,onFail){
  if(!window.Peer)return onFail('Verbindungsbibliothek nicht geladen. Prüfe die Internetverbindung.');
  S.host=true;S.lobby=true;
  const code=load('golfCode')||String(Math.floor(1000+Math.random()*9000));save('golfCode',code);
- const peer=new Peer(ID+code);
+ const peer=new Peer(ID+code,peerOptions());
  peer.on('open',()=>onCode(code));
- peer.on('error',e=>{if(e.type==='unavailable-id')save('golfCode','');onFail('Verbindung fehlgeschlagen. Bitte nochmal versuchen.')});
+ peer.on('error',e=>{if(e.type==='unavailable-id')save('golfCode','');onFail(e.type==='network'||e.type==='server-error'||e.type==='socket-error'?'Der Vermittlungsdienst ist nicht erreichbar. Prüfe die Internetverbindung.':'Verbindung fehlgeschlagen. Bitte nochmal versuchen.')});
  peer.on('connection',c=>{
+  // Sobald die Verbindung steht: Weg ermitteln und in der Lobby anzeigen
+  c.on('open',()=>setTimeout(async()=>{const p=players.find(p=>p.conn===c);if(p){p.via=await route(c);if(S.lobby)lobbyUpdate()}},1500));
   c.on('data',m=>{
    if(m.t==='hello')return hello(c,m);
    const p=players.find(p=>p.conn===c);if(!p||S.lobby)return;
@@ -73,7 +78,7 @@ export function host(onCode,onFail){
 
 // Spielerliste an Lobby-Anzeige und Handys
 function lobbyUpdate(){
- const list=players.map(p=>({name:p.name,color:css(p.color),on:online(p)}));
+ const list=players.map(p=>({name:p.name,color:css(p.color),on:online(p),via:p.via||''}));
  renderLobby(list,course.name);
  if(S.lobby)broadcast({t:'lobby',players:list,course:course.name});
 }
@@ -111,13 +116,21 @@ export function join(code,name){
  save('golfPad',code);save('golfName',name);
  S.myId=load('golfId')||Math.random().toString(36).slice(2,10);save('golfId',S.myId);
  if(padPeer)padPeer.destroy();
- const peer=padPeer=new Peer();
+ const peer=padPeer=new Peer(peerOptions());
  if(!S.motion)$('sens').onclick();
  navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{});
- peer.on('error',()=>{if(peer===padPeer)show('join','Bildschirm nicht gefunden. Prüfe den Code.')});
+ // Kommt die Verbindung nicht zustande, liegt es fast immer am Netz: Hinweis auf den Hotspot.
+ const fail=t=>{if(peer===padPeer){clearTimeout(slow);show('join',t)}};
+ const slow=setTimeout(()=>{if(!S.link||!S.link.open)fail(`Keine Verbindung zum Bildschirm. ${HOTSPOT}`)},15000);
+ peer.on('error',e=>fail(e.type==='peer-unavailable'?'Bildschirm nicht gefunden. Prüfe den Code.':
+  e.type==='network'||e.type==='server-error'||e.type==='socket-error'?'Der Vermittlungsdienst ist nicht erreichbar. Prüfe die Internetverbindung.':
+  `Verbindung fehlgeschlagen. ${HOTSPOT}`));
  peer.on('open',()=>{
   const link=S.link=peer.connect(ID+code,{reliable:true});
-  link.on('open',()=>{S.pad=true;send({t:'hello',id:S.myId,name})});
+  link.on('iceStateChanged',s=>{if(s==='failed'&&link===S.link)fail(`Die direkte Verbindung ist gescheitert. ${HOTSPOT}`)});
+  link.on('open',async()=>{clearTimeout(slow);S.pad=true;send({t:'hello',id:S.myId,name});
+   await new Promise(r=>setTimeout(r,1500));const via=await route(link);
+   if(via&&link===S.link)$('me').title=$('waitVia').textContent=`Verbindung: ${ROUTE_TEXT[via]}`});
   link.on('data',m=>{
    if(m.t==='welcome'){$('me').innerHTML='';const dot=document.createElement('i');dot.style.background=m.color;$('me').append(dot,`Du bist ${m.name}`);showWelcome(m.name,m.color)}
    if(m.t==='lobby')renderLobby(m.players,m.course);

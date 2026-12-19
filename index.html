@@ -4,6 +4,10 @@
 <title>Schwungloch, Low-Poly-Golf</title>
 <meta name="claude:search" content="Low-Poly-Golf im Browser mit Übungsloch, 9-Loch-Platz und Mondplatz. Man schwingt das Handy wie einen Schläger oder lädt die Kraft per Knopf, zielt mit Pfeilen und führt eine Scorecard.">
 <link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#173d2b">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head><body>
 <div id="view"><div id="info"></div><div id="board" hidden></div><div id="shot" class="shot" hidden></div>
@@ -60,6 +64,16 @@
   <button id="goHost" class="card"><b>Ich bin der Bildschirm</b><small>Tablet, Laptop oder Fernseher zeigt den Platz. Die Spieler schlagen mit ihren Handys.</small></button>
   <button id="goJoin" class="card"><b>Ich bin Spieler</b><small>Mit dem Handy bei einem Bildschirm mitspielen.</small></button>
   <button id="goSolo" class="card"><b>Allein spielen</b><small>Alles auf diesem Gerät.</small></button>
+  <details id="net"><summary>Verbindung</summary><div>
+   <p>Die Geräte brauchen kein gemeinsames WLAN, nur Internet. Klappt die Verbindung nicht (oft in Hotel-WLANs),
+    hilft ein Handy-Hotspot oder ein eigener Umleitungsserver (TURN), zum Beispiel ein kostenloses Konto bei Metered oder Cloudflare.
+    Eintragen reicht auf einem Gerät.</p>
+   <input id="turnUrls" placeholder="turn:server:3478, turns:server:443" aria-label="TURN-Adressen" autocomplete="off">
+   <input id="turnUser" placeholder="Benutzername" aria-label="TURN-Benutzername" autocomplete="off">
+   <input id="turnPass" type="password" placeholder="Passwort" aria-label="TURN-Passwort" autocomplete="off">
+   <button id="turnSave">Speichern</button>
+   <p id="turnNote" class="sub"></p>
+  </div></details>
  </section>
  <section id="s-course" hidden>
   <h2>Platz wählen</h2>
@@ -87,6 +101,7 @@
  </section>
  <section id="s-wait" hidden>
   <h2 id="waitMe"></h2>
+  <p id="waitVia" class="sub"></p>
   <p class="note"></p>
   <p id="waitCourse" class="sub"></p>
   <ul id="waitList" class="players"></ul>

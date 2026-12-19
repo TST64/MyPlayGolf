@@ -23,6 +23,9 @@ const aimLine=mesh(new THREE.BoxGeometry(.2,.05,6),0xffffff,0,0,0);aimLine.castS
 
 $('reload').onclick=()=>location.replace(location.pathname);
 
+// Installierbar und offline startfähig (nur über https, also z. B. auf GitHub Pages; lokal ohne, damit nichts hängen bleibt)
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
 // Der erste Platz steht als Hintergrund hinter dem Startbildschirm; die Platzwahl kann ihn austauschen.
 buildWorld(COURSES[0].id);
 S.aim=hole.teeDir;
