@@ -1,0 +1,66 @@
+# To-do MyPlayGolf
+
+Gesammelt im Chat mit Claude am 19.12.2026 (am Tablet). Die Ideen wurden anhand des Stands vom 17.12. besprochen.
+Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
+
+## Technik
+
+- [ ] **Stromverbrauch senken**
+  - Handy als Schläger baut keine 3D-Szene auf und rendert nicht
+  - Bildschirm-Gerät rendert nur ca. 30 fps, solange der Ball ruht (im Flug volle Bildrate)
+  - Gelände gröber (ca. ein Viertel der Dreiecke), gleiche Bäume/Büsche zusammenfassen
+- [ ] **Kraftbalken** nach dem Schlag auf null zurücksetzen (sonst kann kurzes Antippen die alte Kraft verwenden)
+- [ ] **Verbindung robuster** (Spielen z. B. im Hotel ohne gemeinsames WLAN)
+  1. Statusanzeige: direkt / umgeleitet / gescheitert, mit Hinweis „Probiert es über einen Hotspot“
+  2. Zuverlässigerer TURN-Umleitungsserver als Rückfallebene
+  3. Spiel als installierbare App (PWA), lädt auch bei schlechtem Netz
+
+## Schwung und Regeln
+
+- [ ] **Slice / Draw über den Handysensor**
+  - Schritt 1: Schlägerblatt offen/geschlossen (Drehung um die Handy-Längsachse von der Ansprechposition bis zum Treffmoment)
+  - Schritt 2: Schwungbahn außen-innen / innen-außen
+  - Ansprechposition kurz ruhig halten, Lern-Probeschwünge, Regler für die Effektstärke (Anfänger bis Profi)
+  - Anzeige nach dem Schlag, z. B. „Bahn 4° außen-innen, Blatt 6° offen → Slice“
+  - Knopf-Modus schlägt weiterhin gerade
+- [ ] **Wasser-Regel automatisch** (Regel 17, je ein Strafschlag)
+  - Rote Pfähle: Drop innerhalb von 2 Schlägerlängen vom letzten Kreuzungspunkt Flugbahn/Wassergrenze, nicht näher zur Fahne
+  - Gelbe Pfähle: zurück auf die Linie Fahne–Kreuzungspunkt, Drop hinter dem Wasser
+  - Kreuzungspunkt aus der aufgezeichneten Flugbahn, Markierung „Drop hier“
+  - Aus bleibt Schlag und Distanz (keine Freizeit-Platzregel)
+- [ ] **Ausgrenzen** der Bahnen im Platz-Editor markieren (Bremer Schweiz)
+  - Birdiebook-Seite der Bahn als Hintergrundbild zum Nachzeichnen
+  - Weiße Pfähle automatisch entlang der Linie
+
+## Atmosphäre
+
+- [ ] **Besseres Windgeräusch**: Böen, wandernde Tonhöhe, Blätterrascheln bei Böen, ab und zu ein Vogel
+- [ ] **Bäume wiegen sich sichtbar im Wind**: Stamm ruhig, Krone schwingt, jeder Baum mit eigenem Rhythmus
+- [ ] **Rehe**: ab und zu 1–2 Rehe, die das Fairway von links nach rechts kreuzen
+- [ ] **Mondbasis**: ab und zu ein vorbeifliegender Meteorit; alte Raumkapseln und zerbrochene Satelliten als Hindernisse
+
+## Spielfigur
+
+- [ ] **Realistischerer Avatar** (normales Spiel, Low-Poly bleibt; den Mond-Avatar so lassen)
+  - Kleinerer Kopf, längere Beine, breitere Schultern, Hals, Handschuh, Golfschuhe, Polo, Kappe mit Schirm
+  - Ansprechhaltung mit gebeugten Knien und vorgeneigtem Oberkörper
+  - Schwung mit Gewichtsverlagerung, Hüftdrehung, Handgelenkwinkel und Finish
+- [ ] **Idle-Aufwärmübung** bei längerem Warten (ab ca. 20–30 s)
+  - Linkes Knie hoch, rechter Ellbogen mit gedrehtem Oberkörper zum Knie, dann Seitenwechsel
+  - 4–6 Wiederholungen, Schläger vorher an die Tasche lehnen, Abbruch beim Drücken des Schlagknopfs
+
+## Wertung
+
+- [ ] **Leaderboard im Augusta-Stil** für die Spieler am selben Tablet (kein Online-Leaderboard)
+  - Grüne Tafel, weiße Namensschilder, unter Par rot, Par und darüber grün
+  - Scorecard schöner gestalten (wirkt bisher pixelig)
+- [ ] **Platz-Bestenliste („All-Time Best“)**: die besten Runden je Platz, auf dem Gerät gespeichert
+
+## Neuer Spielmodus
+
+- [ ] **Lunar Lander** (zuerst als eigener Modus zum Ausprobieren)
+  - Avatar springt aus der Raumkapsel, das Golfbag wird zur Rakete (senkrecht, Abgasstrahl unten)
+  - Steuerung: Handy neigen = Avatar neigen, roter Knopf = Schub; Mondschwerkraft, begrenzter Treibstoff
+  - Landung nur langsam, aufrecht und ohne Seitendrift gültig; Wertung nach Abstand, Treibstoff, Weichheit
+  - Hilfen für 3D: Schatten, Zielring, Anzeige für Höhe/Sinkrate/Treibstoff, Verfolgerkamera
+  - Später vielleicht: Landepunkt = Abschlag auf der Mondbahn
