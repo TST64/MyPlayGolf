@@ -16,6 +16,7 @@ import {info} from './hud.js';
 import {norm} from './input.js';
 import './swinglab.js';
 import {windSound} from './audio.js';
+import {landerTick} from './lander.js';
 import {boot} from './ui/screens.js';
 import './ui/menu.js';
 
@@ -45,9 +46,11 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  requestAnimationFrame(loop);
  const menus=!$('screens').hidden;
  if(S.pad&&!menus){prev=now;if(S.holding)S.charge=S.motion?norm():(1-Math.cos((now-S.t0)/450))/2;bar();return}
- const busy=S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
+ const busy=S.lander||S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
  if(!busy&&now-prev<IDLE_MS)return;
  const dt=Math.min(.05,(now-prev)/1000);prev=now;
+ // Spielmodus Mondlandung: eigene Steuerung, Kamera und Anzeige (lander.js)
+ if(S.lander){aimLine.visible=false;landerTick(dt,now/1000);meteorTick(now/1000,cam);ren.render(scene,cam);return}
  if(S.flying){if(now-S.swingAt>180){tick(Math.min(.033,dt));info()}}else S.aim+=S.turn*dt*.6;
  if(S.holding)S.charge=(S.remote||S.motion)?(S.remote?S.remotePeak:norm()):(1-Math.cos((now-S.t0)/450))/2;
  bar();

@@ -63,6 +63,15 @@
 <button id="reload" class="small">Hauptmenü</button>
 </div>
 
+<div id="lander" hidden>
+ <div id="lHud"></div>
+ <div id="lFuelBar" aria-label="Treibstoff"><div id="lFuel"></div></div>
+ <p id="lMsg"></p>
+ <div id="lPad"><button id="lUp" aria-label="Nach vorn neigen">▲</button><button id="lLeft" aria-label="Nach links neigen">◀</button><button id="lRight" aria-label="Nach rechts neigen">▶</button><button id="lDown" aria-label="Nach hinten neigen">▼</button></div>
+ <button id="lThrust">Schub</button>
+ <div id="lSide"><button id="lTiltDev">Neigen mit dem Gerät</button><button id="lQuit">Hauptmenü</button></div>
+ <div id="lResult" hidden><h2 id="lTitle"></h2><div id="lLines"></div><div class="row"><button id="lAgain">Nochmal</button><button id="lMenu">Hauptmenü</button></div></div>
+</div>
 <div id="screens" hidden>
  <section id="s-start" hidden>
   <h1>Schwungloch</h1>
@@ -70,6 +79,7 @@
   <button id="goHost" class="card"><b>Ich bin der Bildschirm</b><small>Tablet, Laptop oder Fernseher zeigt den Platz. Die Spieler schlagen mit ihren Handys.</small></button>
   <button id="goJoin" class="card"><b>Ich bin Spieler</b><small>Mit dem Handy bei einem Bildschirm mitspielen.</small></button>
   <button id="goSolo" class="card"><b>Allein spielen</b><small>Alles auf diesem Gerät.</small></button>
+  <button id="goLander" class="card moon"><b>Mondlandung</b><small>Spielmodus: Mit dem Golfbag als Rakete aus der Kapsel springen und sanft auf dem Landeplatz aufsetzen.</small></button>
   <details id="net"><summary>Verbindung</summary><div>
    <p>Die Geräte brauchen kein gemeinsames WLAN, nur Internet. Klappt die Verbindung nicht (oft in Hotel-WLANs),
     hilft ein Handy-Hotspot oder ein eigener Umleitungsserver (TURN), zum Beispiel ein kostenloses Konto bei Metered oder Cloudflare.

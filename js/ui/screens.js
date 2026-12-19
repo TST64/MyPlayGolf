@@ -9,6 +9,7 @@ import {theme} from '../courses/index.js';
 import {newWind} from '../wind.js';
 import {updateCard,bestOf} from '../scorecard.js';
 import {host,startRound,join,load} from '../net.js';
+import {startLander} from '../lander.js';
 import {loadTurn,saveTurn,ROUTE_TEXT} from '../ice.js';
 
 const IDS=['start','course','lobby','join','wait'];
@@ -24,6 +25,7 @@ let mode='';// 'host' oder 'solo'
 // ---------- Start ----------
 $('goHost').onclick=()=>{mode='host';courses()};
 $('goSolo').onclick=()=>{mode='solo';courses()};
+$('goLander').onclick=()=>startLander();
 $('goJoin').onclick=()=>show('join','');
 
 // ---------- Platzwahl ----------

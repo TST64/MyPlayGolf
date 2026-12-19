@@ -58,7 +58,7 @@ Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
 
 ## Neuer Spielmodus
 
-- [ ] **Lunar Lander** (zuerst als eigener Modus zum Ausprobieren)
+- [x] **Lunar Lander** (zuerst als eigener Modus zum Ausprobieren) – Startbildschirm „Mondlandung“, js/lander.js. Offen: Handy als Joystick bei Tablet als Bildschirm (bisher Steuerkreuz, Tastatur oder Gerät neigen)
   - Avatar springt aus der Raumkapsel, das Golfbag wird zur Rakete (senkrecht, Abgasstrahl unten)
   - Steuerung: Handy neigen = Avatar neigen, roter Knopf = Schub; Mondschwerkraft, begrenzter Treibstoff
   - Landung nur langsam, aufrecht und ohne Seitendrift gültig; Wertung nach Abstand, Treibstoff, Weichheit

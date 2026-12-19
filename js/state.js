@@ -13,6 +13,8 @@ export const S={
  // Handy: pad=true, link = Verbindung zum Bildschirm, myId = eigene Spieler-ID, myTurn = ich bin dran.
  // lobby=true: Bildschirm sammelt noch Spieler, die Runde hat nicht begonnen.
  host:false,lobby:false,pad:false,link:null,myId:'',myTurn:false,
+ // Spielmodus Mondlandung (lander.js)
+ lander:false,
 };
 
 // Handy -> Bildschirm

@@ -148,3 +148,24 @@ html.pad #menuBtn{display:none}
 #setup input{width:5.5em;font:inherit;padding:6px;border-radius:6px;border:1px solid #0003;text-align:right}
 #setup .row{display:flex;gap:8px;margin-top:8px}
 #setup .row button{flex:1;min-height:40px}
+
+/* Spielmodus Mondlandung */
+html.lander :is(#ui,#info,#board,#cardBtn,#scorecard,#shot,#menuBtn,#menu){display:none!important}
+#lander{position:fixed;inset:0;z-index:5;pointer-events:none;color:#e9eaee;font-size:15px}
+#lander button{pointer-events:auto;background:#2b2d34e6;color:#e9eaee;border:1px solid #ffffff30}
+#lHud{position:absolute;left:12px;top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;background:#000a;padding:8px 12px;border-radius:6px;max-width:calc(100% - 24px)}
+#lHud b{font-variant-numeric:tabular-nums}
+#lHud .ok b{color:#7dffb0}#lHud .bad b{color:#ff8a7a}
+#lFuelBar{position:absolute;left:12px;top:56px;width:min(260px,50vw);height:10px;background:#ffffff25;border-radius:5px;overflow:hidden}
+#lFuel{height:100%;width:100%;background:#4aa3d8}#lFuel.low{background:#e8503a}
+#lMsg{position:absolute;left:50%;top:76px;transform:translateX(-50%);margin:0;background:#000a;padding:6px 12px;border-radius:6px;text-align:center;max-width:calc(100% - 24px)}
+#lMsg:empty{display:none}
+#lPad{position:absolute;left:16px;bottom:16px;display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px}
+#lPad button{min-height:0;font-size:20px}
+#lUp{grid-area:1/2}#lLeft{grid-area:2/1}#lRight{grid-area:2/3}#lDown{grid-area:3/2}
+#lThrust{position:absolute;right:16px;bottom:16px;width:120px;height:120px;border-radius:50%!important;background:#e8503a!important;font-size:20px;touch-action:none}
+#lSide{position:absolute;right:12px;top:10px;display:grid;gap:6px}
+#lSide button{min-height:36px;font-size:14px;padding:0 12px}
+#lResult{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;background:#14161bf0;border:1px solid #ffffff30;border-radius:10px;padding:18px 20px;width:min(380px,calc(100% - 32px));text-align:center}
+#lResult h2{margin:0 0 8px}#lResult p{margin:4px 0}
+#lResult .row{display:flex;gap:8px;margin-top:12px}#lResult .row button{flex:1;min-height:48px}

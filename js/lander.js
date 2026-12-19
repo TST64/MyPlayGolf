@@ -1,0 +1,176 @@
+// Spielmodus „Mondlandung“ (Lunar Lander): Der Astronaut springt aus der Raumkapsel, das Golfbag auf dem Rücken
+// wird zur Rakete. Mit Neigen und Schub soll er sanft auf dem Landeplatz am Grün von Loch 1 der Mondbasis aufsetzen.
+//
+// Physik: Mondschwerkraft 1,62 m/s², Schub bis 3,4 m/s² entlang der Körperachse, begrenzter Treibstoff.
+// Gültige Landung: Sinken unter 2 m/s, seitlich unter 1,5 m/s, höchstens 12° Neigung. Sonst purzelt er in den Staub.
+// Wertung: Nähe zum Ziel, übriger Treibstoff, Weichheit. Bestwert bleibt auf dem Gerät (localStorage golfLander).
+//
+// Steuerung: Pfeiltasten bzw. WASD neigen, Leertaste gibt Schub. Am Bildschirm Steuerkreuz und Schubknopf.
+// Auf Handy und Tablet kann man stattdessen das Gerät neigen („Neigen mit dem Gerät“).
+import * as THREE from 'three';
+import {$} from './util.js';
+import {S} from './state.js';
+import {scene,cam,mesh,followSun} from './scene.js';
+import {golfer} from './golfer.js';
+import {hole} from './courses/index.js';
+import {buildWorld} from './world/index.js';
+import {show} from './ui/screens.js';
+
+const G=1.62,THRUST=3.4,FUEL=100,BURN=3.6,MAX_TILT=.6; // MAX_TILT in rad (gut 34°)
+const SAFE={vy:2,vh:1.5,tilt:12};
+
+// ---------- Astronaut mit Golfbag-Rakete ----------
+const astro=new THREE.Group();astro.visible=false;scene.add(astro);
+const P=(geo,c,x,y,z,par=astro)=>{const m=mesh(geo,c,x,y,z);par.add(m);return m};
+P(new THREE.CapsuleGeometry(.28,.55,4,10),0xeef0f3,0,1.05,0);                           // Rumpf
+P(new THREE.SphereGeometry(.27,16,12),0xeef0f3,0,1.65,0);                               // Helm
+P(new THREE.SphereGeometry(.275,16,12,-.9,1.8,.9,1),0xd4a017,0,1.65,0).material.emissive.setHex(0x3a2a00); // Visier
+for(const z of[-.14,.14]){P(new THREE.CapsuleGeometry(.1,.5,4,8),0xd3d6db,0,.45,z);P(new THREE.BoxGeometry(.22,.1,.16),0x8e9096,.04,.12,z)}
+for(const z of[-.36,.36])P(new THREE.CapsuleGeometry(.08,.45,4,8),0xeef0f3,.05,1.05,z).rotation.x=z>0?-.25:.25;
+const band=P(new THREE.CylinderGeometry(.3,.3,.08,16),0x4aa3d8,0,1.2,0);
+// Golfbag als Rakete, senkrecht auf dem Rücken, mit Schlägern oben und Düse unten
+const pack=new THREE.Group();pack.position.set(.42,1.05,0);astro.add(pack); // Rücken ist +x, Visier schaut nach -x
+P(new THREE.CylinderGeometry(.2,.17,1.1,12),0x1f5fa8,0,0,0,pack);
+P(new THREE.CylinderGeometry(.22,.22,.1,12),0xffffff,0,.55,0,pack);
+for(let i=0;i<4;i++){P(new THREE.BoxGeometry(.04,.4,.04),0xcccccc,(i%2-.5)*.14,.75,(i-1.5)*.08,pack);P(new THREE.BoxGeometry(.1,.1,.14),i<2?0x8b1e1e:0x555555,(i%2-.5)*.14,.97,(i-1.5)*.08,pack)}
+P(new THREE.CylinderGeometry(.12,.2,.22,12),0x55575c,0,-.66,0,pack);
+const flameMat=new THREE.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending});
+const flame=new THREE.Mesh(new THREE.ConeGeometry(.17,1,10,1,true),flameMat);flame.rotation.x=Math.PI;flame.position.y=-1.25;pack.add(flame);
+const core=new THREE.Mesh(new THREE.ConeGeometry(.08,.6,8,1,true),new THREE.MeshBasicMaterial({color:0xfff6d0,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+core.rotation.x=Math.PI;core.position.y=-1.05;pack.add(core);
+// Schatten-Fleck, Landeplatz, Kapsel
+const blob=new THREE.Mesh(new THREE.CircleGeometry(.8,20),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.45,depthWrite:false}));blob.rotation.x=-Math.PI/2;blob.visible=false;scene.add(blob);
+const pad=new THREE.Group();pad.visible=false;scene.add(pad);
+for(const [r,w,c] of[[6,.35,0xffd24a],[3,.25,0xffffff],[.6,.6,0xe8503a]]){const m=new THREE.Mesh(new THREE.RingGeometry(r-w,r,40),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.9,depthWrite:false}));m.rotation.x=-Math.PI/2;pad.add(m)}
+const dust=new THREE.Mesh(new THREE.RingGeometry(.5,3,24),new THREE.MeshBasicMaterial({color:0xcfd1d6,transparent:true,opacity:0,depthWrite:false}));dust.rotation.x=-Math.PI/2;scene.add(dust);
+const pod=new THREE.Group();pod.visible=false;scene.add(pod);
+P(new THREE.ConeGeometry(1.6,2.6,10),0xb9bcc2,0,1.3,0,pod);P(new THREE.CylinderGeometry(1.65,1.65,.3,10),0x5a3a22,0,0,0,pod);
+P(new THREE.BoxGeometry(.9,1.2,.1),0x111111,0,1,1.25,pod); // offene Luke
+
+// ---------- Zustand ----------
+const st={on:false,phase:'',pos:new THREE.Vector3(),vel:new THREE.Vector3(),tilt:{f:0,r:0},want:{f:0,r:0},thrust:0,fuel:FUEL,t:0,heading:0,spin:null,result:null};
+const keys={};let touch={f:0,r:0,thrust:false},orient=null,orientRef=null;
+const best=()=>{try{return+localStorage.golfLander||0}catch(e){return 0}};
+
+export const landerOn=()=>st.on;
+
+export function startLander(){
+ buildWorld('mond',0);
+ S.lander=true;st.on=true;document.documentElement.classList.add('lander');show(null);
+ $('lander').hidden=false;$('lResult').hidden=true;
+ const pin=hole.pin,tee=hole.tee,dx=pin.x-tee.x,dz=pin.z-tee.z,L=Math.hypot(dx,dz);
+ st.heading=Math.atan2(dx,-dz);
+ const back=200+Math.random()*60,side=(Math.random()-.5)*80,fx=dx/L,fz=dz/L;
+ st.pos.set(pin.x-fx*back-fz*side,0,pin.z-fz*back+fx*side);st.pos.y=hole.height(st.pos.x,st.pos.z)+110+Math.random()*30;
+ st.vel.set(fx*(4+Math.random()*3),0,fz*(4+Math.random()*3));
+ st.tilt={f:0,r:0};st.want={f:0,r:0};st.thrust=0;st.fuel=FUEL;st.t=0;st.phase='jump';st.spin=null;st.result=null;st.empty=false;
+ pod.position.set(st.pos.x-fx*4,st.pos.y+.5,st.pos.z-fz*4);pod.rotation.set(Math.PI/2,st.heading,0);pod.visible=true;
+ pad.position.set(pin.x,hole.height(pin.x,pin.z)+.06,pin.z);pad.visible=true;
+ astro.visible=blob.visible=true;golfer.visible=false;
+ cam.position.set(st.pos.x-fx*14,st.pos.y+6,st.pos.z-fz*14);
+ msg('Absprung! Neigen steuert, Schub bremst den Fall. Ziel: der gelbe Ring.');
+}
+export function stopLander(){
+ st.on=false;S.lander=false;document.documentElement.classList.remove('lander');$('lander').hidden=true;
+ astro.visible=blob.visible=pad.visible=pod.visible=false;dust.material.opacity=0;golfer.visible=true;
+}
+// Meldung oben; verschwindet nach ein paar Sekunden von selbst
+let msgUntil=0;
+const msg=(t,sec=6)=>{$('lMsg').textContent=t;msgUntil=performance.now()/1000+sec};
+
+// ---------- Eingabe ----------
+addEventListener('keydown',e=>{if(!st.on)return;keys[e.code]=true;if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.code]=false});
+function bindHold(id,on,off){const b=$(id);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);on()};b.onpointerup=b.onpointercancel=b.onpointerleave=off;b.oncontextmenu=e=>e.preventDefault()}
+bindHold('lThrust',()=>touch.thrust=true,()=>touch.thrust=false);
+for(const[id,f,r]of[['lUp',1,0],['lDown',-1,0],['lLeft',0,-1],['lRight',0,1]])bindHold(id,()=>{touch.f=f||touch.f;touch.r=r||touch.r},()=>{if(f)touch.f=0;if(r)touch.r=0});
+$('lTiltDev').onclick=async()=>{
+ try{if(window.DeviceOrientationEvent?.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')return msg('Neigungssensor abgelehnt. Das Steuerkreuz geht weiterhin.')}catch(e){return msg('Neigungssensor ist hier gesperrt.')}
+ orientRef=null;addEventListener('deviceorientation',e=>{if(e.beta==null)return;if(!orientRef)orientRef={b:e.beta,g:e.gamma};orient={b:e.beta-orientRef.b,g:e.gamma-orientRef.g}});
+ msg('Neigen mit dem Gerät: so halten wie jetzt = gerade. Nach vorn kippen fliegt vorwärts.');$('lTiltDev').hidden=true;
+};
+$('lAgain').onclick=()=>startLander();
+$('lMenu').onclick=()=>location.replace(location.pathname);
+$('lQuit').onclick=()=>location.replace(location.pathname);
+
+function input(){
+ let f=touch.f,r=touch.r;
+ if(keys.ArrowUp||keys.KeyW)f=1;if(keys.ArrowDown||keys.KeyS)f=-1;if(keys.ArrowLeft||keys.KeyA)r=-1;if(keys.ArrowRight||keys.KeyD)r=1;
+ // Gerät: 25° Kippen = voller Ausschlag; vorn/hinten am Querformat-Tablet über gamma, sonst beta
+ if(orient&&!f&&!r){const land=Math.abs(screen.orientation?.angle||0)===90,fb=land?-orient.g:-orient.b,lr=land?orient.b*(screen.orientation.angle===90?1:-1):orient.g;
+  f=Math.max(-1,Math.min(1,fb/25));r=Math.max(-1,Math.min(1,lr/25))}
+ st.want.f=f*MAX_TILT;st.want.r=r*MAX_TILT;
+ return touch.thrust||keys.Space;
+}
+
+// ---------- Pro Bild ----------
+export function landerTick(dt,sec){
+ if(!st.on)return;
+ st.t+=dt;
+ if(msgUntil&&sec>msgUntil){msgUntil=0;$('lMsg').textContent=''}
+ const fx=Math.sin(st.heading),fz=-Math.cos(st.heading),F=new THREE.Vector3(fx,0,fz),Rt=new THREE.Vector3(-fz,0,fx);
+ const ground=hole.height(st.pos.x,st.pos.z),alt=st.pos.y-ground;
+ if(st.phase==='jump'||st.phase==='fly'){
+  if(st.phase==='jump'&&st.t>1.2){st.phase='fly'}
+  const burn=input()&&st.fuel>0&&st.phase==='fly';
+  st.thrust+=((burn?1:0)-st.thrust)*Math.min(1,dt*8);
+  // Neigung folgt der Eingabe mit etwas Trägheit
+  st.tilt.f+=(st.want.f-st.tilt.f)*Math.min(1,dt*3);st.tilt.r+=(st.want.r-st.tilt.r)*Math.min(1,dt*3);
+  const dir=new THREE.Vector3().addScaledVector(F,Math.sin(st.tilt.f)).addScaledVector(Rt,Math.sin(st.tilt.r)).add(new THREE.Vector3(0,Math.cos(st.tilt.f)*Math.cos(st.tilt.r),0)).normalize();
+  st.vel.addScaledVector(dir,THRUST*st.thrust*dt);st.vel.y-=G*dt;
+  st.fuel=Math.max(0,st.fuel-BURN*st.thrust*dt);
+  st.pos.addScaledVector(st.vel,dt);
+  const g2=hole.height(st.pos.x,st.pos.z);
+  if(st.pos.y<=g2){st.pos.y=g2;touchdown()}
+  if(st.fuel<=0&&st.phase==='fly'&&!st.empty){st.empty=true;msg('Treibstoff leer!',4)}
+ }else if(st.phase==='crash'){
+  // purzeln und im Staub liegen bleiben
+  st.vel.y-=G*dt;st.pos.addScaledVector(st.vel,dt);const g2=hole.height(st.pos.x,st.pos.z);
+  if(st.pos.y<g2){st.pos.y=g2;st.vel.y=Math.abs(st.vel.y)*.35;st.vel.x*=.6;st.vel.z*=.6;st.spin.multiplyScalar(.6)}
+  astro.rotation.x+=st.spin.x*dt;astro.rotation.z+=st.spin.z*dt;
+  st.thrust=0;
+ }else st.thrust=0;
+ // Figur ausrichten: Blickrichtung = Flugrichtung zum Ziel, gekippt nach Eingabe
+ if(st.phase!=='crash'){astro.rotation.set(0,0,0);astro.rotateY(-st.heading-Math.PI/2);astro.rotateZ(st.tilt.f);astro.rotateX(-st.tilt.r)}
+ astro.position.copy(st.pos);
+ // Flamme flackert mit dem Schub
+ const fl=st.thrust*(.85+.3*Math.sin(sec*55)+.15*Math.sin(sec*31));flame.scale.set(.6+fl*.6,Math.max(.01,fl*1.4),.6+fl*.6);flame.visible=core.visible=st.thrust>.02;core.scale.set(1,Math.max(.01,fl),1);
+ // Schatten und Staub unter dem Astronauten
+ const gy=hole.height(st.pos.x,st.pos.z),a2=st.pos.y-gy;
+ blob.position.set(st.pos.x,gy+.05,st.pos.z);blob.scale.setScalar(.6+Math.min(3,a2*.03));blob.material.opacity=Math.max(.1,.55-a2*.004);
+ dust.position.set(st.pos.x,gy+.08,st.pos.z);dust.material.opacity=a2<12?st.thrust*(1-a2/12)*.5:0;dust.scale.setScalar(1+Math.sin(sec*9)*.1+(12-Math.min(12,a2))*.12);
+ // Kamera: hinter und über dem Astronauten in Flugrichtung, Blick leicht nach unten zum Boden
+ const want=new THREE.Vector3(st.pos.x-fx*13,Math.max(gy+3,st.pos.y+5),st.pos.z-fz*13);
+ cam.position.lerp(want,1-Math.pow(.92,dt*60));cam.lookAt(st.pos.x+fx*6,st.pos.y-2.5,st.pos.z+fz*6);
+ followSun(st.pos);
+ hud(a2,gy);
+}
+
+function hud(alt,gy){
+ const vh=Math.hypot(st.vel.x,st.vel.z),vy=st.vel.y,dist=Math.hypot(st.pos.x-hole.pin.x,st.pos.z-hole.pin.z),tilt=Math.hypot(st.tilt.f,st.tilt.r)*180/Math.PI;
+ const ok=(v,lim)=>v<=lim?'ok':'bad';
+ $('lHud').innerHTML=`<span>Höhe <b>${Math.max(0,alt).toFixed(0)} m</b></span>`+
+  `<span class="${ok(-vy,SAFE.vy)}">Sinken <b>${(-vy).toFixed(1)} m/s</b></span>`+
+  `<span class="${ok(vh,SAFE.vh)}">Seitlich <b>${vh.toFixed(1)} m/s</b></span>`+
+  `<span class="${ok(tilt,SAFE.tilt)}">Neigung <b>${tilt.toFixed(0)}°</b></span>`+
+  `<span>Ziel <b>${dist.toFixed(0)} m</b></span>`;
+ $('lFuel').style.width=st.fuel+'%';$('lFuel').classList.toggle('low',st.fuel<20);
+}
+
+function touchdown(){
+ const vy=-st.vel.y,vh=Math.hypot(st.vel.x,st.vel.z),tilt=Math.hypot(st.tilt.f,st.tilt.r)*180/Math.PI,dist=Math.hypot(st.pos.x-hole.pin.x,st.pos.z-hole.pin.z);
+ const soft=vy<=SAFE.vy&&vh<=SAFE.vh&&tilt<=SAFE.tilt;
+ if(soft){
+  st.phase='landed';st.vel.set(0,0,0);st.thrust=0;st.tilt={f:0,r:0};st.want={f:0,r:0};
+  const precision=Math.max(0,600-dist*20),fuel=Math.round(st.fuel*4),soft2=Math.round((SAFE.vy-vy)/SAFE.vy*200),score=Math.round(precision)+fuel+soft2;
+  const rec=score>best();if(rec)try{localStorage.golfLander=score}catch(e){}
+  result(dist<6?'Punktlandung!':'Gelandet!',[`Abstand zum Ziel ${dist.toFixed(1)} m`,`Aufsetzen ${vy.toFixed(1)} m/s`,`Treibstoff übrig ${Math.round(st.fuel)} %`,`Punkte ${score}${rec?' – neuer Rekord!':` (Rekord ${best()})`}`]);
+ }else{
+  st.phase='crash';st.spin=new THREE.Vector3((Math.random()-.5)*8,0,3+Math.random()*4);st.vel.y=Math.abs(st.vel.y)*.4;
+  const why=vy>SAFE.vy?`zu schnell gesunken (${vy.toFixed(1)} m/s)`:vh>SAFE.vh?`zu schnell seitlich (${vh.toFixed(1)} m/s)`:`zu schief (${tilt.toFixed(0)}°)`;
+  setTimeout(()=>result('Bruchlandung',[`Der Astronaut purzelt durch den Staub: ${why}.`,`Erlaubt: Sinken bis ${SAFE.vy} m/s, seitlich bis ${SAFE.vh} m/s, Neigung bis ${SAFE.tilt}°.`]),1800);
+ }
+}
+function result(title,lines){
+ $('lTitle').textContent=title;$('lLines').replaceChildren(...lines.map(t=>{const p=document.createElement('p');p.textContent=t;return p}));$('lResult').hidden=false;
+}

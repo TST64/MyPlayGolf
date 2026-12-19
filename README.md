@@ -16,6 +16,14 @@ Im Spiel öffnet „☰ Menü“ (unten links am Bildschirm) die Punkte Weitersp
 (wieder ab Loch 1, Scorecard leer) und Spiel beenden. Beim Beenden kehren alle zum Hauptmenü zurück;
 die Handys landen im Beitreten-Bildschirm und können mit demselben Code wieder einsteigen.
 
+## Mondlandung (Spielmodus)
+
+„Mondlandung“ auf dem Startbildschirm: Der Astronaut springt aus der Raumkapsel, das Golfbag auf dem Rücken ist die
+Rakete. Neigen (Steuerkreuz, Pfeiltasten/WASD oder „Neigen mit dem Gerät“) lenkt, Schub (Knopf oder Leertaste) bremst
+den Fall gegen die Mondschwerkraft. Ziel ist der gelbe Ring am Grün von Loch 1 der Mondbasis. Gültig ist eine Landung
+mit höchstens 2 m/s Sinken, 1,5 m/s seitlich und 12° Neigung; die Anzeige wird grün, wenn ein Wert passt. Punkte gibt
+es für Nähe zum Ziel, übrigen Treibstoff und weiches Aufsetzen; der Rekord bleibt auf dem Gerät.
+
 ## Plätze
 
 - **Übungsloch:** ein Par 3 über 135 m mit Teich, Bunker und Wassergraben.
@@ -166,6 +174,7 @@ Dann http://localhost:8080 öffnen.
 | `js/swinglab.js` | Schwung-Labor: Sensor-Aufzeichnung, Kennzahlen, Diagramm, Export |
 | `js/input.js` | Schlagknopf, Zielen, Handysensor, Kalibrierung |
 | `js/audio.js` | Geräusche |
+| `js/lander.js` | Spielmodus Mondlandung (Astronaut mit Golfbag-Rakete, Steuerung, Wertung) |
 | `js/net.js` | Verbindung Bildschirm und Handys, Nachrichtenprotokoll (oben in der Datei beschrieben) |
 | `js/wind.js` | Wind und Böen (gemeinsam für Geräusch und Bäume) |
 | `js/face.js` | Schlagfläche aus dem Drehratensensor, Einlernen (Slice/Draw) |
