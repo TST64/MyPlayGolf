@@ -24,10 +24,10 @@ function relative(start,goal,pt){
 // Kraft, mit der dieser Schlag (gleicher Schläger, Richtung, Wind) am nächsten ans Ziel gekommen wäre.
 // Wasser und Aus zählen als schlecht, damit trockene Lösungen gewinnen.
 function bestPower(shot){
- const club=CLUBS[shot.clubIndex],g=shot.target,dir=shot.aim+shot.spray;
+ const club=CLUBS[shot.clubIndex],g=shot.target,dir=shot.aim+shot.spray,face=shot.face||0;
  const score=r=>Math.hypot(g.x-r.x,g.z-r.z)+(r.kind==='water'||r.kind==='out'?1000:0);
  let best={p:1,s:Infinity,r:null};
- const tryP=(p,dt)=>{p=Math.min(1,Math.max(.05,p));const r=simulate(shot.start,dir,p,club,shot.wind,dt),s=score(r);if(s<best.s)best={p,s,r}};
+ const tryP=(p,dt)=>{p=Math.min(1,Math.max(.05,p));const r=simulate(shot.start,dir,p,club,shot.wind,dt,undefined,undefined,face),s=score(r);if(s<best.s)best={p,s,r}};
  for(let p=.05;p<=1.0001;p+=.05)tryP(p,1/30);
  best.s=Infinity;const c=best.p;for(let p=c-.05;p<=c+.0501;p+=.005)tryP(p,1/60);
  return best;
@@ -39,7 +39,10 @@ export function analyse(shot,kind,at){
  if(shot.swing?.putt){const r=shot.swing.raw;
   lines.push(`Putt: Schwung ${pct(r)} deines Vollschwungs, zählt doppelt – Kraft ${pct(shot.power)}${shot.power>=1?' (mehr geht mit dem Putter nicht)':''}.`)}
  else if(shot.swing){const r=shot.swing.raw;
-  lines.push(r>1.02?`Schwung ${pct(r)} deines Vollschwungs – zu kräftig: wirkt wie ${pct(shot.power)}, und der Ball ist ${deg(shot.spray)} nach ${side(shot.spray)} verzogen.`:`Schwung ${pct(r)} deines Vollschwungs.`)}
+  lines.push(r>1.02?`Schwung ${pct(r)} deines Vollschwungs – zu kräftig: wirkt wie ${pct(shot.power)}, und der Ball ist ${deg(shot.spray)} nach ${side(shot.spray)} verzogen.`:`Schwung ${pct(r)} deines Vollschwungs.`);
+  const f=shot.face||0;
+  if(Math.abs(f)>=1)lines.push(`Schlagfläche ${Math.round(Math.abs(f))}° ${f>0?'offen – Slice nach rechts':'geschlossen – Draw nach links'}.`);
+  else if(shot.swing.measured)lines.push('Schlagfläche gerade.')}
  else lines.push(`Kraft ${pct(shot.power)} (Knopf).`);
  if(kind==='holed'){lines.push('Eingelocht!');return lines}
 
@@ -66,14 +69,18 @@ export function analyse(shot,kind,at){
  // (Winkel zur direkten Linie mal geflogene Strecke), Überschwung (verzogener Ball) und Gelände.
  if(Math.abs(a.across)<1)lines.push('Richtung passt.');
  else{
-  const s=shot.start,dir=shot.aim+shot.spray,calmPt=simulate(s,dir,shot.power,CLUBS[shot.clubIndex],{x:0,z:0}),calm=relative(s,goal,calmPt);
+  // Schlagfläche: derselbe Schlag ohne Wind mit und ohne Schlagfläche
+  const s=shot.start,dir=shot.aim+shot.spray,club=CLUBS[shot.clubIndex],face=shot.face||0;
+  const calmPt=simulate(s,dir,shot.power,club,{x:0,z:0}),calm=relative(s,goal,calmPt);
+  const faced=face?relative(s,goal,simulate(s,dir,shot.power,club,{x:0,z:0},1/60,undefined,undefined,face)):calm,byFace=faced.across-calm.across;
   const direct=Math.atan2(goal.x-s.x,-(goal.z-s.z)),ang=a=>Math.atan2(Math.sin(a-direct),Math.cos(a-direct));
   const dist=Math.hypot(calmPt.x-s.x,calmPt.z-s.z),byAim=dist*Math.sin(ang(shot.aim)),bySpray=dist*Math.sin(ang(dir))-byAim;
-  const byWind=a.across-calm.across,bySlope=calm.across-byAim-bySpray;
+  const byWind=a.across-faced.across,bySlope=calm.across-byAim-bySpray;
   const parts=[];
   if(Math.abs(byWind)>=.5)parts.push(`Wind ${m(Math.abs(byWind))} ${side(byWind)}`);
   if(Math.abs(byAim)>=.5)parts.push(`Zielrichtung ${m(Math.abs(byAim))} ${side(byAim)}`);
   if(Math.abs(bySpray)>=.5)parts.push(`Überschwung ${m(Math.abs(bySpray))} ${side(bySpray)}`);
+  if(Math.abs(byFace)>=.5)parts.push(`Schlagfläche ${m(Math.abs(byFace))} ${side(byFace)}`);
   if(Math.abs(bySlope)>=.5)parts.push(`Gelände ${m(Math.abs(bySlope))} ${side(bySlope)}`);
   lines.push(`${m(Math.abs(a.across))} ${side(a.across)} der Linie ${pin?'zur Fahne':'zum Knick der Bahn'}${parts.length?` (${parts.join(', ')})`:''}.`);
  }

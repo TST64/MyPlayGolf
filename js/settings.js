@@ -6,16 +6,20 @@ import {calibrate} from './physics.js';
 
 const KEY='golfSettings';
 export const DEFAULTS={driver:220,putter:30};
+// Wirkung der Schlagfläche (Slice/Draw): 0 aus, .5 leicht, 1 normal, 1.5 stark
+export const FACE_LEVELS=[0,.5,1,1.5];
 export const LIMITS={driver:[100,350],putter:[3,60]};
 export const settings={...DEFAULTS};
 // v2: Putter-Standard von 20 auf 30 m; wer den alten Standard gespeichert hatte, bekommt den neuen
 try{const s=JSON.parse(localStorage[KEY]||'{}');if(!s.v&&s.putter===20)s.putter=30;Object.assign(settings,s,{v:2})}catch(e){}
+if(!FACE_LEVELS.includes(settings.face))settings.face=1;
 
 const clamp=(k,v)=>Math.min(LIMITS[k][1],Math.max(LIMITS[k][0],+v||DEFAULTS[k]));
 export const RATIO={'Driver':1,'Eisen 4':.84,'Holz 5':.81,'Eisen 5':.77,'Eisen 6':.72,'Eisen 7':.67,'Eisen 8':.62,'Eisen 9':.57,'Pitching Wedge':.51,'Sand Wedge':.4};
 export function apply(){calibrate(CLUBS.map(c=>[c,c===CLUBS[PUTTER]?settings.putter:settings.driver*(RATIO[c[0]]??1)]))}
 export function save(next){
  for(const k in DEFAULTS)if(k in next)settings[k]=clamp(k,next[k]);
+ if('face' in next&&FACE_LEVELS.includes(+next.face))settings.face=+next.face;
  try{localStorage[KEY]=JSON.stringify(settings)}catch(e){}
  apply();
 }

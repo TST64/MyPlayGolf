@@ -17,9 +17,9 @@ Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
 
 ## Schwung und Regeln
 
-- [ ] **Slice / Draw über den Handysensor**
-  - Schritt 1: Schlägerblatt offen/geschlossen (Drehung um die Handy-Längsachse von der Ansprechposition bis zum Treffmoment)
-  - Schritt 2: Schwungbahn außen-innen / innen-außen
+- [ ] **Slice / Draw über den Handysensor** (Schritt 1 erledigt: Schlagfläche, Einlernen, Wirkung im Menü, Anzeige; noch am echten Handy testen und ggf. FACE in physics.js nachstellen)
+  - [x] Schritt 1: Schlägerblatt offen/geschlossen (Drehung um die Handy-Längsachse von der Ansprechposition bis zum Treffmoment)
+  - [ ] Schritt 2: Schwungbahn außen-innen / innen-außen (erst nach Tests von Schritt 1 mit echten Schwüngen)
   - Ansprechposition kurz ruhig halten, Lern-Probeschwünge, Regler für die Effektstärke (Anfänger bis Profi)
   - Anzeige nach dem Schlag, z. B. „Bahn 4° außen-innen, Blatt 6° offen → Slice“
   - Knopf-Modus schlägt weiterhin gerade

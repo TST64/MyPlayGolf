@@ -26,6 +26,11 @@
    Der Putter erreicht volle Kraft schon mit halbem Vollschwung. Bleibt auf diesem Gerät gespeichert.</p>
   <div class="row"><button id="setSave">Übernehmen</button><button id="setReset">Standard</button></div>
  </details>
+ <details id="setupFace"><summary>Einstellungen: Slice und Draw</summary>
+  <label>Wirkung der Schlagfläche <select id="setFace"><option value="0">aus</option><option value="0.5">leicht</option><option value="1">normal</option><option value="1.5">stark</option></select></label>
+  <p class="sub">Mit Handyschwung zählt, ob die Schlagfläche im Treffmoment offen (Slice) oder geschlossen (Draw) ist.
+   Jedes Handy muss das einmal einlernen („Slice/Draw einlernen“ am Handy). Der Knopf schlägt immer gerade.</p>
+ </details>
 </div></div></div>
 <div id="ui">
 <div id="me"></div>
@@ -40,6 +45,7 @@
 <button id="right" aria-label="Nach rechts zielen">▶</button>
 <button id="cal" class="small">Vollschwung kalibrieren</button>
 <button id="sens" class="small">Handyschwung einschalten</button>
+<button id="learn" class="small" hidden>Slice/Draw einlernen</button>
 <button id="labBtn" class="small" hidden>Sensor-Rohwerte</button>
 <div id="lab" hidden>
  <p id="labEmpty">Noch kein Schwung aufgezeichnet. Halte den Knopf, schwinge und lass los. Am besten zuerst kalibrieren.</p>

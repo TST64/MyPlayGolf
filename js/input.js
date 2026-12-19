@@ -4,6 +4,7 @@ import {S,send} from './state.js';
 import {say} from './hud.js';
 import {press,release} from './game.js';
 import * as lab from './swinglab.js';
+import {twist,faceAngle,learning,learn,startLearning,stopLearning,learned,forget} from './face.js';
 
 // Kalibrierter Vollschwung als ungeglättete Spitze in °/s. Ältere Werte (golfRef) waren geglättet
 // und lagen etwa 20 % tiefer; sie werden umgerechnet, bis neu kalibriert wird.
@@ -34,7 +35,7 @@ $('sens').onclick=async()=>{
  }catch(e){return say('Der Sensorzugriff ist hier gesperrt. Der Knopf funktioniert weiterhin.')}
  let got=false;const probe=e=>{if(e.rotationRate&&e.rotationRate.alpha!=null)got=true};
  addEventListener('devicemotion',probe);
- setTimeout(()=>{removeEventListener('devicemotion',probe);S.motion=got;$('sens').hidden=got;$('labBtn').hidden=!got;
+ setTimeout(()=>{removeEventListener('devicemotion',probe);S.motion=got;$('sens').hidden=got;$('labBtn').hidden=!got;$('learn').hidden=!got;learnLabel();
   say(got?'Sensor aktiv. Handy gut festhalten, Knopf gedrückt halten, schwingen, loslassen.':'Keine Sensordaten. Hier geht nur der Knopf.');
   if(got&&(!S.pad||S.myTurn))$('swing').textContent='Halten und schwingen'},800);
 };
@@ -46,7 +47,7 @@ sw.onpointerdown=e=>{
  sw.setPointerCapture(e.pointerId);
  lab.begin(); // Sensorwerte dieses Schwungs aufzeichnen
  if(!S.pad){S.remote=false;return press()}
- if(!S.myTurn&&!S.cal)return; // Handy: nur wer dran ist (Kalibrieren geht immer)
+ if(!S.myTurn&&!S.cal&&!learning())return; // Handy: nur wer dran ist (Kalibrieren und Einlernen gehen immer)
  $('padShot').hidden=true;
  S.holding=true;S.charge=0;S.peak=0;send({t:'down',motion:S.motion});
 };
@@ -62,10 +63,22 @@ function done(){
  if(S.cal&&S.holding){S.holding=false;if(S.pad)send({t:'cancel'});
   if(!S.motion||S.peak<60){lab.begin();return say('Kein Schwung erkannt. Tippe nochmal auf Kalibrieren.')}
   S.cal=false;S.ref=S.peak;try{localStorage.golfRefRaw=S.ref}catch(e){}lab.finish({cal:true});return say('Kalibriert: Das ist jetzt 100 %.')}
- if(S.holding)lab.finish({raw:S.peak/S.ref});
- if(!S.pad)return release(S.motion,norm(),S.peak,S.peak/S.ref);
- if(S.holding){S.holding=false;send({t:'up',motion:S.motion,p:norm(),peak:S.peak,raw:S.peak/S.ref})}
+ const rec=S.holding?lab.finish({raw:S.peak/S.ref}):null,tw=S.motion?twist(rec?.samples):null;
+ // Einlernen der Schlagfläche: der Schwung schlägt nicht
+ if(learning()&&S.holding){S.holding=false;if(S.pad)send({t:'cancel'});say(learn(S.peak<60?null:tw));return learnLabel()}
+ const face=faceAngle(tw);
+ if(!S.pad)return release(S.motion,norm(),S.peak,S.peak/S.ref,face);
+ if(S.holding){S.holding=false;send({t:'up',motion:S.motion,p:norm(),peak:S.peak,raw:S.peak/S.ref,face})}
 }
+
+// Slice/Draw einlernen (Handy bzw. Alleinspielen). Ein zweites Tippen während des Einlernens bricht ab,
+// nach dem Einlernen bietet der Knopf an, neu einzulernen.
+function learnLabel(){$('learn').textContent=learning()?'Einlernen abbrechen':learned()?'Slice/Draw neu einlernen':'Slice/Draw einlernen'}
+$('learn').onclick=()=>{
+ if(learning()){stopLearning();say('Einlernen abgebrochen.')}
+ else{if(learned())forget();say(startLearning())}
+ learnLabel();
+};
 sw.onpointercancel=()=>{if(S.tail)return;S.holding=false;if(S.pad)send({t:'cancel'})};
 sw.oncontextmenu=e=>e.preventDefault();
 

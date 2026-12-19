@@ -78,6 +78,17 @@ Wer den Knopf mitten im Abschwung loslässt, ist meist noch nicht am schnellsten
 Loslassen weiter, bis die Drehrate unter 70 % der Spitze fällt, höchstens 350 ms. Erst dann wird geschlagen.
 Kalibrierungen aus älteren Versionen (geglättet) werden umgerechnet; neu kalibrieren ist genauer.
 
+## Slice und Draw (Schlagfläche)
+
+Mit Handyschwung zählt, ob die Schlagfläche im Treffmoment offen oder geschlossen ist. Das Handy summiert die Drehung
+vom Drücken des Knopfs (Ansprechposition) bis zur höchsten Drehrate (Treffmoment) auf; der Anteil um die Längsachse
+ist die Verdrehung der Schlagfläche (`js/face.js`). Jedes Handy lernt das einmal ein: „Slice/Draw einlernen“, dann
+drei gerade Schwünge (Nullpunkt und Streuung als Totzone) und ein Schwung mit bewusst offener Schlagfläche (Drehrichtung).
+Lernschwünge schlagen nicht. Ein offener Schlag startet rechts und dreht in der Luft weiter nach rechts (Slice), ein
+geschlossener nach links (Draw): bei 10° mit dem Eisen 7 gut 30 m. Auf dem Mond gibt es ohne Luft keine Kurve.
+Die Wirkung (aus, leicht, normal, stark) steht im Menü unter „Einstellungen: Slice und Draw“. Die Schwungbahn
+(außen-innen, innen-außen) wird noch nicht gemessen; der Überschwung verzieht in Richtung der Schlagfläche.
+
 ## Sensor-Rohwerte (Schwung-Labor)
 
 Sobald der Handyschwung eingeschaltet ist, gibt es den Knopf „Sensor-Rohwerte“. Jeder Schwung wird aufgezeichnet
@@ -147,6 +158,7 @@ Dann http://localhost:8080 öffnen.
 | `js/audio.js` | Geräusche |
 | `js/net.js` | Verbindung Bildschirm und Handys, Nachrichtenprotokoll (oben in der Datei beschrieben) |
 | `js/wind.js` | Wind |
+| `js/face.js` | Schlagfläche aus dem Drehratensensor, Einlernen (Slice/Draw) |
 | `js/ice.js` | Verbindungswege (STUN/TURN), eigener TURN-Server, Erkennen von direkt oder umgeleitet |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installierbare App (PWA), Offline-Start |
 

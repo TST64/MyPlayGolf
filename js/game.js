@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import {$} from './util.js';
 import {S} from './state.js';
-import {launch,advanceBall,final} from './physics.js';
+import {launch,advanceBall,final,faceStart,faceCurve} from './physics.js';
+import {settings} from './settings.js';
 import {analyse,showShot,hideShot} from './feedback.js';
 import {scene} from './scene.js';
 import {course,hole,holeIndex,theme,target,holeCount} from './courses/index.js';
@@ -29,9 +30,18 @@ export function face(){if(!current)return;const b=current.ball.position,t=target
 // Schwung über 100 % des Vollschwungs kostet Kontrolle: Was über 100 % liegt, wird abgezogen
 // (115 % wirkt wie 85 %), und der Ball wird seitlich verzogen, je mehr, desto stärker (bis gut 11°).
 // Die Seite ist zufällig, solange der Sensor die Schlagfläche noch nicht erkennt.
-export function overswing(raw){
+// Ist die Schlagfläche eingelernt (side = Vorzeichen der Schlagfläche), verzieht der Überschwung in deren Richtung.
+export function overswing(raw,side=0){
  if(raw<=1)return{power:raw,spray:0};
- return{power:Math.max(.05,2-raw),spray:(Math.random()<.5?-1:1)*Math.min(.2,(raw-1)*.4)};
+ return{power:Math.max(.05,2-raw),spray:(side||(Math.random()<.5?-1:1))*Math.min(.2,(raw-1)*.4)};
+}
+
+// Gemessene Schlagfläche {deg,dz} vom Handy in die wirksame Schlagfläche umrechnen: Totzone dz (Streuung
+// gerader Schwünge) abziehen, auf ±25° begrenzen, mit der eingestellten Wirkung (settings.face) multiplizieren.
+export function faceEffect(f){
+ if(!f||!settings.face||!isFinite(f.deg))return 0;
+ const a=Math.max(0,Math.abs(f.deg)-(f.dz||0));
+ return Math.sign(f.deg)*Math.min(25,a)*settings.face;
 }
 
 // swing = {raw, spray} beim Handyschwung (raw = ungekappter Anteil am Vollschwung), sonst null (Knopf)
@@ -39,10 +49,10 @@ let shot=null;
 export function hit(power,swing=null){
  const p=current;if(!p||S.flying||p.done)return;
  if(onGreen()&&+$('club').value!==PUTTER)setClub(PUTTER);
- const b=p.ball.position,clubIndex=+$('club').value,spray=swing?.spray||0;
+ const b=p.ball.position,clubIndex=+$('club').value,spray=swing?.spray||0,face=swing?.face||0;
  p.last={x:b.x,y:b.y,z:b.z};
- shot={start:{...p.last},aim:S.aim,spray,power,clubIndex,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
- const l=launch(b,S.aim+spray,power,CLUBS[clubIndex]);v.set(l.x,l.y,l.z);v.spin=l.spin;
+ shot={start:{...p.last},aim:S.aim,spray,face,power,clubIndex,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
+ const l=launch(b,S.aim+spray+faceStart(face),power,CLUBS[clubIndex]);v.set(l.x,l.y,l.z);v.spin=l.spin;v.side=faceCurve(face);
  p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];S.swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(`Kraft ${Math.round(power*100)} %`);
  hideShot();updateCard();
  navigator.vibrate&&navigator.vibrate(40);
@@ -135,13 +145,13 @@ export function press(){
 }
 // Knopf losgelassen: mit Knopfkraft (charge) oder mit gemessenem Schwung p schlagen.
 // raw = Schwung geteilt durch kalibrierten Vollschwung, ungekappt (kann über 1 liegen).
-export function release(isMotion,p,pk,raw){
+export function release(isMotion,p,pk,raw,f=null){
  if(!S.holding)return;S.holding=false;
  if(!isMotion)return hit(Math.max(.05,S.charge));
  if(pk<60)return say('Zu wenig Schwung. Versuch es nochmal.');
  const r=raw??p;
  // Putter: Schwung zählt doppelt (PUTT_GAIN), ohne Überschwung (ein zu fester Putt rollt einfach weiter)
  if(+$('club').value===PUTTER)return hit(Math.min(1,Math.max(.03,r*PUTT_GAIN)),{raw:r,spray:0,putt:true});
- const o=overswing(r);
- hit(o.power,{raw:r,spray:o.spray});
+ const face=faceEffect(f),o=overswing(r,Math.sign(face));
+ hit(o.power,{raw:r,spray:o.spray,face,measured:!!f&&!!settings.face});
 }

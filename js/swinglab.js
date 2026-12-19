@@ -32,11 +32,12 @@ export function sample(e){
 // info = {cal:true} für den Kalibrierschwung oder {raw} (Anteil am Vollschwung)
 export function finish(info){
  const s=rec;rec=null;
- if(!s||s.length<5)return;
+ if(!s||s.length<5)return null;
  const swing={at:Date.now(),...info,up:s.up??null,samples:s};
  if(info.cal)store.ref=swing;
  store.swings.unshift(swing);store.swings.length=Math.min(store.swings.length,KEEP);
  persist();shown=0;render();
+ return swing;
 }
 
 // ---------- Kennzahlen ----------

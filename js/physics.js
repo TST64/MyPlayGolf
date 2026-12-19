@@ -20,6 +20,10 @@ export const tune={};
 //   start  Abflugwinkel = Loft · start[0] + start[1] Grad (der Ball startet flacher, als der Schläger geneigt ist)
 // Abgestimmt auf: Driver Scheitel 30 m, Landung 39°, 13 m Rollen; Eisen 7 Landung 43°, 7 m; Sand Wedge 3 m.
 export const AIR={cd:.0047,lift:[.0042,.00008],grip:100,start:[.55,5]};
+// Schlagfläche (Slice/Draw): Der Ball startet etwa in Richtung der Schlagfläche (start · Winkel) und bekommt
+// Seitendrall, der ihn in der Luft weiter in dieselbe Richtung zieht (curve je Grad, Beschleunigung = Wert · v²).
+// Abgestimmt: 10° offen mit dem Eisen 7 landen gut 30 m rechts (etwa die Hälfte durch die Kurve).
+export const FACE={start:.75,curve:.00009};
 // Ohne Luft (Mond) fliegen die Schläger anders; dort wird eigens kalibriert, auf das MOON-fache der Weite
 // (der Putter wie auf der Erde), sobald ein solcher Platz zum ersten Mal gebraucht wird.
 const MOON=4.5,tunes=new Map();let targets=[];
@@ -71,7 +75,9 @@ export function advanceBall(b,v,dt,w,H=hole,T=theme){
   if(T.space){v.x+=w.x*.18*dt;v.z+=w.z*.18*dt}
   else{const rx=v.x-w.x,rz=v.z-w.z,s=Math.hypot(rx,v.y,rz),h=Math.hypot(rx,rz),cl=v.spin||0,ry=v.y;
    v.x-=AIR.cd*s*rx*dt;v.y-=AIR.cd*s*ry*dt;v.z-=AIR.cd*s*rz*dt;
-   if(h>.5&&cl){v.x-=cl*s*ry*rx/h*dt;v.y+=cl*s*h*dt;v.z-=cl*s*ry*rz/h*dt}}
+   if(h>.5&&cl){v.x-=cl*s*ry*rx/h*dt;v.y+=cl*s*h*dt;v.z-=cl*s*ry*rz/h*dt}
+   // Seitendrall: quer zur Flugrichtung, positiv nach rechts
+   if(h>.5&&v.side){v.x-=v.side*s*rz*dt;v.z+=v.side*s*rx*dt}}
   b.x+=v.x*dt;b.y+=v.y*dt;b.z+=v.z*dt;if(H.obstacles.length)ev=obstacle(H,b,v,dt)}
  if(b.y>G(b.x,b.z)+R)return ev;
  b.y=G(b.x,b.z)+R;
@@ -82,7 +88,7 @@ export function advanceBall(b,v,dt,w,H=hole,T=theme){
  if(s==='water')return'water';
  // Aufspringen: ein harter Aufprall kostet viel Tempo, ein leichtes Aufsetzen wenig (stufenlos, sonst würde ein
  // etwas stärkerer Schlag durch einen zweiten Hüpfer kürzer als ein schwächerer)
- if(v.y<-3&&s!=='sand'){const q=SOAK[s]??1,k=(1-(1-keep)*q*Math.min(1,(-v.y-3)/9))*Math.max(.2,1-AIR.grip*q*(v.spin||0));v.y*=-up;v.x*=k;v.z*=k;v.spin=(v.spin||0)*.2;return'bounce'}
+ if(v.y<-3&&s!=='sand'){const q=SOAK[s]??1,k=(1-(1-keep)*q*Math.min(1,(-v.y-3)/9))*Math.max(.2,1-AIR.grip*q*(v.spin||0));v.y*=-up;v.x*=k;v.z*=k;v.spin=(v.spin||0)*.2;v.side=0;return'bounce'}
  v.y=0;const h=Math.hypot(v.x,v.z),n=Math.max(0,h-BRAKE[s]*(T.brake??1)*g/9.81*dt);
  if(h){v.x*=n/h;v.z*=n/h}
  b.x+=v.x*dt;b.z+=v.z*dt;b.y=G(b.x,b.z)+R;
@@ -91,12 +97,16 @@ export function advanceBall(b,v,dt,w,H=hole,T=theme){
  return null;
 }
 
+export const faceStart=f=>(f||0)*FACE.start*Math.PI/180;
+export const faceCurve=f=>(f||0)*FACE.curve;
+
 // Endet ein Schlag mit diesem Ereignis?
 export const final=e=>e==='out'||e==='water'||e==='holed'||e==='rest';
 
 // Einen Schlag komplett durchrechnen. Liefert {kind,x,z}: wo und wie der Ball zur Ruhe kommt.
-export function simulate(start,aim,power,club,w,dt=1/60,H=hole,T=theme){
- const b={x:start.x,y:start.y,z:start.z},v=launch(start,aim,power,club,H,T);
+// face = Schlagfläche in Grad (positiv offen), verdreht Startrichtung und gibt Seitendrall.
+export function simulate(start,aim,power,club,w,dt=1/60,H=hole,T=theme,face=0){
+ const b={x:start.x,y:start.y,z:start.z},v=launch(start,aim+faceStart(face),power,club,H,T);v.side=faceCurve(face);
  for(let t=0;t<150;t+=dt){const e=advanceBall(b,v,dt,w,H,T);if(final(e))return{kind:e,x:b.x,z:b.z}}
  return{kind:'rest',x:b.x,z:b.z};
 }
