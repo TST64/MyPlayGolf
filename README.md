@@ -27,6 +27,12 @@ die Handys landen im Beitreten-Bildschirm und können mit demselben Code wieder 
   Grau-silberner Boden mit Kratern und Felsen, Sternenhimmel, die Erde am Horizont, der Golfer im Raumanzug.
   Flüge laufen dreimal so schnell ab, sonst dauert ein Wedge-Schlag fast 25 Sekunden.
 
+**Wasser:** Ein Ball im Wasser kostet einen Strafschlag. Das Spiel sucht in der Flugbahn den Punkt, an dem der Ball
+zuletzt ins Wasser gekreuzt ist, und droppt nach Regel 17: bei roten Pfählen innerhalb von zwei Schlägerlängen davon,
+nicht näher zur Fahne; bei gelben Pfählen hinter dem Wasser auf der Linie Fahne–Kreuzungspunkt. Ist die letzte Stelle
+günstiger (oder kein Kreuzungspunkt zu finden), geht es von dort weiter. Ein weißer Ring zeigt den Drop bis zum
+nächsten Schlag. Aus bleibt Schlag und Distanz.
+
 Der Abschlag ist eine hellere Fläche mit zwei roten Abschlagmarken. Baumkronen bremsen den Ball, große Felsen
 werfen ihn zurück. Das Spiel schlägt zu jedem Schlag einen Schläger vor: den kürzesten, der das Ziel
 (Fahne bzw. Knick der Bahn) mit voller Kraft erreicht.

@@ -12,6 +12,7 @@
 //     height(x,z)             Bodenhöhe in Metern
 //     surface(x,z)            'tee' | 'fairway' | 'rough' | 'green' | 'sand' | 'water'
 //     isOut(x,z)              true außerhalb der Aus-Grenze
+//     penalty(x,z)            optional: Pfahlfarbe am Wasser, 'red' (Standard) oder 'yellow'
 //     decorate(kit)           stellt Bäume, Wasser, Pfähle usw. auf (kit: siehe world/scenery.js)
 //     paint(ctx,colors)       optional: malt das Bodenbild in Weltkoordinaten (Meter), statt Dreiecke einzufärben
 //   prepare()                 optional: lädt Daten nach (async), bevor der Platz gebaut wird (siehe bremer.js)
@@ -45,7 +46,7 @@ export function loadCourse(id,i=0){
  holeIndex=Math.max(0,Math.min(course.holes.length-1,i));
  const h=course.holes[holeIndex],pick=k=>h[k]??course[k];
  const base={tee:h.tee,pin:h.pin,par:h.par??3,length:h.length,path:h.path??[h.tee,h.pin],ground:pick('ground'),height:pick('height'),
-  surface:pick('surface'),isOut:pick('isOut'),decorate:pick('decorate'),paint:pick('paint'),obstacles:[]};
+  surface:pick('surface'),isOut:pick('isOut'),penalty:pick('penalty')??(()=>'red'),decorate:pick('decorate'),paint:pick('paint'),obstacles:[]};
  // Abschlag: rechteckige Fläche in Richtung des ersten Wegstücks, farblich abgesetzt.
  const a=base.path[1],dx=a.x-h.tee.x,dz=a.z-h.tee.z,L=Math.hypot(dx,dz)||1,fx=dx/L,fz=dz/L;
  base.teeDir=Math.atan2(fx,-fz);

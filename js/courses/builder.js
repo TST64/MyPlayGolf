@@ -128,5 +128,7 @@ export function makeHole(o){
   for(let i=0;i<9;i++)k.mountain(back.x-160+i*40+rng()*10,back.z-rng()*30,30+rng()*25,25+rng()*30);
  }
 
- return{par:o.par,tee,pin,path,ground:{x:(x0+x1)/2,z:(z0+z1)/2,width:x1-x0,depth:z1-z0},height,surface,isOut:(x,z)=>project(path,x,z).dist>out,decorate,length:L};
+ // Pfahlfarbe am Wasser: Graben gelb, Teiche rot (Regel 17, siehe game.js)
+ const penalty=(x,z)=>{const p=project(path,x,z);return creek&&p.dist<(creek.span??out)&&Math.abs(p.s-creek.s)<creek.width/2+1?'yellow':'red'};
+ return{par:o.par,tee,pin,path,ground:{x:(x0+x1)/2,z:(z0+z1)/2,width:x1-x0,depth:z1-z0},height,surface,penalty,isOut:(x,z)=>project(path,x,z).dist>out,decorate,length:L};
 }

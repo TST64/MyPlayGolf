@@ -2,7 +2,7 @@
 // Gespielt wird immer mit dem Ball des aktuellen Spielers (players.js).
 import * as THREE from 'three';
 import {$} from './util.js';
-import {S} from './state.js';
+import {S,R} from './state.js';
 import {launch,advanceBall,final,faceStart,faceCurve} from './physics.js';
 import {settings} from './settings.js';
 import {analyse,showShot,hideShot} from './feedback.js';
@@ -53,7 +53,7 @@ export function hit(power,swing=null){
  p.last={x:b.x,y:b.y,z:b.z};
  shot={start:{...p.last},aim:S.aim,spray,face,power,clubIndex,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
  const l=launch(b,S.aim+spray+faceStart(face),power,CLUBS[clubIndex]);v.set(l.x,l.y,l.z);v.spin=l.spin;v.side=faceCurve(face);
- p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];S.swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(`Kraft ${Math.round(power*100)} %`);
+ p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];dropMark.visible=false;S.swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(`Kraft ${Math.round(power*100)} %`);
  hideShot();updateCard();
  navigator.vibrate&&navigator.vibrate(40);
 }
@@ -73,10 +73,57 @@ function step(dt){
  if(!final(e))return;
  const at={x:b.x,z:b.z}; // Ruhe- bzw. Landepunkt für die Auswertung
  if(e==='out'){p.strokes++;b.set(p.last.x,p.last.y,p.last.z);return stop('out','Im Aus! Ein Strafschlag.',at)}
- if(e==='water'){p.strokes++;b.set(p.last.x,p.last.y,p.last.z);return stop('water','Platsch! Ein Strafschlag, zurück zur letzten Stelle.',at)}
+ if(e==='water'){p.strokes++;const r=waterRelief(p,path);b.set(r.x,hole.height(r.x,r.z)+R,r.z);if(r.drop)showDrop(r.x,r.z);return stop('water',r.text,at)}
  if(e==='holed'){const {x,z}=hole.pin;b.set(x,hole.height(x,z)-.5,z);p.done=true;p.scores[holeIndex]=p.strokes;return stop('holed',`Eingelocht mit ${p.strokes} ${p.strokes===1?'Schlag':'Schlägen'} (${toPar(p.strokes-hole.par)}).`,at)}
  stop('rest','Nächster Schlag.',at);
 }
+
+// ---------- Wasser: Erleichterung nach Regel 17 (ein Strafschlag) ----------
+// Gesucht ist der Punkt, an dem der Ball zuletzt die Grenze zum Wasser überquert hat (aus der aufgezeichneten
+// Flugbahn, verfeinert durch Halbieren). Dann je nach Pfahlfarbe (hole.penalty):
+//   rot:  Drop innerhalb von zwei Schlägerlängen von diesem Punkt, nicht näher zur Fahne
+//   gelb: zurück auf der Linie Fahne -> Kreuzungspunkt, Drop hinter dem Wasser
+// Immer erlaubt ist Schlag und Distanz (von der letzten Stelle). Das Spiel wählt die Möglichkeit, die näher zur
+// Fahne liegt, und bevorzugt einen Drop außerhalb von Bunkern.
+const CLUB_LEN=1.1; // eine Schlägerlänge (Driver, ohne Putter) in Metern
+const dry=(x,z)=>hole.surface(x,z)!=='water'&&!hole.isOut(x,z);
+function crossing(pts){
+ for(let i=pts.length-1;i>0;i--){
+  const a=pts[i-1],b=pts[i];
+  if(hole.surface(b.x,b.z)==='water'&&hole.surface(a.x,a.z)!=='water'){
+   let lo={x:a.x,z:a.z},hi={x:b.x,z:b.z};
+   for(let k=0;k<20;k++){const m={x:(lo.x+hi.x)/2,z:(lo.z+hi.z)/2};if(hole.surface(m.x,m.z)==='water')hi=m;else lo=m}
+   return lo;
+  }
+ }
+ return null;
+}
+export function waterRelief(p,pts){
+ const last={x:p.last.x,z:p.last.z},pin=hole.pin,dp=q=>Math.hypot(q.x-pin.x,q.z-pin.z);
+ const back={...last,drop:false,text:'Platsch! Ein Strafschlag, zurück zur letzten Stelle.'};
+ const e=crossing(pts);if(!e)return back;
+ const color=hole.penalty(e.x,e.z),cost=q=>dp(q)+(hole.surface(q.x,q.z)==='sand'?15:0);
+ let best=null;
+ if(color==='yellow'){
+  // Linie von der Fahne durch den Kreuzungspunkt nach hinten verlängern bis auf trockenen Boden
+  const L=dp(e)||1,ux=(e.x-pin.x)/L,uz=(e.z-pin.z)/L;
+  for(let t=.5;t<80;t+=.25){const q={x:e.x+ux*t,z:e.z+uz*t};if(dry(q.x,q.z)){const r={x:q.x+ux*.5,z:q.z+uz*.5};best=dry(r.x,r.z)?r:q;break}}
+ }else{
+  const lim=dp(e);
+  for(let r=.3;r<=2*CLUB_LEN;r+=.2)for(let a=0;a<6.283;a+=.2){
+   const q={x:e.x+Math.cos(a)*r,z:e.z+Math.sin(a)*r};
+   if(dry(q.x,q.z)&&dp(q)>=lim-.01&&(!best||cost(q)<cost(best)))best=q;
+  }
+ }
+ if(!best||cost(best)>=cost(last))return back;
+ return{...best,drop:true,text:color==='yellow'
+  ?'Platsch! Ein Strafschlag. Drop hinter dem Wasser auf der Linie zur Fahne (gelbe Pfähle).'
+  :'Platsch! Ein Strafschlag. Drop neben der Stelle, an der der Ball ins Wasser ging (rote Pfähle, zwei Schlägerlängen).'};
+}
+// Markierung „Drop hier“: ein Ring am Boden, bis zum nächsten Schlag
+const dropMark=new THREE.Mesh(new THREE.RingGeometry(.35,.5,28),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthWrite:false}));
+dropMark.rotation.x=-Math.PI/2;dropMark.visible=false;scene.add(dropMark);
+function showDrop(x,z){dropMark.position.set(x,hole.height(x,z)+.03,z);dropMark.visible=true}
 
 // Ergebnis gegenüber Par in Worten
 export function toPar(n){return n===0?'Par':n===-1?'Birdie':n===-2?'Eagle':n<-2?`${-n} unter Par`:n===1?'Bogey':n===2?'Doppel-Bogey':`${n} über Par`}
@@ -124,7 +171,7 @@ export function takeTurn(n){
 
 // Loch i beginnen: Welt bauen, alle auf den Abschlag. Wer am letzten Loch am besten war, beginnt (Ehre).
 function startHole(i){
- buildWorld(course.id,i);
+ buildWorld(course.id,i);dropMark.visible=false;
  for(const p of players){p.strokes=0;p.done=false;p.club=4;toTee(p)}
  S.roundOver=false;newWind(theme.wind);hideShot();showCard(false);
  if(!S.host)$('swing').textContent=S.motion?'Halten und schwingen':'Halten und schlagen';

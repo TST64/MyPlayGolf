@@ -112,6 +112,8 @@ export function buildHoles(d,terrain){
    }
   };
   const surface=(x,z)=>{const s=at(x,z);if(s)return KIND[s.type];return!hasGreen&&Math.hypot(x-pin.x,z-pin.z)<GREEN_R?'green':'rough'};
+  // Pfahlfarbe am Wasser: rot, außer eine Wasserfläche hat im Editor pfahl:'gelb'
+  const penalty=(x,z)=>{const s=at(x,z);return s&&s.pfahl==='gelb'?'yellow':'red'};
   const isOut=(x,z)=>Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6||houses.some(s=>inside(s.pts,x,z));
   const inG=(x,z,m=0)=>Math.abs(x-g.x)<g.width/2+m&&Math.abs(z-g.z)<g.depth/2+m;
   function decorate(k){
@@ -152,6 +154,6 @@ export function buildHoles(d,terrain){
    if(!hasGreen){c.fillStyle=css(col.green);c.beginPath();c.arc(pin.x,pin.z,GREEN_R,0,7);c.fill()}
   }
   const teeArea=shapes.some(s=>s.type==='abschlag'&&inside(s.pts,tee.x,tee.z));
-  return{par:h.par,length:h.length,tee,pin,path,ground:g,height,surface,isOut,decorate,paint,teeArea};
+  return{par:h.par,length:h.length,tee,pin,path,ground:g,height,surface,penalty,isOut,decorate,paint,teeArea};
  });
 }

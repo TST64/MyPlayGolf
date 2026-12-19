@@ -23,7 +23,7 @@ Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
   - Ansprechposition kurz ruhig halten, Lern-Probeschwünge, Regler für die Effektstärke (Anfänger bis Profi)
   - Anzeige nach dem Schlag, z. B. „Bahn 4° außen-innen, Blatt 6° offen → Slice“
   - Knopf-Modus schlägt weiterhin gerade
-- [ ] **Wasser-Regel automatisch** (Regel 17, je ein Strafschlag)
+- [x] **Wasser-Regel automatisch** (game.js waterRelief, Pfahlfarbe je Platz über hole.penalty; im Editor später pfahl:'gelb' für Wasserflächen) (Regel 17, je ein Strafschlag)
   - Rote Pfähle: Drop innerhalb von 2 Schlägerlängen vom letzten Kreuzungspunkt Flugbahn/Wassergrenze, nicht näher zur Fahne
   - Gelbe Pfähle: zurück auf die Linie Fahne–Kreuzungspunkt, Drop hinter dem Wasser
   - Kreuzungspunkt aus der aufgezeichneten Flugbahn, Markierung „Drop hier“

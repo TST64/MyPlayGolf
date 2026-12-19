@@ -37,6 +37,9 @@ export default {
   return Math.abs(x-pin.x*Math.min(1,Math.max(0,-z/135)))<15&&z>-145&&z<6?'fairway':'rough';
  },
 
+ // Pfahlfarbe am Wasser: Graben gelb, Teich rot
+ penalty:(x,z)=>Math.abs(z+105)<3.5&&Math.abs(x)<20?'yellow':'red',
+
  // Außerhalb der weißen Pfähle
  isOut:(x,z)=>Math.abs(x)>50||z<-230||z>30,
 
