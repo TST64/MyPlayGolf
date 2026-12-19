@@ -41,11 +41,11 @@ Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
 
 ## Spielfigur
 
-- [ ] **Realistischerer Avatar** (normales Spiel, Low-Poly bleibt; den Mond-Avatar so lassen)
+- [x] **Realistischerer Avatar** (Proportionen, Kragen, Schuhe mit Sohle, Gürtelschnalle, Knie gebeugt; Schwung wie bisher) (normales Spiel, Low-Poly bleibt; den Mond-Avatar so lassen)
   - Kleinerer Kopf, längere Beine, breitere Schultern, Hals, Handschuh, Golfschuhe, Polo, Kappe mit Schirm
   - Ansprechhaltung mit gebeugten Knien und vorgeneigtem Oberkörper
   - Schwung mit Gewichtsverlagerung, Hüftdrehung, Handgelenkwinkel und Finish
-- [ ] **Idle-Aufwärmübung** bei längerem Warten (ab ca. 20–30 s)
+- [x] **Idle-Aufwärmübung** bei längerem Warten (ab ca. 20–30 s)
   - Linkes Knie hoch, rechter Ellbogen mit gedrehtem Oberkörper zum Knie, dann Seitenwechsel
   - 4–6 Wiederholungen, Schläger vorher an die Tasche lehnen, Abbruch beim Drücken des Schlagknopfs
 

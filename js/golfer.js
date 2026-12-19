@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import {scene,mesh} from './scene.js';
 import {S,R} from './state.js';
 
-// Die Figur ist in eigenen Einheiten gebaut (gut 3,4 m hoch) und wird auf echte Größe gebracht (etwa 1,80 m).
-export const GOLFER_SCALE=.52;
+// Die Figur ist in eigenen Einheiten gebaut (gut 3,6 m hoch) und wird auf echte Größe gebracht (etwa 1,80 m).
+// Proportionen eines Erwachsenen: Kopf etwa ein Siebtel der Größe, Beine knapp die Hälfte, breite Schultern.
+export const GOLFER_SCALE=.5;
+const LEG=1.25,LIFT=.3; // Beine 25 % länger als früher, der Oberkörper sitzt entsprechend höher
 export const golfer=new THREE.Group();const arms=new THREE.Group();scene.add(golfer);golfer.scale.setScalar(GOLFER_SCALE);
 function part(g,c,x,y,z,parent=golfer){const m=mesh(g,c,x,y,z);parent.add(m);return m}
 const box=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
@@ -18,16 +20,20 @@ function limb(a,b,r1,r2,c,par=golfer){
 // Beine
 const legs=[],knees=[];
 for(const z of[-.32,.32]){
- const leg=new THREE.Group(),knee=new THREE.Group();leg.position.set(-1.4,1.45,z*.8);knee.position.set(.08,-.65,z*.15);
+ const leg=new THREE.Group(),knee=new THREE.Group();leg.position.set(-1.4,1.45+LIFT,z*.8);knee.position.set(.08,-.65*LEG,z*.15);
  golfer.add(leg);leg.add(knee);legs.push(leg);knees.push(knee);
- limb(V(0,0,0),V(.08,-.65,z*.15),.23,.18,PANTS,leg);limb(V(0,0,0),V(-.08,-.63,z*.1),.18,.13,PANTS,knee);
- ball3(0xf4f4f4,.08,-.69,z*.1,.17,knee).scale.set(1.8,.75,1.1);
+ limb(V(0,0,0),V(.08,-.65*LEG,z*.15),.22,.16,PANTS,leg);limb(V(0,0,0),V(-.08,-.63*LEG,z*.1),.16,.11,PANTS,knee);
+ // Golfschuh: weiß mit dunkler Sohle
+ ball3(0xf4f4f4,.1,-.63*LEG-.06,z*.1,.15,knee).scale.set(1.9,.7,1.05);
+ part(box(.52,.05,.28),0x333333,.08,-.63*LEG-.15,z*.1,knee);
 }
 // Rumpf, Gürtel, Hals, Kopf mit Kappe
-limb(V(-1.4,1.45,0),V(-1.3,2.45,0),.34,.47,SHIRT);
-part(new THREE.CylinderGeometry(.36,.36,.14,24),0x222222,-1.39,1.52,0);
-limb(V(-1.3,2.6,0),V(-1.26,2.85,0),.16,.15,SKIN);
-const noggin=new THREE.Group();noggin.position.set(-1.25,3.12,0);golfer.add(noggin);
+limb(V(-1.4,1.45,0),V(-1.3,2.45,0),.3,.5,SHIRT);
+part(new THREE.CylinderGeometry(.32,.32,.14,24),0x222222,-1.39,1.52,0);
+part(box(.1,.1,.12),0xc9ced6,-1.08,1.52,0); // Gürtelschnalle
+limb(V(-1.3,2.6,0),V(-1.26,2.8,0),.14,.13,SKIN);
+const collar=part(new THREE.TorusGeometry(.17,.055,6,16),SHIRT,-1.29,2.66,0);collar.rotation.x=Math.PI/2; // Polokragen
+const noggin=new THREE.Group();noggin.position.set(-1.25,3.0,0);noggin.scale.setScalar(.76);golfer.add(noggin);
 ball3(SKIN,0,0,0,.34,noggin);ball3(0x3a2a20,-.08,.06,0,.34,noggin);
 ball3(SKIN,.34,-.02,0,.075,noggin);
 for(const z of[-.13,.13]){ball3(0x222222,.31,.08,z,.04,noggin);ball3(SKIN,0,0,z*2.6,.08,noggin)}
@@ -38,14 +44,16 @@ const brim=part(new THREE.CylinderGeometry(.22,.22,.04,20),0xffffff,.3,.23,0,nog
 arms.position.set(-1.15,2.4,0);golfer.add(arms);
 const shoulders=[],elbows=[];
 for(const z of[-1,1]){
- const sh=new THREE.Group(),el=new THREE.Group();sh.position.set(0,0,z*.46);el.position.set(.26,-.42,-z*.12);
+ const sh=new THREE.Group(),el=new THREE.Group();sh.position.set(0,0,z*.5);el.position.set(.26,-.42,-z*.12);
  arms.add(sh);sh.add(el);shoulders.push(sh);elbows.push(el);
  limb(V(0,0,0),el.position.clone(),.17,.12,SHIRT,sh);
  const ha=V(.34,-.4,-z*.34);limb(V(0,0,0),ha,.11,.08,SKIN,el);ball3(z<0?0xffffff:SKIN,ha.x,ha.y,ha.z,.11,el);
 }
 // Schläger: Schaft und drei Köpfe (Eisen, Holz, Putter)
-limb(V(.29,-.3,-.34),V(.92,-1.76,-.34),.045,.028,0xcccccc,elbows[1]);
-const head=new THREE.Group();head.position.set(.92,-1.76,-.34);elbows[1].add(head);
+// Der Schaft ist um LIFT länger, damit der Schlägerkopf trotz längerer Beine am Boden bleibt
+const clubStart=elbows[1].children.length;
+limb(V(.29,-.3,-.34),V(1.05,-2.06,-.34),.045,.028,0xcccccc,elbows[1]);
+const head=new THREE.Group();head.position.set(1.05,-2.06,-.34);elbows[1].add(head);
 const sh2=new THREE.Shape();sh2.moveTo(0,-.02);sh2.lineTo(.34,-.05);sh2.quadraticCurveTo(.46,.06,.36,.2);sh2.lineTo(0,.09);
 const iron=part(new THREE.ExtrudeGeometry(sh2,{depth:.06,bevelThickness:.015,bevelSize:.015,bevelSegments:2}),0xc9ced6,0,0,0,head);
 const wood=new THREE.Group();head.add(wood);
@@ -61,7 +69,7 @@ for(let i=0;i<5;i++){const x=(i%2-.5)*.2,z=(i-2)*.1;part(box(.05,.8,.05),0xccccc
 // Alles außer den Beinen hängt am Oberkörper, damit er sich drehen kann.
 const torso=new THREE.Group();torso.position.set(-1.4,1.45,0);golfer.add(torso);golfer.updateMatrixWorld(true);
 for(const o of golfer.children.filter(o=>o!==torso&&!legs.includes(o)))torso.attach(o);
-torso.position.x=-1.65;legs.forEach(l=>l.position.x-=.15);
+torso.position.x=-1.65;torso.position.y+=LIFT;legs.forEach(l=>l.position.x-=.15);
 
 // Materialien nach Farbe sammeln: Hemd (Spielerfarbe), Hose, Haut (für den Raumanzug umfärben)
 const mats=c=>{const a=[];golfer.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===c)a.push(o.material)});return a};
@@ -70,7 +78,7 @@ const shirt=mats(SHIRT),pants=mats(PANTS),skin=mats(SKIN);
 // Raumanzug für den Mond: Helm mit goldenem Visier, Lebenserhaltung auf dem Rücken, weißer Anzug.
 // Die Spielerfarbe steckt dann im Brustring und im Streifen auf dem Rucksack.
 const suit=new THREE.Group();suit.visible=false;torso.add(suit);
-const helmet=new THREE.Group();helmet.visible=false;noggin.add(helmet);
+const helmet=new THREE.Group();helmet.visible=false;helmet.scale.setScalar(1/.76);noggin.add(helmet); // Helm in alter Größe
 helmet.add(mesh(new THREE.SphereGeometry(.52,22,16),0xeef0f3,0,.02,0));
 helmet.add(mesh(new THREE.SphereGeometry(.535,22,16,Math.PI-.95,1.9,.8,1.05),0xd4a017,0,.02,0));
 helmet.children[1].material.emissive.setHex(0x3a2a00);
@@ -90,6 +98,33 @@ export function setSuit(on){
 // Schlägerkopf passend zum Schläger (Index in CLUBS) zeigen; loft in Grad.
 export function dress(i,loft){iron.visible=i>1&&i<10;wood.visible=i<2;putterHead.visible=i==10;wood.scale.setScalar(i==0?1.25:1);iron.rotation.x=loft*Math.PI/260}
 
+// Schläger an der Tasche (Aufwärmübung): steht schräg neben dem Bag auf dem Boden
+const clubParts=elbows[1].children.slice(clubStart);
+const leaning=new THREE.Group();golfer.add(leaning);leaning.visible=false;
+limb(V(-2.35,.05,.55),V(-2.05,2.35,.25),.045,.028,0xcccccc,leaning);
+part(box(.3,.1,.08),0xc9ced6,-2.45,.05,.58,leaning);
+
+// Aufwärmübung bei längerem Warten: linkes Knie hoch, rechter Ellbogen mit gedrehtem Oberkörper ans Knie,
+// dann Seitenwechsel. Vorher lehnt der Golfer den Schläger an die Tasche, danach nimmt er ihn wieder.
+const WARM_START=25,WARM_AGAIN=50,WARM_LEN=13,REP=2.6; // Sekunden
+let idleFrom=0,warmAt=WARM_START;
+function warmUp(t,sec){
+ // Hülle: 1 s Schläger abstellen, Wiederholungen, 1 s Schläger nehmen
+ const inOut=Math.min(1,t,WARM_LEN-t),E=Math.max(0,Math.min(1,inOut*1.5));
+ const reps=Math.max(0,t-1),k=Math.floor(reps/REP),local=reps-k*REP,running=t>1&&t<WARM_LEN-1;
+ const e=running?Math.sin(Math.PI*Math.min(1,local/REP))**2:0,side=k%2; // side 0: linkes Knie, rechter Ellbogen
+ const held=t>.6&&t<WARM_LEN-.6;
+ for(const m of clubParts)m.visible=!held;leaning.visible=held;
+ arms.rotation.x=0;
+ // Hände hinter dem Kopf
+ for(const s of shoulders)s.rotation.z=2.7*E;for(const el of elbows)el.rotation.z=2.3*E;
+ const leg=legs[side],knee=knees[side],stand=legs[1-side];
+ leg.rotation.z=1.45*e;knee.rotation.z=-1.75*e;stand.rotation.z=.05*e;
+ torso.rotation.set(0,(side?-1:1)*.6*e,-.22-.38*e);
+ noggin.rotation.set(0,-torso.rotation.y*.4,0);
+ return Math.sin(sec*6)*.01*e; // leichtes Federn auf dem Standbein
+}
+
 let baseY=0,swing=0,lastNow=0;
 // Pro Bild aufrufen: stellt den Golfer an den Ball b und animiert ihn.
 export function updateGolfer(now,sec,b){
@@ -104,20 +139,28 @@ export function updateGolfer(now,sec,b){
  arms.rotation.x=swing*2.1;
  noggin.rotation.set(0,0,0);
  for(const g of[...shoulders,...elbows,...legs,...knees])g.rotation.z=0;
+ // Ansprechhaltung: Knie leicht gebeugt
+ legs.forEach(g=>g.rotation.z=.12);knees.forEach(g=>g.rotation.z=-.22);
+ for(const m of clubParts)m.visible=true;leaning.visible=false;
  arms.rotation.z=.22;torso.rotation.set(0,swing*.95+Math.sin(sec*.7)*.03,-.22+Math.sin(sec*1.7)*.012);torso.position.z=-swing*.18;
- noggin.rotation.y=-torso.rotation.y*(swing>0?.2:.85);knees[1].rotation.z=-Math.max(0,swing)*.6;
+ noggin.rotation.y=-torso.rotation.y*(swing>0?.2:.85);knees[1].rotation.z-=Math.max(0,swing)*.6;
  let drop=0;const [,shR]=shoulders,[elL,elR]=elbows,ch=(now-S.changeAt)/1600;
  elL.rotation.z=elR.rotation.z=Math.min(1.1,Math.max(0,Math.abs(arms.rotation.x)-1.1));
  // Schlägerwechsel: zum Bag greifen
  if(ch<1&&!S.holding){const k=Math.min(1,Math.sin(Math.PI*ch)*1.5);shR.rotation.z=2.3*k;elR.rotation.z=1.6*k;noggin.rotation.y=-.9*k;torso.rotation.y=-.35*k}
- // Leerlauf: alle 6 s eine andere kleine Geste
+ // Leerlauf: nach längerem Warten die Aufwärmübung, sonst alle 6 s eine andere kleine Geste
+ const idle=!S.holding&&!S.flying&&now-S.swingAt>1600&&ch>=1;
+ if(!idle){idleFrom=now;warmAt=WARM_START}
+ const idleSec=(now-idleFrom)/1000;
+ if(idle&&idleSec>=warmAt+WARM_LEN)warmAt=idleSec+WARM_AGAIN;
+ if(idle&&idleSec>=warmAt&&idleSec<warmAt+WARM_LEN)drop=-warmUp(idleSec-warmAt,sec);
  else if(!S.holding&&!S.flying&&now-S.swingAt>1600){
   const phase=Math.floor(sec/6)%6,e=Math.min(1,Math.sin(Math.PI*(sec%6)/6)*2);
   if(phase===1){noggin.rotation.y=1.4*e;elL.rotation.z=.5*e}
   if(phase===2){arms.rotation.x=Math.sin(sec*5)*.16*e;elL.rotation.z=elR.rotation.z=.15*e}
   if(phase===3){shR.rotation.z=.7*e;elR.rotation.z=2.1*e;noggin.rotation.z=.15*e}
   if(phase===4){knees[1].rotation.z=-Math.max(0,Math.sin(sec*8))*.3*e;noggin.rotation.y=-.5*e}
-  if(phase===5){const q=1.15*e;legs.forEach(g=>g.rotation.z=q);knees.forEach(g=>g.rotation.z=-2*q);drop=1.28*(1-Math.cos(q));shR.rotation.z=.9*e;elR.rotation.z=.7*e;elL.rotation.z=.8*e}
+  if(phase===5){const q=1.15*e;legs.forEach(g=>g.rotation.z=q);knees.forEach(g=>g.rotation.z=-2*q);drop=1.28*LEG*(1-Math.cos(q));shR.rotation.z=.9*e;elR.rotation.z=.7*e;elL.rotation.z=.8*e}
  }
  golfer.position.y=baseY-drop*GOLFER_SCALE;
 }
