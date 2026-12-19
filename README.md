@@ -25,6 +25,7 @@ die Handys landen im Beitreten-Bildschirm und können mit demselben Code wieder 
   (siehe unten). Die Daten werden erst beim Auswählen geladen.
 - **Mondbasis:** 3 Löcher, Par 12. Ein Sechstel der Erdschwerkraft und kein Wind, der Ball fliegt etwa sechsmal so weit.
   Grau-silberner Boden mit Kratern und Felsen, Sternenhimmel, die Erde am Horizont, der Golfer im Raumanzug.
+  Alte Raumkapseln und zerbrochene Satelliten liegen als Hindernisse am Fairway, ab und zu zieht eine Sternschnuppe vorbei.
   Flüge laufen dreimal so schnell ab, sonst dauert ein Wedge-Schlag fast 25 Sekunden.
 
 **Wasser:** Ein Ball im Wasser kostet einen Strafschlag. Das Spiel sucht in der Flugbahn den Punkt, an dem der Ball

@@ -6,7 +6,7 @@ import {scene,cam,ren,mesh,followSun} from './scene.js';
 import {hole,COURSES} from './courses/index.js';
 import {wind,gust} from './wind.js';
 import {buildWorld} from './world/index.js';
-import {trees,fades,clouds,bird,wings,flag,wave,SWAY} from './world/scenery.js';
+import {trees,fades,clouds,bird,wings,flag,wave,SWAY,meteorTick} from './world/scenery.js';
 import {updateGolfer} from './golfer.js';
 import {updateDeer} from './world/deer.js';
 import {tick,trace} from './game.js';
@@ -75,6 +75,7 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  wings.forEach((w,i)=>w.rotation.x=(i?1:-1)*Math.sin(sec*11)*.6);
  updateGolfer(now,sec,b);
  updateDeer(sec,dt,b,S.aim,S.flying?b:null);
+ meteorTick(sec,cam);
  windSound(sec);
  // Bäume zwischen Kamera und Ball durchsichtig machen
  const ax=cam.position.x,az=cam.position.z,dx=b.x-ax,dz=b.z-az,len=dx*dx+dz*dz||1;

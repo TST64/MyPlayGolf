@@ -130,6 +130,29 @@ const kit={
  // Wasserfläche nach Umriss [[x,z],…] auf Höhe y
  waterArea(pts,y=0){const g=new THREE.ShapeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1]))));g.rotateX(-Math.PI/2);
   const m=flat(mesh(g,0x2f8fc4,0,y-.05,0));m.material.transparent=true;m.material.opacity=.85;m.material.side=THREE.DoubleSide;return m},
+ // Mond: ausgediente Raumkapsel, halb im Staub, schräg; der Ball prallt ab. s = Größe (1 = gut 3 m), v = Zufall 0..1
+ capsule(x,y,z,s=1,v=0){
+  const g=new THREE.Group();g.position.set(x,y-.4*s,z);g.rotation.set(.35+v*.3,v*6.28,.25-v*.4);g.scale.setScalar(s);scene.add(g);
+  const part=(geo,c,px,py,pz)=>{const m=mesh(geo,c,px,py,pz);g.add(m);return m};
+  part(new THREE.ConeGeometry(1.5,2.4,10,1,true),0xb9bcc2,0,1.2,0).material.side=THREE.DoubleSide;
+  part(new THREE.CylinderGeometry(1.55,1.55,.25,10),0x5a3a22,0,0,0);                 // verbrannter Hitzeschild
+  part(new THREE.CylinderGeometry(.35,.45,.5,8),0x9a9ca2,0,2.55,0);
+  for(const a of[.4,2.5,4.6])part(new THREE.BoxGeometry(.12,.7,.5),0x2c2e33,Math.cos(a)*1.05,1.1,Math.sin(a)*1.05).rotation.y=-a; // Fenster
+  part(new THREE.TorusGeometry(.9,.05,6,16,Math.PI),0xd9a028,-.9,-.3,1.2).rotation.set(1.2,.3,0); // Fallschirmleine
+  obstacles.push({x,z,r:1.9*s,y0:y-1,y1:y+2.6*s,kind:'rock'});
+ },
+ // Mond: zerbrochener Satellit mit abgeknicktem Solarflügel und Schüssel
+ satellite(x,y,z,s=1,v=0){
+  const g=new THREE.Group();g.position.set(x,y+.35*s,z);g.rotation.set(.2-v*.4,v*6.28,.3+v*.2);g.scale.setScalar(s);scene.add(g);
+  const part=(geo,c,px,py,pz)=>{const m=mesh(geo,c,px,py,pz);g.add(m);return m};
+  part(new THREE.BoxGeometry(1.2,1,1),0xc8a030,0,0,0);                                // Goldfolie
+  const w1=part(new THREE.BoxGeometry(2.6,.05,1),0x1d3a7a,2,0,0);w1.rotation.z=-.15;
+  const w2=part(new THREE.BoxGeometry(1.6,.05,1),0x1d3a7a,-1.6,-.45,.2);w2.rotation.set(.3,.2,.75); // abgeknickt
+  part(new THREE.CylinderGeometry(.04,.04,1.1,5),0xcccccc,0,.95,0);
+  const dish=part(new THREE.SphereGeometry(.6,12,6,0,6.28,0,1.1),0xe6e6e6,0,1.45,0);dish.rotation.x=Math.PI;dish.material.side=THREE.DoubleSide;
+  for(let i=0;i<3;i++)part(new THREE.BoxGeometry(.3,.08,.2),0x8e9096,1.4+i*.5,-.35-.03*i,.8-i*.4).rotation.y=i; // Trümmer
+  obstacles.push({x,z,r:1.4*s,y0:y-1,y1:y+1.8*s,kind:'rock'});
+ },
  mountain(x,z,r,h){const m=mesh(new THREE.ConeGeometry(r,h,theme.space?7:5),theme.space?0x6f7177:0x7593a0,x,theme.space?h*.2:8,z);m.castShadow=false;if(theme.space)m.scale.y=.45},
 };
 function water(g,x,z,y=0){const m=flat(mesh(g,0x2f8fc4,x,y-.25,z));m.rotation.x=-Math.PI/2;m.material.transparent=true;m.material.opacity=.8;return m}
@@ -141,8 +164,41 @@ function teeMarkers(hole){
   mesh(new THREE.SphereGeometry(.12,12,8),0xd92b2b,px,y+.12,pz);mesh(new THREE.CylinderGeometry(.03,.03,.08,6),0xffffff,px,y+.04,pz)}
 }
 
+// Sternschnuppe (Meteor) auf dem Mond: alle 10 bis 35 Sekunden ein heller Strich, der vor der Kamera
+// schräg über den Himmel zieht und verglüht. meteorTick() läuft in der Bildschleife.
+let meteor=null;
+export function meteorTick(sec,cam){
+ if(!meteor)return;
+ const m=meteor;
+ if(!m.run){if(sec<m.next)return;
+  // Start: 1,2 bis 1,8 km vor der Kamera, 14 bis 19° über dem Horizont (darüber schneidet das Bild ab,
+  // darunter verdecken die Hügel), seitlich versetzt; Flug quer über den Himmel und leicht nach unten
+  const dir=new THREE.Vector3();cam.getWorldDirection(dir);dir.y=0;dir.normalize();const side=new THREE.Vector3(-dir.z,0,dir.x),s=Math.random()<.5?-1:1;
+  const D=1200+Math.random()*600,up=D*Math.tan((14+Math.random()*5)*Math.PI/180);
+  m.from=cam.position.clone().addScaledVector(dir,D).addScaledVector(side,-s*(200+Math.random()*400)).add(new THREE.Vector3(0,up,0));
+  m.vel=side.clone().multiplyScalar(s*(600+Math.random()*300)).add(new THREE.Vector3(0,-60-Math.random()*60,0));
+  m.run=sec;m.dur=.9+Math.random()*.8;
+ }
+ const t=(sec-m.run)/m.dur;
+ if(t>=1){m.run=0;m.obj.visible=false;m.next=sec+10+Math.random()*25;return}
+ m.obj.visible=true;
+ m.obj.position.copy(m.from).addScaledVector(m.vel,sec-m.run);
+ m.obj.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),m.vel.clone().normalize());
+ m.obj.material.opacity=m.head.material.opacity=Math.sin(Math.PI*t)*.95;
+}
+
 // Sternenhimmel und Erde für Plätze im All
 function space(hole,rng){
+ // Linie und Punkt bleiben auf jedem Bildschirm mindestens ein Pixel breit, auch aus 1,5 km Entfernung.
+ // Kopf vorn (y=0), Schweif nach hinten (y=-320), zum Ende hin dunkel.
+ const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,-320,0],3));
+ lg.setAttribute('color',new THREE.Float32BufferAttribute([1,.97,.88,.3,.25,.18],3));
+ const mat={transparent:true,opacity:0,fog:false,depthWrite:false,blending:THREE.AdditiveBlending};
+ const obj=new THREE.Line(lg,new THREE.LineBasicMaterial({vertexColors:true,...mat}));
+ const hg=new THREE.BufferGeometry();hg.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0],3));
+ const head=new THREE.Points(hg,new THREE.PointsMaterial({color:0xfff6e0,size:4,sizeAttenuation:false,...mat}));obj.add(head);
+ obj.frustumCulled=head.frustumCulled=false;obj.visible=false;scene.add(obj);
+ meteor={obj,head,run:0,next:performance.now()/1000+6+Math.random()*10};
  const n=1800,pos=new Float32Array(n*3);
  for(let i=0;i<n;i++){const u=rng()*2-1,a=rng()*6.283,y=Math.abs(u)*.95+.03,r=Math.sqrt(1-y*y);pos.set([Math.cos(a)*r*3600,y*3600,Math.sin(a)*r*3600],i*3)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
@@ -161,7 +217,7 @@ function space(hole,rng){
 export function buildScenery(hole,th,rng){
  // Reste eines vorher gebauten Lochs vergessen (world/index.js entfernt sie aus der Szene)
  for(const f of fades)if(f.hidden)f.set(false);
- trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();
+ trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();meteor=null;
  obstacles=hole.obstacles;theme=th;
  hole.decorate.call(hole,{...kit,rng});
  teeMarkers(hole);

@@ -98,6 +98,10 @@ export function makeHole(o){
    // Felsbrocken im Gelände
    for(let i=0;i<L*.12;i++){const s=rng()*(L+40)-20,side=(rng()<.5?-1:1)*(fw/2+6+rng()*(out+30)),q=along(path,s,side);
     if(free(q.x,q.z,3))k.rock(q.x,h(q.x,q.z),q.z,.6+rng()*rng()*3.2,rng())}
+   // Weltraumschrott: alte Raumkapseln und zerbrochene Satelliten nah am Fairway (Hindernisse)
+   for(let i=0;i<2+Math.floor(L/500);i++){const s=80+rng()*(L-120),side=(rng()<.5?-1:1)*(fw/2+4+rng()*22),q=along(path,s,side),v=rng();
+    if(!free(q.x,q.z,2))continue;
+    if(i%2)k.satellite(q.x,h(q.x,q.z),q.z,1+v*.6,v);else k.capsule(q.x,h(q.x,q.z),q.z,1+v*.5,v)}
   }else{
    const n=Math.round(L*.45*(o.trees??1));
    for(let i=0;i<n;i++){const s=rng()*(L+50)-25,side=(rng()<.5?-1:1)*(fw/2+8+Math.sqrt(rng())*(out+28-fw/2-8)),q=along(path,s,side);
