@@ -4,9 +4,9 @@ import {$} from './util.js';
 import {S} from './state.js';
 import {scene,cam,ren,mesh,followSun} from './scene.js';
 import {hole,COURSES} from './courses/index.js';
-import {wind} from './wind.js';
+import {wind,gust} from './wind.js';
 import {buildWorld} from './world/index.js';
-import {trees,fades,clouds,bird,wings,flag,wave} from './world/scenery.js';
+import {trees,fades,clouds,bird,wings,flag,wave,SWAY} from './world/scenery.js';
 import {updateGolfer} from './golfer.js';
 import {tick,trace} from './game.js';
 import {focus,current} from './players.js';
@@ -58,7 +58,8 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  aimLine.visible=!S.flying&&!S.roundOver&&!!current;aimLine.position.set(b.x+fx*5,b.y+.3,b.z+fz*5);aimLine.rotation.y=-S.aim;
  // Wind: Bäume, Fahne, Wolken
  const sec=now/1000,wa=Math.atan2(-wind.z,wind.x);
- const wv=wind.v||1;trees.forEach((g,i)=>{const k=wind.v*.008*(.6+Math.sin(sec*1.8+i));g.rotation.z=-k*wind.x/wv;g.rotation.x=k*wind.z/wv});
+ // Kronen schwingen im Shader (scenery.js): Ausschlag je Meter Kronengröße, mit Böen
+ const sw=.016*(.35+.9*gust(sec));SWAY.uSwayT.value=sec;SWAY.uSwayW.value.set(wind.x*sw,wind.z*sw);
  // Fahne: weht mit dem Wind, aber nie genau auf die Kamera zu oder von ihr weg,
  // sonst sieht man nur die Kante (und trotzdem den vollen Schatten). Mindestens 40° zur Blickachse.
  const cy=Math.atan2(-fz,fx);let d=wa+Math.sin(sec*2)*.08-cy;d=Math.atan2(Math.sin(d),Math.cos(d));

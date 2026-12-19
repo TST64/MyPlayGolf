@@ -7,6 +7,31 @@ import {wind} from '../wind.js';
 import {building,terrace,bridge} from './buildings.js';
 
 export const trees=[],clouds=[],wings=[];
+
+// Bäume im Wind: Der Stamm bleibt stehen, die Krone schwingt (im Vertex-Shader, gilt auch für Instanzen).
+// Ausschlag = Wind · Böe · Kronengröße, jeder Baum mit eigenem Takt (aus seiner Lage). main.js setzt SWAY je Bild.
+// a, b: Anteil der Bewegung unten bzw. Zuwachs nach oben innerhalb der Krone (Geometrie-y); size: Kronengröße,
+// wenn sie nicht in der Matrix steckt.
+export const SWAY={uSwayT:{value:0},uSwayW:{value:new THREE.Vector2()}};
+function swaying(mat,a=.6,b=.4,size=1){
+ mat.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,SWAY);
+  s.vertexShader='uniform float uSwayT;\nuniform vec2 uSwayW;\n'+s.vertexShader.replace('#include <project_vertex>',`
+  mat4 swM=modelMatrix;
+  #ifdef USE_INSTANCING
+  swM=swM*instanceMatrix;
+  #endif
+  vec4 swP=swM*vec4(transformed,1.0);
+  float swPh=dot(swM[3].xz,vec2(.37,.23));
+  float swK=(.55+.45*sin(uSwayT*1.6+swPh))*(1.+.3*sin(uSwayT*4.1+swPh*1.7));
+  float swUp=clamp(${a.toFixed(3)}+${b.toFixed(3)}*position.y,0.,1.5);
+  swP.xz+=uSwayW*swK*swUp*length(swM[0].xyz)*${size.toFixed(3)};
+  vec4 mvPosition=viewMatrix*swP;
+  gl_Position=projectionMatrix*mvPosition;`);
+ };
+ mat.customProgramCacheKey=()=>`sway${a}/${b}/${size}`;
+ return mat;
+}
 // Bäume aus forest(): {x,z,r,hidden,set(an)} zum Durchsichtigmachen, wenn sie zwischen Kamera und Ball stehen
 export const fades=[];
 // Instanzen durchsichtig machen: verschwinden lassen (Größe 0) und an ihrer Stelle eine blasse Kopie zeigen.
@@ -38,9 +63,9 @@ const kit={
   const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(q);scene.add(g);trees.push(g);
   const add=(geom,c,x,y,z)=>{const m=mesh(geom,c,x,y,z);g.add(m);return m};
   add(new THREE.CylinderGeometry(.35,.6,type===4?5:3.4,16,2),type===4?0xe6e2d8:0x7a5232,0,type===4?2.5:1.7,0);
-  if(type<2)for(let k=0;k<3;k++)add(new THREE.ConeGeometry(2.8-k*.6,3.6,24,2),[0x2e6b3a,0x3c7d45][type],0,3.6+k*1.7,0);
-  else if(type<4)for(const[x,y,z,r]of[[0,5,0,2.4],[1.5,4.2,.4,1.6],[-1.4,4.4,-.3,1.7],[.2,6.5,-.4,1.6]])add(new THREE.IcosahedronGeometry(r,2),type===2?0x4d8f3f:0x8aa632,x,y,z);
-  else add(new THREE.IcosahedronGeometry(1.7,2),0x9cc25a,0,6.2,0).scale.y=1.7;
+  if(type<2)for(let k=0;k<3;k++)swaying(add(new THREE.ConeGeometry(2.8-k*.6,3.6,24,2),[0x2e6b3a,0x3c7d45][type],0,3.6+k*1.7,0).material,.45+k*.25,.12,2.2);
+  else if(type<4)for(const[x,y,z,r]of[[0,5,0,2.4],[1.5,4.2,.4,1.6],[-1.4,4.4,-.3,1.7],[.2,6.5,-.4,1.6]])swaying(add(new THREE.IcosahedronGeometry(r,2),type===2?0x4d8f3f:0x8aa632,x,y,z).material,.6+(y-4)*.2,.1,2.2);
+  else{const c=add(new THREE.IcosahedronGeometry(1.7,2),0x9cc25a,0,6.2,0);c.scale.y=1.7;swaying(c.material,.7,.15,1.6)}
   // Krone als Hindernis für den Ball (physics.js): Radius und Höhe in Metern
   const [r,y0,y1]=[[2.3,1.8,8.6],[2.3,1.8,8.6],[2.6,2.6,8.1],[2.6,2.6,8.1],[1.7,3.3,9.1]][type];
   obstacles.push({x,z,r:r*q,y0:y+y0*q,y1:y+y1*q,kind:'tree'});
@@ -72,6 +97,7 @@ const kit={
   const crown=new THREE.IcosahedronGeometry(1,1),cone=new THREE.ConeGeometry(1,1,8);cone.translate(0,.5,0);
   const dec=list.filter(t=>!t.conifer),con=list.filter(t=>t.conifer);
   const T=inst(trunk,list.length),D=inst(crown,dec.length),C=inst(cone,con.length);
+  swaying(D.material,.6,.4);swaying(C.material,.1,.9,.8);
   const put=(m,i,x,y,z,sx,sy,sz,rot,col)=>{o.position.set(x,y,z);o.rotation.set(0,rot,0);o.scale.set(sx,sy,sz);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c.setHex(col).multiplyScalar(.9+((x*7.1+z*3.3)%1+1)%1*.2))};
   const thick=t=>t.trunk?.5+t.r*.12:1+t.h*.02;
   list.forEach((t,i)=>put(T,i,t.x,t.y,t.z,thick(t),t.h*(t.conifer?.3:t.trunk?(1+t.trunk)/2:.5),thick(t),0,0x6b4a2e));

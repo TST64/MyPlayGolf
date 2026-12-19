@@ -163,7 +163,7 @@ Dann http://localhost:8080 öffnen.
 | `js/input.js` | Schlagknopf, Zielen, Handysensor, Kalibrierung |
 | `js/audio.js` | Geräusche |
 | `js/net.js` | Verbindung Bildschirm und Handys, Nachrichtenprotokoll (oben in der Datei beschrieben) |
-| `js/wind.js` | Wind |
+| `js/wind.js` | Wind und Böen (gemeinsam für Geräusch und Bäume) |
 | `js/face.js` | Schlagfläche aus dem Drehratensensor, Einlernen (Slice/Draw) |
 | `js/ice.js` | Verbindungswege (STUN/TURN), eigener TURN-Server, Erkennen von direkt oder umgeleitet |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installierbare App (PWA), Offline-Start |

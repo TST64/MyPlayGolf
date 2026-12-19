@@ -34,8 +34,8 @@ Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
 
 ## Atmosphäre
 
-- [ ] **Besseres Windgeräusch**: Böen, wandernde Tonhöhe, Blätterrascheln bei Böen, ab und zu ein Vogel
-- [ ] **Bäume wiegen sich sichtbar im Wind**: Stamm ruhig, Krone schwingt, jeder Baum mit eigenem Rhythmus
+- [x] **Besseres Windgeräusch**: Böen, wandernde Tonhöhe, Blätterrascheln bei Böen, ab und zu ein Vogel
+- [x] **Bäume wiegen sich sichtbar im Wind** (Shader in scenery.js, auch für den Wald aus Messdaten): Stamm ruhig, Krone schwingt, jeder Baum mit eigenem Rhythmus
 - [ ] **Rehe**: ab und zu 1–2 Rehe, die das Fairway von links nach rechts kreuzen
 - [ ] **Mondbasis**: ab und zu ein vorbeifliegender Meteorit; alte Raumkapseln und zerbrochene Satelliten als Hindernisse
 
