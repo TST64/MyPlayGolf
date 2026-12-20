@@ -1,6 +1,7 @@
 // Lesehilfe fürs Grün: ein feines Gitter (1 m), das sich an die Oberfläche schmiegt, und Gefällepfeile.
 // Das Gitter zeigt die Form (an Kuppen und Mulden biegen sich die Linien), die Pfeile zeigen, wohin ein Ball
-// läuft: Spitze bergab, Farbe nach Gefälle (weiß unter 1,5 %, gelb bis 3 %, orange bis 5 %, rot darüber).
+// läuft: Spitze bergab, in gedeckten Grau-Grün-Tönen, je steiler desto wärmer (unter 1,5 % fast weißlich, bis 3 % hell
+// oliv, bis 5 % ocker, darüber rötlich-braun).
 // Für alle Plätze: abgetastet wird hole.surface/hole.height im Umkreis der Fahne.
 import * as THREE from 'three';
 import {scene} from '../scene.js';
@@ -28,9 +29,9 @@ export function buildContours(hole){
  if(!arrows.length)return;
  const tri=new THREE.BufferGeometry();tri.setAttribute('position',new THREE.Float32BufferAttribute([-.13,0,-.18, .13,0,-.18, 0,0,.2, -.13,0,-.18, 0,0,-.08, .13,0,-.18],3));
  tri.setAttribute('normal',new THREE.Float32BufferAttribute([0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0],3));
- const m=new THREE.InstancedMesh(tri,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.6,depthWrite:false,side:THREE.DoubleSide}),arrows.length);
+ const m=new THREE.InstancedMesh(tri,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide}),arrows.length);
  const o=new THREE.Object3D(),c=new THREE.Color();
- arrows.forEach((t,i)=>{o.position.set(t.x,t.y,t.z);o.rotation.set(0,t.rot,0);o.scale.setScalar(.6+Math.min(1,t.s/.06)*.6);o.updateMatrix();m.setMatrixAt(i,o.matrix);
-  m.setColorAt(i,c.setHex(t.s<.015?0xf4f4ee:t.s<.03?0xffe14a:t.s<.05?0xff9a2e:0xff4a3a))});
+ arrows.forEach((t,i)=>{o.position.set(t.x,t.y,t.z);o.rotation.set(0,t.rot,0);o.scale.setScalar(.42+Math.min(1,t.s/.06)*.35);o.updateMatrix();m.setMatrixAt(i,o.matrix);
+  m.setColorAt(i,c.setHex(t.s<.015?0xd4ddcc:t.s<.03?0xc3cd92:t.s<.05?0xc8a46c:0xb87a68))});
  m.computeBoundingSphere();scene.add(m);
 }

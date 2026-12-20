@@ -4,7 +4,7 @@
 import {$} from './util.js';
 import {S} from './state.js';
 import {hole} from './courses/index.js';
-import {CLUBS,PUTT_GAIN,PUTT_AMP} from './clubs.js';
+import {CLUBS,PUTT_GAIN,PUTT_AMP,PUTT_MAX} from './clubs.js';
 import {simulate} from './physics.js';
 import {players,tell} from './players.js';
 
@@ -26,9 +26,9 @@ function relative(start,goal,pt){
 function bestPower(shot){
  const club=(shot.club||CLUBS[shot.clubIndex]),g=shot.target,dir=shot.aim+shot.spray,face=shot.face||0;
  const score=r=>Math.hypot(g.x-r.x,g.z-r.z)+(r.kind==='water'||r.kind==='out'?1000:0);
- let best={p:1,s:Infinity,r:null};
- const tryP=(p,dt)=>{p=Math.min(1,Math.max(.05,p));const r=simulate(shot.start,dir,p,club,shot.wind,dt,undefined,undefined,face),s=score(r);if(s<best.s)best={p,s,r}};
- for(let p=.05;p<=1.0001;p+=.05)tryP(p,1/30);
+ const top=club[0]==='Putter'?PUTT_MAX:1;let best={p:1,s:Infinity,r:null};
+ const tryP=(p,dt)=>{p=Math.min(top,Math.max(.03,p));const r=simulate(shot.start,dir,p,club,shot.wind,dt,undefined,undefined,face),s=score(r);if(s<best.s)best={p,s,r}};
+ for(let p=.05;p<=top+.0001;p+=.05)tryP(p,1/30);
  best.s=Infinity;const c=best.p;for(let p=c-.05;p<=c+.0501;p+=.005)tryP(p,1/60);
  return best;
 }
@@ -38,8 +38,8 @@ export function analyse(shot,kind,at){
  const lines=[],goal=shot.target,pin=goal.x===hole.pin.x&&goal.z===hole.pin.z;
  if(shot.swing?.putt){const r=shot.swing.raw;
   const a=shot.swing.amp;
-  lines.push(a!=null?`Putt: ausgeholt ${Math.round(a)}°, Tempo ${pct(Math.min(1,r*PUTT_GAIN))} – Kraft ${pct(shot.power)}${shot.power>=1?' (mehr geht mit dem Putter nicht)':''}.`
-   :`Putt: Schwung ${pct(r)} deines Vollschwungs, zählt doppelt – Kraft ${pct(shot.power)}${shot.power>=1?' (mehr geht mit dem Putter nicht)':''}.`)}
+  lines.push(a!=null?`Putt: ausgeholt ${Math.round(a)}°, Tempo ${pct(Math.min(1,r*PUTT_GAIN))} – Kraft ${pct(shot.power)}${shot.power>=PUTT_MAX?' (mehr geht mit dem Putter nicht)':''}.`
+   :`Putt: Schwung ${pct(r)} deines Vollschwungs, zählt doppelt – Kraft ${pct(shot.power)}${shot.power>=PUTT_MAX?' (mehr geht mit dem Putter nicht)':''}.`)}
  else if(shot.swing){const r=shot.swing.raw;
   lines.push(r>1.02?`Schwung ${pct(r)} deines Vollschwungs – zu kräftig: wirkt wie ${pct(shot.power)}, und der Ball ist ${deg(shot.spray)} nach ${side(shot.spray)} verzogen.`:`Schwung ${pct(r)} deines Vollschwungs.`);
   const f=shot.face||0;
@@ -64,8 +64,8 @@ export function analyse(shot,kind,at){
  else{
   len=`${m(Math.abs(a.along))} zu ${a.along<0?'kurz':'lang'}`;
   if(b.along>tol)len+=' – mit diesem Schläger ist schon wenig Kraft zu viel. Nimm einen kürzeren.';
-  else if(Math.abs(best.p-shot.power)>=.03)len+=shot.swing?.putt&&shot.swing.amp!=null?` – richtig wären etwa ${Math.round(best.p*PUTT_AMP)}° Ausholen gewesen.`
-   :` – richtig wären etwa ${pct(shot.swing?.putt?best.p/PUTT_GAIN:best.p)}${shot.swing?' deines Vollschwungs':''} gewesen.`;
+  else if(Math.abs(best.p-shot.power)>=.03)len+=shot.swing?.putt&&shot.swing.amp!=null?` – richtig wären etwa ${Math.round(Math.sqrt(best.p)*PUTT_AMP)}° Ausholen gewesen.`
+   :` – richtig wären etwa ${pct(shot.swing?.putt?Math.sqrt(best.p)/PUTT_GAIN:best.p)}${shot.swing?' deines Vollschwungs':''} gewesen.`;
   else len+='.';
  }
  lines.push(len);

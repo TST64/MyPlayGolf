@@ -15,6 +15,9 @@ export const CLUBS=[['Driver',72,11],['Eisen 4',46,22],['Holz 5',55,17],['Eisen 
 export const PUTTER=CLUBS.length-1,PUTT_GAIN=2;
 // Putten mit Handyschwung: so viel Grad Ausholen ergeben volle Putterkraft (siehe release in game.js)
 export const PUTT_AMP=40;
+// Putten quadratisch: Länge wächst mit dem Quadrat des Schwungs (kleiner Schwung sehr fein, großer Schwung weit).
+// PUTT_AMP Grad = Putterweite aus den Einstellungen (Standard 30 m), mehr Ausholen bis PUTT_MAX (gut 1,6fach).
+export const PUTT_MAX=1.6,puttPower=x=>Math.min(PUTT_MAX,Math.max(.03,x*x));
 CLUBS.forEach((c,i)=>$('club').add(new Option(c[0],i)));$('club').value=4;
 const wear=i=>dress(i,CLUBS[i][2]);
 wear(4);
