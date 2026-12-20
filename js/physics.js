@@ -7,9 +7,9 @@ import {hole,theme,THEME} from './courses/index.js';
 
 // Rollbremse in m/s² auf der Erde. 'ref' ist der Boden, auf dem kalibriert wird (Flugweite bleibt gleich,
 // wenn sich das Fairway ändert): ein kurz gemähtes Fairway lässt den Ball weiter rollen als die Kalibrierung.
-export const BRAKE={green:3,tee:6,fairway:6,rough:14,sand:30,path:4,ref:6};
+export const BRAKE={green:3,tee:6,fairway:6,rough:14,deep:45,sand:30,path:4,ref:6};
 // Anteil des Tempoverlusts beim Aufspringen (1 = voll); das feste Fairway schluckt weniger, der Ball rollt weiter
-export const SOAK={fairway:.7,path:.35}; // Schotter ist hart: der Ball springt hoch und verliert wenig Tempo
+export const SOAK={fairway:.7,path:.35,deep:1.6}; // hohes Rough schluckt den Aufprall fast ganz // Schotter ist hart: der Ball springt hoch und verliert wenig Tempo
 
 // Einstellbare Weiten (siehe settings.js und calibrate): Faktor auf die Geschwindigkeit je Schlägername.
 export const tune={};
@@ -39,7 +39,7 @@ const tuneOf=(club,T=theme)=>tuneFor(T)[club[0]]??1;
 // Die Geschwindigkeit wächst mit der Wurzel der Kraft, damit die Weite etwa im Verhältnis zur Kraft wächst
 // (70 % Schwung ergeben etwa 70 % der vollen Weite, nicht nur die Hälfte).
 export function launch(b,aim,power,club,H=hole,T=theme){
- const s=H.surface(b.x,b.z),speed=Math.sqrt(Math.max(0,power))*club[1]*tuneOf(club,T)*(s==='sand'?.75:s==='rough'?.88:1),up=(club[2]?club[2]*AIR.start[0]+AIR.start[1]:0)*Math.PI/180;
+ const s=H.surface(b.x,b.z),speed=Math.sqrt(Math.max(0,power))*club[1]*tuneOf(club,T)*(s==='sand'?.75:s==='rough'?.88:s==='deep'?.55:1),up=(club[2]?club[2]*AIR.start[0]+AIR.start[1]:0)*Math.PI/180;
  return {x:Math.sin(aim)*Math.cos(up)*speed,y:Math.sin(up)*speed,z:-Math.cos(aim)*Math.cos(up)*speed,spin:club[2]>0?AIR.lift[0]+AIR.lift[1]*club[2]:0};
 }
 

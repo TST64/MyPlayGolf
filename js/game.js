@@ -61,12 +61,16 @@ export function hit(power,swing=null){
  // der Ball macht nur einen kleinen, flachen Hüpfer
  const fluff=clubIndex===0&&!teeShot()&&Math.random()<.75;
  if(fluff){power=.03+Math.random()*.05}
+ // Hohes Rough: das Gras bremst den Schläger (Physik: gut halbe Geschwindigkeit), der Ball springt unberechenbar
+ // zur Seite, und jeder dritte Schlag bleibt ganz stecken
+ const deep=!fluff&&clubIndex!==PUTTER&&hole.surface(b.x,b.z)==='deep',stuck=deep&&Math.random()<.33;
+ if(deep){S.deepSpray=(Math.random()-.5)*.2;if(stuck)power*=.35}
  p.last={x:b.x,y:b.y,z:b.z};
- shot={start:{...p.last},aim:S.aim,spray,face,power,clubIndex,fluff,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
+ shot={start:{...p.last},aim:S.aim,spray:spray+(deep?S.deepSpray:0),face,power,clubIndex,fluff,deep,stuck,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
  const base=CLUBS[clubIndex],club=fluff?['Driver',CLUBS[0][1],4]:base[2]>0&&S.stance?[base[0],base[1],Math.max(2,base[2]+S.stance*STANCE_LOFT)]:base;
  shot.club=club;if(S.stance)setStance(0);
- const l=launch(b,S.aim+spray+faceStart(face),power,club);v.set(l.x,l.y,l.z);v.spin=l.spin;v.side=faceCurve(face);
- p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];dropMark.visible=false;S.swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(fluff?'Driver vom Boden: Schläger in den Rasen gerammt, der Ball hüpft nur ein Stück.':`Kraft ${Math.round(power*100)} %`);if(fluff)noise(160,.25,.8);
+ const l=launch(b,S.aim+shot.spray+faceStart(face),power,club);v.set(l.x,l.y,l.z);v.spin=l.spin;v.side=faceCurve(face);
+ p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];dropMark.visible=false;S.swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(fluff?'Driver vom Boden: Schläger in den Rasen gerammt, der Ball hüpft nur ein Stück.':stuck?'Hohes Rough: Der Schläger bleibt im Gras hängen.':deep?'Hohes Rough: schwer zu spielen.':`Kraft ${Math.round(power*100)} %`);if(fluff)noise(160,.25,.8);
  hideShot();updateCard();
  navigator.vibrate&&navigator.vibrate(40);
 }

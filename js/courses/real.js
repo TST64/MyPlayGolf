@@ -28,12 +28,12 @@
 //                am Rand über "rand" m (innen) weich ins Gelände übergeblendet
 // Flächenränder werden geglättet (Chaikin), für Untergrund, Höhen und Bild gleichermaßen.
 
-const KIND={wasser:'water',bunker:'sand',green:'green',abschlag:'tee',fairway:'fairway'};
+const KIND={wasser:'water',bunker:'sand',green:'green',abschlag:'tee',hochrough:'deep',fairway:'fairway'};
 // Abstand eines Punkts zur Linie pts (offen)
 function lineDist(pts,x,z){let m=Infinity;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/L)),ex=a[0]+t*dx-x,ez=a[1]+t*dz-z,d=ex*ex+ez*ez;if(d<m)m=d}return Math.sqrt(m)}
 const lineBox=(pts,m)=>{const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);return[Math.min(...xs)-m,Math.max(...xs)+m,Math.min(...zs)-m,Math.max(...zs)+m]};
 const inBox=(b,x,z)=>x>=b[0]&&x<=b[1]&&z>=b[2]&&z<=b[3];
-const ORDER=['wasser','bunker','green','abschlag','fairway']; // was zuerst zählt, wenn Flächen sich überlappen
+const ORDER=['wasser','bunker','green','abschlag','hochrough','fairway']; // was zuerst zählt, wenn Flächen sich überlappen
 const RELIEF=['huegel','tal','plateau'];
 const OBJ=['gebaeude','terrasse','aus','weide'];                             // Bauwerke: nur Schmuck (und Aus im Gebäude)                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
 const GREEN_R=11;                                              // Ersatzgrün um die Fahne, wenn kein Grün gezeichnet ist
@@ -151,6 +151,11 @@ export function buildHoles(d,terrain){
    for(const s of decks)if(near(s.pts))k.terrace(s.pts,height);
    for(const b of d.bridges||[])if(near(b.pts))k.bridge(b.pts,b.w??3,b.bogen??1.5,height);
    for(const f of d.fences||[])if(near(f.pts))k.woodFence(f.pts,f.h??1.6,height,false);
+   // Hohes Rough: Grasbüschel, etwa einer je 1,5 m² (höchstens 6000 je Loch)
+   const tufts=[];for(const s of shapes)if(s.type==='hochrough'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,60)){
+    const n=Math.min(6000-tufts.length,Math.round((s.bb[1]-s.bb[0])*(s.bb[3]-s.bb[2])/1.5));
+    for(let i=0;i<n;i++){const x=s.bb[0]+Math.random()*(s.bb[1]-s.bb[0]),z=s.bb[2]+Math.random()*(s.bb[3]-s.bb[2]);if(inside(s.pts,x,z)&&inG(x,z))tufts.push({x,y:height(x,z),z})}}
+   if(tufts.length)k.tufts(tufts);
    for(const s of pastures)if(near(s.pts)){if((s.zaun??1.5)>0)k.woodFence(s.pts,s.zaun??1.5,height,true);k.horses(s.pts,s.pferde??3,height)}
    for(const s of shapes)if(s.type==='wasser'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,200)){k.waterArea(s.pts,s.level);fence(s.pts,s.pfahl==='gelb'?'yellow':'red',12,1)}
    // Weiße Pfähle an der Ausgrenze, rote bzw. gelbe am Wasser (etwa alle 10 bzw. 12 m)
@@ -181,7 +186,7 @@ export function buildHoles(d,terrain){
    const drawPaths=()=>{for(const w of paths){c.save();c.lineCap=c.lineJoin='round';c.beginPath();w.pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));
     c.lineWidth=w.w;c.strokeStyle='#b9ae95';c.stroke();c.lineWidth=w.w*.75;c.strokeStyle='#c9bfa6';c.stroke();
     c.clip();for(let i=0;i<w.pts.length-1;i++){const a=w.pts[i],b=w.pts[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let k=0;k<L*w.w*2;k++){const t=rnd();c.fillStyle=rnd()<.5?'rgba(90,80,60,.25)':'rgba(255,255,240,.3)';c.fillRect(a[0]+(b[0]-a[0])*t+(rnd()-.5)*w.w,a[1]+(b[1]-a[1])*t+(rnd()-.5)*w.w,.15,.15)}}c.restore()}};
-   for(const type of['fairway','abschlag','green','bunker','wasser']){if(type==='abschlag')drawPaths();for(const s of shapes){
+   for(const type of['hochrough','fairway','abschlag','green','bunker','wasser']){if(type==='abschlag')drawPaths();for(const s of shapes){
     if(s.type!==type||!inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,300))continue;
     poly(s.pts);c.fillStyle=css(col[KIND[type]]);c.fill();
     if(type==='fairway'||type==='green'){
@@ -193,6 +198,7 @@ export function buildHoles(d,terrain){
     }
     if(type==='green'){c.save();poly(s.pts);c.clip();c.lineWidth=1.6;c.strokeStyle='rgba(30,90,20,.22)';c.stroke();c.restore()} // Vorgrün
     if(type==='bunker'){c.lineWidth=.35;c.strokeStyle='rgba(120,90,40,.45)';c.stroke()}
+    if(type==='hochrough'){c.save();poly(s.pts);c.clip();for(let i=0;i<(s.bb[1]-s.bb[0])*(s.bb[3]-s.bb[2])*1.5;i++){c.fillStyle=rnd()<.5?'rgba(20,40,10,.35)':'rgba(140,150,60,.25)';c.fillRect(s.bb[0]+rnd()*(s.bb[1]-s.bb[0]),s.bb[2]+rnd()*(s.bb[3]-s.bb[2]),.25,.7)}c.restore()}
    }}
    if(!hasGreen){c.fillStyle=css(col.green);c.beginPath();c.arc(pin.x,pin.z,GREEN_R,0,7);c.fill()}
   }

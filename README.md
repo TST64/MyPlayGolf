@@ -221,6 +221,8 @@ des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
    Bauwerke: Gebäude (O, Ecken anklicken, Geschosse wählbar; weiße Wände, rotes Walmdach; ein Ball im Gebäude ist im Aus),
    Terrasse (R, Holzdeck mit Tischen, Stühlen und Sonnenschirmen) und Steinbrücke (Q, Linie mit Bogen und Brüstung).
    Aus: „Aus-Fläche“ (N) umfährt alles hinter der Ausgrenze; ein Ball darin ist im Aus, am Rand stehen weiße Pfähle.
+   Hohes Rough (0, dichtes hohes Gras mit Grasbüscheln: der Ball bleibt beim Aufkommen fast liegen, ein Schlag daraus kommt
+   nur gut halb so weit, springt zur Seite und bleibt in jedem dritten Fall im Gras hängen),
    Wall (J, Erdwall mit Höhe und Breite), Zaun (Y, Holzzaun 1,50/1,60/1,80 m, der Ball prallt ab), Schotterweg (S, Breite;
    der Ball springt darauf hoch und rollt weit), Pferdeweide (C, Fläche mit grasenden Pferden, Zaun am Rand, Ball darin im Aus)
    und Damenabschlag (D, roter Abschlag; bleibt der erste Schlag davor liegen, gibt es „Lady!“). Jede Abschlagfläche kann

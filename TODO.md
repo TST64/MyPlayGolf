@@ -80,6 +80,7 @@ Legende: **[E]** = zeichnest du im Platz-Editor ein, **[E+C]** = Claude baut ers
 - [ ] **Bahn 2: Pferdekoppel** [E] – nach dem Werkzeug Pferdeweide
 - [x] **Schotterwege** [E+C] – Werkzeug Schotterweg (S); jetzt einzeichnen [E]
 - [x] **Damenabschläge** [E+C] – Werkzeug Damenabschlag (D) bzw. Farbe je Abschlag; „Lady!“ mit Melodie im Spiel; jetzt einzeichnen [E]
+- [x] **Hohes Rough** [E+C] – Werkzeug Hohes Rough (Taste 0); jetzt einzeichnen [E]
 - [x] **Editor übersichtlicher** [C] – Werkzeuge links in Gruppen, Loch und Datei oben, Eigenschaften rechts, Birdie-Book schwebend, Hilfe als Fenster
 
 ## Bedienung am Handy

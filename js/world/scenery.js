@@ -155,6 +155,14 @@ const kit={
   rm.count=j;
  },
  horses(pts,n,height){makeHorses(pts,Math.max(0,Math.min(8,n|0)),height)},
+ // Hohes Rough: Grasbüschel als Instanzen (drei schmale Halme je Büschel, 40 bis 70 cm hoch); list = [{x,y,z}]
+ tufts(list){
+  const g=new THREE.ConeGeometry(.09,1,4);g.translate(0,.5,0);
+  const m=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial({color:0xffffff}),list.length*3);m.castShadow=false;m.receiveShadow=true;scene.add(m);
+  const o=new THREE.Object3D(),c=new THREE.Color(),cols=[0x5b7f2e,0x6f8f34,0x4a6e28,0x8a9a45];let i=0;
+  for(const t of list)for(let k=0;k<3;k++){const h=.4+Math.random()*.3;o.position.set(t.x+(Math.random()-.5)*.25,t.y-.02,t.z+(Math.random()-.5)*.25);
+   o.rotation.set((Math.random()-.5)*.5,Math.random()*6,(Math.random()-.5)*.5);o.scale.set(1,h,1);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i++,c.setHex(cols[(i+k)%4]))}
+ },
  // Mond: ausgediente Raumkapsel, halb im Staub, schräg; der Ball prallt ab. s = Größe (1 = gut 3 m), v = Zufall 0..1
  capsule(x,y,z,s=1,v=0){
   const g=new THREE.Group();g.position.set(x,y-.4*s,z);g.rotation.set(.35+v*.3,v*6.28,.25-v*.4);g.scale.setScalar(s);scene.add(g);
