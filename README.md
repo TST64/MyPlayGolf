@@ -18,6 +18,8 @@ die Handys landen im Beitreten-Bildschirm und können mit demselben Code wieder 
 „Bahn ansehen“ im Menü startet einen Überflug: Die Kamera fliegt vom Abschlag die Bahn entlang zum Grün und kreist
 einmal ums Loch (Tippen beendet ihn). Unter „Einstellungen: Anzeige“ lässt er sich zu Beginn jeder Bahn einschalten,
 dort gibt es auch die Bildraten-Anzeige.
+Bei Plätzen mit 18 Bahnen fragt die Platzwahl, was gespielt wird: alle 18 Bahnen (nur diese zählen für die Bestenliste),
+die vorderen oder hinteren Neun oder eine einzelne Bahn. „Runde neu starten“ beginnt wieder mit der ersten gewählten Bahn.
 Max-Score (Menü → Einstellungen: Max-Score, Standard Par + 3): Wer die Grenze erreicht, nimmt auf, die Bahn zählt dann mit
 dieser Schlagzahl. Wählbar sind ohne Grenze, Par + 2, Par + 3, Par + 4 und Doppel-Par.
 „Platz überfliegen“ (im Menü oder in der Platzwahl „✈ Überfliegen“ bei echten Plätzen) zeigt den ganzen Platz auf einmal,

@@ -1,5 +1,6 @@
 // Bildschirme vor dem Spiel: Start (Rolle wählen), Platzwahl, Lobby (Bildschirm), Beitreten und Warten (Handy).
 import {$} from '../util.js';
+import {S} from '../state.js';
 import {COURSES} from '../courses/index.js';
 import {startOverview} from '../overview.js';
 import {buildWorld} from '../world/index.js';
@@ -13,7 +14,7 @@ import {host,startRound,join,load} from '../net.js';
 import {startLander} from '../lander.js';
 import {loadTurn,saveTurn,ROUTE_TEXT} from '../ice.js';
 
-const IDS=['start','course','lobby','join','wait'];
+const IDS=['start','course','part','lobby','join','wait'];
 // Einen Bildschirm zeigen (id=null: alle aus, Spiel sichtbar). note = Hinweiszeile darin.
 export function show(id,note){
  $('screens').hidden=!id;
@@ -55,7 +56,23 @@ async function chosen(id){
   try{await c.prepare()}catch(e){console.error(e);alert('Die Platzdaten konnten nicht geladen werden.');return}
   finally{$('courseList').style.opacity='';$('courseList').style.pointerEvents='';document.body.style.cursor=''}
  }
- buildWorld(id);newWind(theme.wind);
+ // Plätze mit mehr als 9 Bahnen: ganze Runde, vordere oder hintere Neun oder eine einzelne Bahn
+ if(c.holes.length>9){pickPart(c);return}
+ begin(id,null);
+}
+function pickPart(c){
+ $('partTitle').textContent=`${c.name}: Was spielst du?`;
+ const n=c.holes.length,par=(a,b)=>c.holes.slice(a,b+1).reduce((s,h)=>s+(h.par??3),0);
+ const card=(t,sub,range)=>{const b=document.createElement('button');b.className='card';const h=document.createElement('b'),p=document.createElement('small');h.textContent=t;p.textContent=sub;b.append(h,p);b.onclick=()=>begin(c.id,range);return b};
+ $('partList').replaceChildren(card(`Alle ${n} Bahnen`,`Par ${par(0,n-1)} · zählt für die Bestenliste`,null),
+  card('Vordere Neun',`Bahn 1–9 · Par ${par(0,8)}`,{from:0,to:8}),card('Hintere Neun',`Bahn 10–${n} · Par ${par(9,n-1)}`,{from:9,to:n-1}));
+ $('partHoles').replaceChildren(...c.holes.map((h,i)=>{const b=document.createElement('button');b.className='hole';b.innerHTML=`<b>${i+1}</b><small>Par ${h.par??3}</small>`;b.onclick=()=>begin(c.id,{from:i,to:i});return b}));
+ show('part');
+}
+$('partBack').onclick=()=>courses();
+function begin(id,range){
+ S.range=range;
+ buildWorld(id,range?.from??0);newWind(theme.wind);
  if(mode==='solo'){
   $('reload').hidden=true; // zum Hauptmenü geht es über das Menü oben im Bild
   takeTurn(addPlayer({id:'local',name:'Spieler 1',local:true}));

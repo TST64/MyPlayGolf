@@ -212,3 +212,11 @@ html.overview #view{display:block!important}
 #ov .ovBar button{min-height:44px;padding:0 16px;font-size:15px;background:rgba(20,45,28,.9);color:#fff;border:1px solid #ffffff40;border-radius:8px}
 #ov .ovBar button.on{background:#e8503a}
 .card .flyBtn{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:6px;background:#ffffff26;font-size:13px;font-weight:600}
+
+/* Teil des Platzes wählen (Platzwahl bei 18 Bahnen) */
+#partList{display:grid;gap:8px}
+#partList .card{width:100%}
+#partHoles{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px;margin:6px 0 12px}
+#partHoles .hole{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:8px;min-height:0}
+#partHoles .hole b{font-size:18px}
+#partHoles .hole small{font-size:11px;opacity:.8}

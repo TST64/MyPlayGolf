@@ -201,7 +201,9 @@ function stop(kind,t,at){
  advance(kind==='rest'&&many()&&!capped?'':t);
 }
 
-const last=()=>holeIndex>=holeCount()-1;
+const last=()=>holeIndex>=(S.range?.to??holeCount()-1);
+// ganze Runde gespielt (nur dann zählt sie für die Bestenliste des Platzes)
+const fullRound=()=>!S.range||S.range.from===0&&S.range.to>=holeCount()-1;
 const total=p=>p.scores.reduce((s,x)=>s+(x||0),0);
 const parTo=p=>course.holes.reduce((s,h,i)=>s+(p.scores[i]?p.scores[i]-h.par:0),0);
 const sign=n=>n>0?`+${n}`:n<0?`−${-n}`:'±0';
@@ -215,7 +217,7 @@ export function advance(t=''){
   broadcast({t:'turn',all:true,label});if(!S.host)$('swing').textContent=label;
   let m;
   // Runde komplett: in die Platz-Bestenliste eintragen
-  const fresh=end?recordBest():[];
+  const fresh=end&&fullRound()?recordBest():[];
   if(fresh.length)t=`${t} ${fresh.join(' und ')} ${fresh.length>1?'stehen':'steht'} jetzt in der Bestenliste dieses Platzes!`;
   if(end&&holeCount()>1)m=`${t} Runde beendet: ${players.map(p=>`${p.name} ${total(p)} (${sign(parTo(p))})`).join(', ')}. Tippe auf den roten Knopf für eine neue Runde.`;
   else if(end)m=`${t}${many()?' '+players.map(p=>`${p.name} ${p.strokes}`).join(', ')+'.':''} Tippe auf den roten Knopf für eine neue Runde.`;
@@ -249,7 +251,7 @@ function startHole(i){
 }
 export function nextHole(){startHole(holeIndex+1)}
 // Neue Runde ab Loch 1, Scorecard leeren.
-export function newRound(){for(const p of players)p.scores=[];startHole(0)}
+export function newRound(){for(const p of players)p.scores=[];startHole(S.range?.from??0)}
 
 // Knopf gedrückt (am Bildschirm oder vom Handy gemeldet): Kraft laden, nächstes Loch oder neue Runde.
 export function press(){

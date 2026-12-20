@@ -5,6 +5,8 @@ export const R=.07; // Ballradius in Metern (echt 2,1 cm; größer, damit man ih
 export const S={
  // Spiel: Zielrichtung, Drehen per Pfeil, Ball fliegt, Runde vorbei
  aim:0,turn:0,flying:false,roundOver:false,
+ // gespielte Bahnen dieser Runde (Index von bis, einschließlich); null = alle
+ range:null,
  // Animation des Golfers
  swingAt:-1e9,swingPow:0,changeAt:-1e9,shown:4,
  // Eingabe und Schwung
