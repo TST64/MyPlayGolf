@@ -32,7 +32,7 @@ export const THEME={
  gravity:9.81,timeScale:1,wind:true,space:false,suit:false,
  sky:0x9fd8ee,fog:[120,320],far:600,
  hemi:[0xffffff,0x4a6b3a,.75],sun:[0xfff0d0,.6],
- colors:{water:0x5b6b45,sand:0xe8d28a,green:0x8fe06a,fairway:0x62b84a,rough:0x3f8a3c,deep:0x36682c,tee:0x86d066,path:0xc9bfa6},
+ colors:{water:0x5b6b45,sand:0xe8d28a,green:0x8fe06a,fairway:0x62b84a,rough:0x3f8a3c,deep:0x36682c,marsh:0x4f5a2c,tee:0x86d066,path:0xc9bfa6},
 };
 
 // Live-Bindings: Importierende Module sehen immer den aktuellen Platz und das aktuelle Loch.

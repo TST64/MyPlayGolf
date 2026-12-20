@@ -128,6 +128,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Bunker erkennen (Z): mitten in einen Bunker auf dem Luftbild klicken; der Umriss wird erkannt.</li>
   <li>Gelände: Bodenwellen (oben beim Loch), Grünwellen und Bunkertiefe (rechts beim gewählten Element), Kuppe (K) und Mulde (M), Hügel (I), Tal (T), Plateau (E).</li>
   <li>Hohes Rough (0): dichtes hohes Gras; ein Schlag daraus ist sehr schwer.</li>
+  <li>Morast (9): moorige Senke mit Schilf, kein sichtbares Wasser, aber wie Wasser mit roten (oder gelben) Pfählen begrenzt: ein Ball darin kostet einen Strafschlag.</li>
   <li>Bauwerke: Gebäude (O), Terrasse (R), Brücke (Q). Aus-Fläche (N): alles hinter der Ausgrenze; am Rand stehen weiße Pfähle.</li>
   <li>3D-Vorschau (P): zeigt das gewählte Loch wie im Spiel; im eigenen Fenster lässt sie sich daneben offen halten.</li>
  </ul></div></div>
@@ -155,6 +156,7 @@ const TYPES={
  terrasse:{label:'Terrasse',key:'r',stroke:'#8a5a32',fill:'rgba(170,120,75,.6)'},
  aus:{label:'Aus-Fläche',key:'n',stroke:'#ffffff',fill:'rgba(255,255,255,.22)'},
  hochrough:{label:'Hohes Rough',key:'0',stroke:'#a4c24a',fill:'rgba(70,100,30,.45)'},
+ morast:{label:'Morast',key:'9',stroke:'#c98a4a',fill:'rgba(90,80,40,.5)'},
  weide:{label:'Pferdeweide',key:'c',stroke:'#e0c070',fill:'rgba(200,180,90,.22)'},
 };
 const OBJ=['gebaeude','terrasse','aus','weide'];
@@ -250,7 +252,7 @@ function render(){
 function poly(pts,close){g.beginPath();pts.forEach((p,i)=>{const [x,y]=toS(p[0],p[1]);i?g.lineTo(x,y):g.moveTo(x,y)});if(close)g.closePath()}
 function drawHole(h,active){
  g.globalAlpha=active?1:.45;
- const order=['weide','hochrough','fairway','abschlag','green','wasser','bunker','plateau','huegel','tal','terrasse','gebaeude','aus'];
+ const order=['weide','hochrough','morast','fairway','abschlag','green','wasser','bunker','plateau','huegel','tal','terrasse','gebaeude','aus'];
  [...h.shapes.entries()].sort((a,b)=>order.indexOf(a[1].type)-order.indexOf(b[1].type)).forEach(([i,s])=>{
   const t=s.type==='abschlag'&&TEE[s.farbe]?{...TYPES.abschlag,stroke:TEE[s.farbe][1]}:TYPES[s.type],rel=RELIEF.includes(s.type);poly(OBJ.includes(s.type)?s.pts:smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);g.fillStyle=t.fill;g.fill();
   if(rel)g.setLineDash([6,4]);g.lineWidth=active&&sel?.kind==='shape'&&sel.i===i?3:1.5;g.strokeStyle=t.stroke;g.stroke();g.setLineDash([]);
@@ -566,7 +568,7 @@ const MODES=[['select','Auswählen','v','#fff'],['path','Bahnlinie','l','#ffd24a
  ...Object.entries(TREES).map(([t,o])=>[t,o.label,o.key,o.size?'#2f8a3c':'#ff4a3a']),['bunkerauto','Bunker erkennen','z','#ffe7a0'],['busch','Busch','u','#1f6b2a'],['hecke','Hecke','h','#1f6b2a'],['bruecke','Brücke','q','#a49c8e'],['kuppe','Kuppe','k','#ff9d3a'],['mulde','Mulde','m','#4ab8ff'],
  ['damen','Damenabschlag','d','#ff5a5a'],['wall','Wall','j','#b88a4a'],['zaun','Zaun','y','#8a6a48'],['schotter','Schotterweg','s','#c9bfa6']];
 // Werkzeugleiste in Gruppen; Bäume als kleine Reihe
-const GROUPS=[['Bahn',['select','path','abschlag','damen','fairway','green','bunker','bunkerauto','wasser','hochrough']],
+const GROUPS=[['Bahn',['select','path','abschlag','damen','fairway','green','bunker','bunkerauto','wasser','hochrough','morast']],
  ['Gelände',['huegel','tal','plateau','kuppe','mulde','wall']],
  ['Bewuchs',['TREES','weg','busch','hecke']],
  ['Bauten und Wege',['gebaeude','terrasse','bruecke','zaun','schotter']],
@@ -593,6 +595,7 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  wall:'Erdwall entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Danach Höhe und Breite am Fuß einstellen.',
  zaun:'Holzzaun entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Höhe 1,50, 1,60 oder 1,80 m; der Ball prallt ab.',
  schotter:'Schotterweg entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Breite danach einstellen. Der Ball springt darauf hoch und rollt weit.',
+ morast:'Morast umfahren: moorige, leicht abgesenkte Fläche mit Schilf, ohne sichtbares Wasser. Zählt wie Wasser: rote Pfähle am Rand, ein Ball darin kostet einen Strafschlag (Drop nach Regel 17). Tiefe und Pfahlfarbe rechts einstellen.',
  hochrough:'Hohes Rough umfahren: dichtes, hohes Gras. Der Ball bleibt beim Aufkommen fast liegen; ein Schlag daraus kommt nur gut halb so weit, springt zur Seite und bleibt manchmal ganz hängen.',
  weide:'Pferdeweide umfahren. Im Spiel grasen dort Pferde, am Rand steht ein Holzzaun, ein Ball darin ist im Aus (alles rechts einstellbar).'};
 function setMode(m){mode=m;draft=[];if(m!=='select')sel=null;cv.classList.toggle('draw',m!=='select');panel();draw()}
@@ -663,6 +666,9 @@ function props(){
   if(s.type==='gebaeude'){head('Gebäude');p.append(slider('Geschosse',s.geschosse??1,1,8,1,v=>String(v),v=>s.geschosse=v));
    const x=document.createElement('small');x.textContent='Weiße Wände (3 m je Geschoss), rotes Walmdach. Ecken mit Auswählen verschieben. Ein Ball im Gebäude ist im Aus.';p.append(x)}
   if(s.type==='aus'){head('Aus-Fläche');const x=document.createElement('small');x.textContent='Ein Ball, der hier liegen bleibt, ist im Aus (Schlag und Distanz). Am Rand stehen im Spiel weiße Pfähle etwa alle 10 m. Gilt für alle Löcher; einmal einzeichnen reicht.';p.append(x)}
+  if(s.type==='morast'){head('Morast');p.append(slider('Tiefe',s.tiefe??.6,.1,1.5,.05,m,v=>s.tiefe=v));const d=document.createElement('div');d.className='row';
+   d.innerHTML=`Pfähle <select id="mp"><option value="rot"${s.pfahl!=='gelb'?' selected':''}>rot (seitlich droppen)</option><option value="gelb"${s.pfahl==='gelb'?' selected':''}>gelb (dahinter droppen)</option></select>`;p.append(d);
+   $('mp').onfocus=snapshot;$('mp').onchange=()=>{if($('mp').value==='gelb')s.pfahl='gelb';else delete s.pfahl;changed()}}
   if(s.type==='wasser'){head('Wasser');const d=document.createElement('div');d.className='row';
    d.innerHTML=`Pfähle <select id="wp"><option value="rot"${s.pfahl!=='gelb'?' selected':''}>rot (seitlich droppen)</option><option value="gelb"${s.pfahl==='gelb'?' selected':''}>gelb (dahinter droppen)</option></select>`;p.append(d);
    $('wp').onfocus=snapshot;$('wp').onchange=()=>{if($('wp').value==='gelb')s.pfahl='gelb';else delete s.pfahl;changed()}}

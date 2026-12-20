@@ -92,7 +92,7 @@ function step(dt){
  if(!final(e))return;
  const at={x:b.x,z:b.z}; // Ruhe- bzw. Landepunkt für die Auswertung
  if(e==='out'){p.strokes++;b.set(p.last.x,p.last.y,p.last.z);return stop('out','Im Aus! Ein Strafschlag.',at)}
- if(e==='water'){p.strokes++;const r=waterRelief(p,path);b.set(r.x,hole.height(r.x,r.z)+R,r.z);if(r.drop)showDrop(r.x,r.z);return stop('water',r.text,at)}
+ if(e==='water'){p.strokes++;const marsh=hole.surface(b.x,b.z)==='marsh',r=waterRelief(p,path,marsh);b.set(r.x,hole.height(r.x,r.z)+R,r.z);if(r.drop)showDrop(r.x,r.z);return stop(marsh?'marsh':'water',r.text,at)}
  if(e==='holed'){const {x,z}=hole.pin;b.set(x,hole.height(x,z)-.5,z);p.done=true;p.scores[holeIndex]=p.strokes;return stop('holed',`Eingelocht mit ${p.strokes} ${p.strokes===1?'Schlag':'Schlägen'} (${toPar(p.strokes-hole.par)}).`,at)}
  stop('rest','Nächster Schlag.',at);
 }
@@ -105,21 +105,23 @@ function step(dt){
 // Immer erlaubt ist Schlag und Distanz (von der letzten Stelle). Das Spiel wählt die Möglichkeit, die näher zur
 // Fahne liegt, und bevorzugt einen Drop außerhalb von Bunkern.
 const CLUB_LEN=1.1; // eine Schlägerlänge (Driver, ohne Putter) in Metern
-const dry=(x,z)=>hole.surface(x,z)!=='water'&&!hole.isOut(x,z);
+const wet=(x,z)=>{const s=hole.surface(x,z);return s==='water'||s==='marsh'};
+const dry=(x,z)=>!wet(x,z)&&!hole.isOut(x,z);
 function crossing(pts){
  for(let i=pts.length-1;i>0;i--){
   const a=pts[i-1],b=pts[i];
-  if(hole.surface(b.x,b.z)==='water'&&hole.surface(a.x,a.z)!=='water'){
+  if(wet(b.x,b.z)&&!wet(a.x,a.z)){
    let lo={x:a.x,z:a.z},hi={x:b.x,z:b.z};
-   for(let k=0;k<20;k++){const m={x:(lo.x+hi.x)/2,z:(lo.z+hi.z)/2};if(hole.surface(m.x,m.z)==='water')hi=m;else lo=m}
+   for(let k=0;k<20;k++){const m={x:(lo.x+hi.x)/2,z:(lo.z+hi.z)/2};if(wet(m.x,m.z))hi=m;else lo=m}
    return lo;
   }
  }
  return null;
 }
-export function waterRelief(p,pts){
+export function waterRelief(p,pts,marsh=false){
  const last={x:p.last.x,z:p.last.z},pin=hole.pin,dp=q=>Math.hypot(q.x-pin.x,q.z-pin.z);
- const back={...last,drop:false,text:'Platsch! Ein Strafschlag, zurück zur letzten Stelle.'};
+ const hit=marsh?'Im Morast!':'Platsch!';
+ const back={...last,drop:false,text:`${hit} Ein Strafschlag, zurück zur letzten Stelle.`};
  const e=crossing(pts);if(!e)return back;
  const color=hole.penalty(e.x,e.z),cost=q=>dp(q)+(hole.surface(q.x,q.z)==='sand'?15:0);
  let best=null;
@@ -136,8 +138,8 @@ export function waterRelief(p,pts){
  }
  if(!best||cost(best)>=cost(last))return back;
  return{...best,drop:true,text:color==='yellow'
-  ?'Platsch! Ein Strafschlag. Drop hinter dem Wasser auf der Linie zur Fahne (gelbe Pfähle).'
-  :'Platsch! Ein Strafschlag. Drop neben der Stelle, an der der Ball ins Wasser ging (rote Pfähle, zwei Schlägerlängen).'};
+  ?`${hit} Ein Strafschlag. Drop dahinter auf der Linie zur Fahne (gelbe Pfähle).`
+  :`${hit} Ein Strafschlag. Drop neben der Stelle, an der der Ball hineinging (rote Pfähle, zwei Schlägerlängen).`};
 }
 // Markierung „Drop hier“: ein Ring am Boden, bis zum nächsten Schlag
 const dropMark=new THREE.Mesh(new THREE.RingGeometry(.35,.5,28),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthWrite:false}));
@@ -162,6 +164,7 @@ export function toPar(n){return n===0?'Par':n===-1?'Birdie':n===-2?'Eagle':n<-2?
 // Ball liegt still: Geräusch, Auswertung, dann ist der Nächste dran.
 function stop(kind,t,at){
  if(kind==='water'){noise(700,.7,.8);noise(2000,.4,.4,.1)}
+ if(kind==='marsh'){noise(220,.35,.7);noise(500,.25,.3,.05);kind='water'} // dumpfes Plumpsen, sonst wie Wasser
  if(kind==='holed'){tone(500,200,.15,.4);[523,659,784,1047].forEach((f,i)=>tone(f,f,.35,.25,.3+i*.14));
   // Par: Applaus. Birdie: dazu ein kleines Feuerwerk hinter dem Grün, Eagle oder besser: ein großes
   const diff=current.strokes-hole.par;

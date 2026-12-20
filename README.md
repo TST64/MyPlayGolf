@@ -235,6 +235,8 @@ des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
    Bauwerke: Gebäude (O, Ecken anklicken, Geschosse wählbar; weiße Wände, rotes Walmdach; ein Ball im Gebäude ist im Aus),
    Terrasse (R, Holzdeck mit Tischen, Stühlen und Sonnenschirmen) und Steinbrücke (Q, Linie mit Bogen und Brüstung).
    Aus: „Aus-Fläche“ (N) umfährt alles hinter der Ausgrenze; ein Ball darin ist im Aus, am Rand stehen weiße Pfähle.
+   Morast (9, moorige Senke mit Schilf ohne sichtbares Wasser; rote oder gelbe Pfähle am Rand, ein Ball darin kostet wie im
+   Wasser einen Strafschlag mit Drop nach Regel 17; Tiefe einstellbar),
    Hohes Rough (0, dichtes hohes Gras mit Grasbüscheln: der Ball bleibt beim Aufkommen fast liegen, ein Schlag daraus kommt
    nur gut halb so weit, springt zur Seite und bleibt in jedem dritten Fall im Gras hängen),
    Wall (J, Erdwall mit Höhe und Breite), Zaun (Y, Holzzaun 1,50/1,60/1,80 m, der Ball prallt ab), Schotterweg (S, Breite;

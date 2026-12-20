@@ -94,7 +94,7 @@ export function advanceBall(b,v,dt,w,H=hole,T=theme){
  v.x-=(G(b.x+.3,b.z)-G(b.x-.3,b.z))/.6*g*ROLL_G*dt;v.z-=(G(b.x,b.z+.3)-G(b.x,b.z-.3))/.6*g*ROLL_G*dt;
  const s=H.surface(b.x,b.z);
  if(H.isOut(b.x,b.z))return'out';
- if(s==='water')return'water';
+ if(s==='water'||s==='marsh')return'water'; // Morast zählt wie Wasser (Strafschlag, rote bzw. gelbe Pfähle)
  // Aufspringen: ein harter Aufprall kostet viel Tempo, ein leichtes Aufsetzen wenig (stufenlos, sonst würde ein
  // etwas stärkerer Schlag durch einen zweiten Hüpfer kürzer als ein schwächerer)
  if(v.y<-3&&s!=='sand'){const q=SOAK[s]??1,k=(1-(1-keep)*q*Math.min(1,(-v.y-3)/9))*Math.max(.2,1-AIR.grip*q*(v.spin||0));v.y*=-up;v.x*=k;v.z*=k;v.spin=(v.spin||0)*.2;v.side=0;return'bounce'}
