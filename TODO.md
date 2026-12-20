@@ -64,3 +64,44 @@ Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
   - Landung nur langsam, aufrecht und ohne Seitendrift gültig; Wertung nach Abstand, Treibstoff, Weichheit
   - Hilfen für 3D: Schatten, Zielring, Anzeige für Höhe/Sinkrate/Treibstoff, Verfolgerkamera
   - Später vielleicht: Landepunkt = Abschlag auf der Mondbahn
+
+---
+
+# Runde 2 (Testrunde vom 20.12.2026)
+
+Legende: **[E]** = zeichnest du im Platz-Editor ein, **[E+C]** = Claude baut erst das Werkzeug, dann zeichnest du, **[C]** = Code.
+
+## Platz Bremer Schweiz (Editor)
+
+- [ ] **Bahn 1: Wall und Hecke links** [E+C] – Hecke (H) gibt es schon; für den Wall fehlt ein Werkzeug „Wall“ (Linie mit Höhe und Breite)
+- [ ] **Zaun** [E+C] – neues Linienwerkzeug mit Höhe 1,50 / 1,60 / 1,80 m (Holzpfosten mit Latten); Ball prallt ab
+- [ ] **Pferdeweide** [E+C] – Fläche einzeichnen; darin laufen und grasen ein paar Pferde (Low-Poly), Zaun am Rand wahlweise automatisch
+- [ ] **Bahn 2: Wasser links** [E] – Werkzeug Wasser (W) ist vorhanden
+- [ ] **Bahn 2: Pferdekoppel** [E] – nach dem Werkzeug Pferdeweide
+- [ ] **Schotterwege** [E+C] – Linienwerkzeug mit Breite; heller Schotter im Bodenbild, Ball rollt darauf schneller und springt etwas
+- [ ] **Damenabschläge** [E+C] – Abschlagfläche mit Farbe (weiß/gelb/rot); erreicht der erste Schlag den roten Abschlag nicht: kurze „damenhafte“ Melodie und „Lady!“ im Bild
+
+## Bedienung am Handy
+
+- [ ] **Menü am Spieler-Handy** [C] – Vollschwung kalibrieren, Slice/Draw neu einlernen, Sensor-Rohwerte, Hauptmenü in ein Menü statt unter dem Schlagfeld
+- [ ] **Große Zieltasten** [C] – breite Tasten links/rechts direkt unter dem Schlagknopf, mit einer Hand bedienbar, feineres Drehen (erst langsam, dann schneller)
+- [ ] **Schlag abbrechen** [C] – Schlagknopf 3 Sekunden ruhig gedrückt halten = Abbruch (Vibration als Bestätigung)
+- [ ] **Stellung zum Ball** [C] – Tasten „weiter links“, „weiter rechts“, „Mitte“: links = flacherer Ballflug, rechts = steilerer
+
+## Spiel und Physik
+
+- [ ] **Rollen auf dem Grün folgt der Topologie** [C] – Hangabtrieb auf Grüns stärker und feiner abtasten, damit Putts sichtbar brechen
+- [ ] **Topologie auf dem Grün anzeigen** [C] – feine gestrichelte Höhenlinien (oder Pfeile fürs Gefälle) auf dem Grün
+- [ ] **Wedges rollen weiter** [C] – Pitching und Sand Wedge mit weniger Rückdrall, mehr Ausrollen auf dem Grün
+- [ ] **Putten: Gefühl für die Länge** [C] – Länge aus Ausholweite und Tempo statt nur aus der Spitzen-Drehrate (Idee siehe Chat), weicher Verlauf bei kurzen Putts
+- [ ] **Echtes Loch** [C] – sichtbares 3D-Loch im Grün (Becher); Ball fällt nur, wenn sein Mittelpunkt über dem Loch ist und er nicht zu schnell ist, sonst läuft er vorbei oder lippt aus
+- [ ] **Kein Driver-Vorschlag auf dem Fairway** [C] – Vorschlag nur am Abschlag; wählt der Spieler ihn trotzdem vom Boden: 75 % Fehlschlag (Schläger in den Boden, kleiner Hüpfer)
+- [ ] **Eisen 4 sieht aus wie ein Holz** [C] – Fehler: Schlägerkopf hängt noch an der alten Reihenfolge der Schläger
+- [ ] **Fahne** [C] – etwa so hoch wie der Spieler (gut 2 m) und das Fahnentuch zuverlässig sichtbar (verschwindet bisher oft, vermutlich weil es beim Lochwechsel mit aufgeräumt wird)
+
+## Atmosphäre
+
+- [ ] **Applaus bei Par, Feuerwerk bei Birdie** [C] – (Eagle: großes Feuerwerk)
+- [ ] **Vogelzwitschern entfernen** [C] – vorerst ganz raus, später neue Idee
+- [ ] **Haifischflosse** [C] – ab und zu zieht eine Flosse über Teiche
+- [ ] **Neuer Spielercharakter** – wartet auf die Blender-Datei aus deinem anderen Spiel (dann als glTF ins Spiel)
