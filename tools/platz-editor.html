@@ -10,97 +10,126 @@
  Gespeichert wird eine JSON-Datei (Format schwungloch-platz-1), aus der der Platz für das Spiel gebaut wird.
 -->
 <style>
-:root{--bg:#14201a;--panel:#1d2b23;--ink:#eef4ef;--mut:#9fb3a6;--hot:#e8503a;--line:#33463a}
+:root{--bg:#14201a;--panel:#1d2b23;--panel2:#24352b;--ink:#eef4ef;--mut:#9fb3a6;--hot:#e8503a;--line:#33463a}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 "Segoe UI",system-ui,sans-serif}
-body{display:grid;grid-template-columns:1fr 340px;grid-template-rows:1fr auto}
-#map{grid-row:1;grid-column:1;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.4 "Segoe UI",system-ui,sans-serif}
+/* Aufbau: oben Loch und Datei, links Werkzeuge, Mitte Karte, rechts das gewählte Element, unten Status */
+body{display:grid;grid-template-columns:250px 1fr 290px;grid-template-rows:auto 1fr auto;overflow:hidden}
+#top{grid-row:1;grid-column:1/4;display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+#top h1{font-size:14px;margin:0;white-space:nowrap}
+#top .sep{flex:1}
+#toolbar{grid-row:2;grid-column:1;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:8px;display:grid;gap:8px;align-content:start}
+#map{grid-row:2;grid-column:2;width:100%;height:100%;display:block;cursor:grab;touch-action:none;min-width:0}
 #map.draw{cursor:crosshair}
-#status{grid-row:2;grid-column:1;padding:4px 10px;background:#0d1511;color:var(--mut);font:12px/1.6 Consolas,monospace;white-space:nowrap;overflow:hidden}
-#panel{grid-row:1/3;grid-column:2;background:var(--panel);overflow:auto;padding:12px;display:grid;gap:12px;align-content:start;border-left:1px solid var(--line)}
-h1{font-size:17px;margin:0}
-h2{font-size:13px;margin:0 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+#preview{grid-row:2;grid-column:2;width:100%;height:100%;border:0;background:#9fd8ee;z-index:2}
+#preview[hidden]{display:none}
+#side{grid-row:2;grid-column:3;background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:10px;display:grid;gap:12px;align-content:start}
+#status{grid-row:3;grid-column:1/4;padding:3px 10px;background:#0d1511;color:var(--mut);font:12px/1.6 Consolas,monospace;white-space:nowrap;overflow:hidden;display:flex;gap:16px}
+#status #note{color:#ffd27a;font-family:"Segoe UI",sans-serif}
+h2{font-size:11px;margin:0 0 5px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
 .src{font-size:11px;color:var(--mut)}
-button{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--line);border-radius:5px;padding:5px 8px;cursor:pointer}
+button{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--line);border-radius:5px;padding:4px 8px;cursor:pointer}
 button:hover{background:#36493e}
 button.on{background:var(--hot);border-color:var(--hot);color:#fff}
-#holes{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
-#holes button{padding:4px 0;position:relative}
-#holes button.done::after{content:"";position:absolute;right:3px;top:3px;width:6px;height:6px;border-radius:50%;background:#7be37b}
-#holes button.part::after{content:"";position:absolute;right:3px;top:3px;width:6px;height:6px;border-radius:50%;background:#e8c14a}
-#info b{font-size:16px}
+#holes{display:flex;gap:2px}
+#holes button{padding:3px 0;width:26px;position:relative;font-size:12px}
+#holes button.done::after,#holes button.part::after{content:"";position:absolute;right:2px;top:2px;width:5px;height:5px;border-radius:50%;background:#7be37b}
+#holes button.part::after{background:#e8c14a}
+#info{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#info b{font-size:14px}
 #info .diff{color:var(--mut)}
-#tools{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-#tools button{text-align:left;display:flex;align-items:center;gap:6px}
-#tools i,#list i{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
-#tools kbd{margin-left:auto;font:11px Consolas,monospace;color:var(--mut)}
-#hint{font-size:12px;color:var(--mut);min-height:2.8em}
+.grp h2{margin-bottom:4px}
+.grp .tl{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.tl button{text-align:left;display:flex;align-items:center;gap:5px;padding:4px 5px;font-size:12px;white-space:nowrap;overflow:hidden}
+.tl button.wide{grid-column:1/-1}
+.tl i,#list i{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none}
+.tl kbd{margin-left:auto;font:10px Consolas,monospace;color:var(--mut)}
+.tl button.on kbd{color:#fff}
+.trees{display:flex;gap:3px;flex-wrap:wrap}
+.trees button{padding:3px 6px;font-size:11px}
+#hint{font-size:12px;color:var(--mut);background:var(--panel2);border-radius:5px;padding:7px 9px}
+#hint b{color:var(--ink);display:block;margin-bottom:2px}
 #list{display:grid;gap:3px}
-#list div{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:4px;background:#24352b;cursor:pointer}
+#list div{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:4px;background:var(--panel2);cursor:pointer}
 #list div.sel{outline:1px solid var(--hot)}
 #list span{flex:1}
 #list small{color:var(--mut)}
 #list button{padding:0 6px;line-height:1.4}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 label{display:flex;gap:5px;align-items:center;cursor:pointer}
-#birdie{width:100%;border-radius:4px;cursor:zoom-in;display:block}
-#big{position:fixed;inset:0;background:#000c;display:grid;place-items:center;z-index:5;cursor:zoom-out}
-#big[hidden]{display:none}
-#big img{max-width:96vw;max-height:96vh}
-#note{font-size:12px;color:#ffd27a;min-height:1.4em}
-details summary{cursor:pointer;color:var(--mut)}
-details ul{margin:6px 0 0;padding-left:18px;font-size:12px;color:var(--mut)}
-#err{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);padding:20px;text-align:center}
-#err[hidden]{display:none}
-#props{display:grid;gap:6px;font-size:13px}
+#props{display:grid;gap:6px;font-size:13px;background:var(--panel2);border-radius:5px;padding:8px}
 #props:empty{display:none}
 #props label{justify-content:space-between}
 #props input[type=range]{flex:1}
 #props output{min-width:4.5em;text-align:right;font:12px Consolas,monospace}
 select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--line);border-radius:5px;padding:3px 5px}
-#preview{grid-row:1/3;grid-column:1;width:100%;height:100%;border:0;background:#9fd8ee;z-index:2}
-#preview[hidden]{display:none}
+/* Aufklapper oben (Ebenen) und schwebende Fenster (Birdie-Book, Hilfe) */
+.pop{position:relative}
+.pop>div{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px;display:grid;gap:6px;z-index:10;min-width:200px;box-shadow:0 8px 24px #0008}
+.pop>div[hidden]{display:none}
+#birdieBox{position:fixed;left:260px;bottom:34px;width:300px;max-width:45vw;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px;z-index:6;resize:both;overflow:auto;box-shadow:0 8px 24px #0008}
+#birdieBox[hidden]{display:none}
+#birdieBox .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+#birdieBox .bar button{padding:0 6px}
+#birdie{width:100%;border-radius:4px;cursor:zoom-in;display:block}
+#big{position:fixed;inset:0;background:#000c;display:grid;place-items:center;z-index:20;cursor:zoom-out}
+#big[hidden]{display:none}
+#big img{max-width:96vw;max-height:96vh}
+#help{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:15}
+#help[hidden]{display:none}
+#help>div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 20px;width:min(760px,92vw);max-height:86vh;overflow:auto}
+#help ul{margin:6px 0 0;padding-left:18px;color:var(--mut)}
+#help li{margin-bottom:4px}
+#err{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);padding:20px;text-align:center;z-index:30}
+#err[hidden]{display:none}
+@media (max-width:1100px){body{grid-template-columns:220px 1fr 250px}#birdieBox{left:230px}}
 </style>
 </head><body>
-<canvas id="map"></canvas>
-<iframe id="preview" hidden title="3D-Vorschau"></iframe>
-<div id="status">Lade Daten …</div>
-<aside id="panel">
- <div><h1>Platz-Editor: Bremer Schweiz</h1><div class="src" id="src"></div></div>
- <div><h2>Loch</h2><div id="holes"></div></div>
+<header id="top">
+ <h1 title="Platz-Editor">Bremer Schweiz</h1>
+ <div id="holes" title="Loch wählen (Bild↑ / Bild↓)"></div>
  <div id="info"></div>
- <div><h2>3D-Vorschau</h2><div class="row"><button id="pvBtn" title="Taste P">Vorschau zeigen</button><button id="pvWin">In eigenem Fenster ↗</button></div></div>
- <div><h2>Werkzeug</h2><div id="tools"></div><div id="hint"></div></div>
- <div id="props"></div>
- <div><h2>Elemente dieses Lochs</h2><div id="list"></div></div>
- <div><h2>Ebenen</h2><div class="row">
+ <span class="sep"></span>
+ <button id="pvBtn" title="3D-Vorschau (Taste P)">3D-Vorschau</button><button id="pvWin" title="Vorschau in eigenem Fenster">↗</button>
+ <button id="bbBtn" title="Bahnskizze aus dem Birdie-Book ein- und ausblenden">Birdie-Book</button>
+ <div class="pop"><button id="lyBtn">Ebenen ▾</button><div id="layers" hidden>
   <label><input type="checkbox" id="lRelief"> Relief</label>
-  <label><input type="checkbox" id="lTrees"> Bäume/Gebäude</label>
+  <label><input type="checkbox" id="lTrees"> Bäume/Gebäude (Laserscan)</label>
   <label><input type="checkbox" id="lOther" checked> andere Löcher</label>
   <label><input type="checkbox" id="lFound" checked> erkannte Bäume</label>
  </div></div>
- <div id="birdieBox" hidden><h2>Birdie-Book</h2><img id="birdie" alt="Bahnskizze aus dem Birdie-Book"></div>
- <div><h2>Datei</h2><div class="row">
-  <button id="save">Speichern …</button><button id="open">Öffnen …</button><button id="undo" title="Strg+Z">Rückgängig</button>
-  <input type="file" id="file" accept=".json,application/json" hidden>
- </div><div id="note">Änderungen werden zusätzlich automatisch im Browser gesichert.</div></div>
- <details><summary>Bedienung</summary><ul>
-  <li>Verschieben: Karte mit der Maus ziehen. Zoomen: Mausrad.</li>
-  <li>Bahnlinie: Abschlag (weiß) anklicken, dann jeden Knick, zuletzt die Grünmitte (Fahne). Doppelklick oder Enter beendet.</li>
-  <li>Flächen (Grün, Fairway, Bunker, Wasser, Abschlag): Eckpunkte anklicken; Klick auf den ersten Punkt, Doppelklick oder Enter schließt.</li>
-  <li>Beim Zeichnen: Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.</li>
-  <li>Auswählen (V): Element anklicken, Punkte ziehen; die kleinen Kreise zwischen zwei Punkten fügen einen Punkt ein; Rechtsklick auf einen Punkt löscht ihn; Entf löscht das ganze Element.</li>
-  <li>Bäume: 1 bis 6 setzen einen Baum mit 5, 10, 15, 20, 25 oder 30 m Höhe und Kronendurchmesser (große alte Laubbäume, Krone ab gut einem Drittel der Höhe). Gesetzte Bäume lassen sich mit Auswählen verschieben.</li>
-  <li>Bunker erkennen (Z): mitten in einen Bunker auf dem Luftbild klicken; der Umriss des hellen Sandes wird erkannt und als Bunker eingetragen. Danach wie jeden Bunker anpassen (Punkte ziehen, Tiefe).</li>
-  <li>Bauwerke: Gebäude (O) Ecken anklicken wie eine Fläche, Geschosse (Start 1) danach einstellen; weiße Wände, rotes Walmdach. Terrasse (R) umfahren: Holzdeck mit Tischen, Stühlen und Sonnenschirmen. Brücke (Q) als Linie wie die Hecke: Steinbrücke mit Bogen und Brüstung, Breite und Bogenhöhe einstellbar.</li>
-  <li>Busch (U): dichtes Laub vom Boden bis oben (Start 5 m hoch, 4 m breit), der Ball kommt nicht hindurch. Hecke (H): Linie klicken wie die Bahnlinie, Doppelklick oder Enter beendet; daraus wird eine Reihe Büsche (Start 5 m hoch, 3 m breit). Höhe und Breite stellst du nach dem Setzen ein.</li>
-  <li>Erkannte Bäume (dünne gelbe Kreise) kommen aus dem Laserscan und stehen auch im Spiel. „Baum weg“ (X) auf einen Kreis klicken nimmt ihn heraus (rot), nochmal klicken holt ihn zurück. Unter einem gesetzten Baum entfallen erkannte von selbst.</li>
-  <li>Gelände: „Bodenwellen“ (oben beim Loch) legt sanfte Wellen über die ganze Bahn. Ein gewähltes Grün bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe. Kuppe (K) und Mulde (M) heben oder senken eine runde Stelle; Radius und Höhe stellst du nach dem Setzen ein.</li>
-  <li>Hügel (I) und Tal (T): eine Fläche umfahren wie ein Grün. Sie hebt bzw. senkt das Gelände (Start ±3 m, einstellbar von −10 bis +10 m), vom Rand zur Mitte sanft. „Plateau“ lässt oben bzw. unten einen flachen Teil. Plateau (E): eine umfahrene Fläche wird eben, auf der mittleren Geländehöhe der Fläche plus −10 bis +10 m; der Rand (einstellbar) geht weich ins Gelände über. Der Untergrund (Fairway, Rough …) bleibt, wie er ist.</li>
-  <li>3D-Vorschau (P): zeigt das gewählte Loch so, wie es im Spiel aussieht, und rechnet bei jeder Änderung neu. Im eigenen Fenster lässt sie sich neben dem Editor offen halten. Dort mit Umschalt+Klick einen Putt zur Fahne testen.</li>
-  <li>Tasten: V Auswählen, L Bahnlinie, G Grün, F Fairway, B Bunker, Z Bunker erkennen, W Wasser, A Abschlag, 1–6 Baum, U Busch, H Hecke, X Baum weg, K Kuppe, M Mulde, I Hügel, T Tal, E Plateau, O Gebäude, R Terrasse, Q Brücke, N Aus-Fläche, P Vorschau, Strg+Z rückgängig, Bild↑/Bild↓ voriges/nächstes Loch.</li>
- </ul></details>
+ <button id="undo" title="Strg+Z">↶ Rückgängig</button><button id="open">Öffnen …</button><button id="save" title="Strg+S">Speichern</button>
+ <button id="helpBtn" title="Bedienung">?</button>
+ <input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+<nav id="toolbar" aria-label="Werkzeuge"><div id="tools"></div></nav>
+<canvas id="map"></canvas>
+<iframe id="preview" hidden title="3D-Vorschau"></iframe>
+<aside id="side">
+ <div id="hint"></div>
+ <div id="props"></div>
+ <div><h2>Elemente dieses Lochs</h2><div id="list"></div></div>
+ <div class="src" id="src"></div>
 </aside>
+<div id="status"><span id="pos">Lade Daten …</span><span id="note">Änderungen werden zusätzlich automatisch im Browser gesichert.</span></div>
+<div id="birdieBox" hidden><div class="bar">Birdie-Book <span><button id="bbBig" title="Groß zeigen">⤢</button> <button id="bbClose" title="Schließen">✕</button></span></div><img id="birdie" alt="Bahnskizze aus dem Birdie-Book"></div>
+<div id="help" hidden><div><div class="row" style="justify-content:space-between"><h2 style="font-size:14px">Bedienung</h2><button id="helpClose">Schließen</button></div><ul>
+  <li>Verschieben: Karte mit der Maus ziehen (auch mit rechter Taste). Zoomen: Mausrad.</li>
+  <li>Bahnlinie: Abschlag (weiß) anklicken, dann jeden Knick, zuletzt die Grünmitte (Fahne). Doppelklick oder Enter beendet.</li>
+  <li>Flächen (Grün, Fairway, Bunker, Wasser, Abschlag, Weide …): Eckpunkte anklicken; Klick auf den ersten Punkt, Doppelklick oder Enter schließt.</li>
+  <li>Linien (Hecke, Wall, Zaun, Schotterweg, Brücke): Anfang, Knicke, Ende mit Doppelklick oder Enter.</li>
+  <li>Beim Zeichnen: Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.</li>
+  <li>Auswählen (V): Element anklicken, Punkte ziehen; die kleinen Kreise zwischen zwei Punkten fügen einen Punkt ein; Rechtsklick auf einen Punkt löscht ihn; Entf löscht das ganze Element. Eigenschaften stehen rechts.</li>
+  <li>Damenabschlag (D): rote Abschlagfläche. Bleibt der erste Schlag davor liegen, gibt es im Spiel „Lady!“. Jede Abschlagfläche kann rechts eine Farbe bekommen.</li>
+  <li>Pferdeweide (C): Fläche umfahren; im Spiel grasen dort Pferde (Anzahl einstellbar), ein Holzzaun steht am Rand (Höhe oder kein Zaun), der Ball ist darin im Aus (abschaltbar).</li>
+  <li>Wall (J): Erdwall entlang einer Linie, Höhe und Breite am Fuß einstellbar. Zaun (Y): Holzzaun 1,50, 1,60 oder 1,80 m, der Ball prallt ab. Schotterweg (S): heller Weg, Breite einstellbar; der Ball springt darauf hoch und rollt weit.</li>
+  <li>Bäume: 1 bis 6 setzen einen Baum mit 5 bis 30 m Höhe. Baum weg (X): erkannten Baum herausnehmen, nochmal klicken holt ihn zurück.</li>
+  <li>Bunker erkennen (Z): mitten in einen Bunker auf dem Luftbild klicken; der Umriss wird erkannt.</li>
+  <li>Gelände: Bodenwellen (oben beim Loch), Grünwellen und Bunkertiefe (rechts beim gewählten Element), Kuppe (K) und Mulde (M), Hügel (I), Tal (T), Plateau (E).</li>
+  <li>Bauwerke: Gebäude (O), Terrasse (R), Brücke (Q). Aus-Fläche (N): alles hinter der Ausgrenze; am Rand stehen weiße Pfähle.</li>
+  <li>3D-Vorschau (P): zeigt das gewählte Loch wie im Spiel; im eigenen Fenster lässt sie sich daneben offen halten.</li>
+ </ul></div></div>
+
 <div id="big" hidden><img alt=""></div>
 <div id="err" hidden></div>
 <script type="module">
@@ -123,8 +152,11 @@ const TYPES={
  gebaeude:{label:'Gebäude',key:'o',stroke:'#c8503a',fill:'rgba(245,240,230,.75)'},
  terrasse:{label:'Terrasse',key:'r',stroke:'#8a5a32',fill:'rgba(170,120,75,.6)'},
  aus:{label:'Aus-Fläche',key:'n',stroke:'#ffffff',fill:'rgba(255,255,255,.22)'},
+ weide:{label:'Pferdeweide',key:'c',stroke:'#e0c070',fill:'rgba(200,180,90,.22)'},
 };
-const OBJ=['gebaeude','terrasse','aus'];
+const OBJ=['gebaeude','terrasse','aus','weide'];
+// Farben der Abschlagflächen (Abschlag ohne Farbe = für alle)
+const TEE={weiss:['weiß','#ffffff'],gelb:['gelb','#ffd23a'],rot:['rot (Damen)','#ff5a5a']};
 const RELIEF=['huegel','tal','plateau'];
 const $=id=>document.getElementById(id);
 const cv=$('map'),g=cv.getContext('2d');
@@ -156,7 +188,9 @@ const blank=()=>({format:'schwungloch-platz-1',name:'Bremer Schweiz',crs:'EPSG:2
 // formen = [{e,n,r,dh}] Kuppen (dh>0) und Mulden (dh<0); wellen = Bodenwellen der Bahn (m)
 // buesche = [{e,n,h,d}], hecken = [{pts:[[e,n],…],h,w}] (Höhe, Durchmesser bzw. Breite in m)
 // bruecken = [{pts:[[e,n],…],w,bogen}] (Breite, Bogenhöhe in m); Gebäude und Terrassen stehen in shapes
-const norm=c=>{for(const h of c.holes){h.baeume??=[];h.weg??=[];h.formen??=[];h.buesche??=[];h.hecken??=[];h.bruecken??=[]}return c};
+// waelle = [{pts,h,w}] Erdwälle, zaeune = [{pts,h}] Holzzäune, wege = [{pts,w}] Schotterwege;
+// Pferdeweiden sind Flächen 'weide' {pferde,zaun,aus}, Abschläge können farbe 'weiss'|'gelb'|'rot' haben
+const norm=c=>{for(const h of c.holes){h.baeume??=[];h.weg??=[];h.formen??=[];h.buesche??=[];h.hecken??=[];h.bruecken??=[];h.waelle??=[];h.zaeune??=[];h.wege??=[]}return c};
 let course=norm((()=>{try{const c=JSON.parse(localStorage[KEY]);if(c?.holes?.length===18)return c}catch(e){}return blank()})());
 let cur=0,mode='select',draft=[],sel=null,undoStack=[],dirty=false;
 const H=()=>course.holes[cur];
@@ -213,9 +247,9 @@ function render(){
 function poly(pts,close){g.beginPath();pts.forEach((p,i)=>{const [x,y]=toS(p[0],p[1]);i?g.lineTo(x,y):g.moveTo(x,y)});if(close)g.closePath()}
 function drawHole(h,active){
  g.globalAlpha=active?1:.45;
- const order=['fairway','abschlag','green','wasser','bunker','plateau','huegel','tal','terrasse','gebaeude','aus'];
+ const order=['weide','fairway','abschlag','green','wasser','bunker','plateau','huegel','tal','terrasse','gebaeude','aus'];
  [...h.shapes.entries()].sort((a,b)=>order.indexOf(a[1].type)-order.indexOf(b[1].type)).forEach(([i,s])=>{
-  const t=TYPES[s.type],rel=RELIEF.includes(s.type);poly(OBJ.includes(s.type)?s.pts:smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);g.fillStyle=t.fill;g.fill();
+  const t=s.type==='abschlag'&&TEE[s.farbe]?{...TYPES.abschlag,stroke:TEE[s.farbe][1]}:TYPES[s.type],rel=RELIEF.includes(s.type);poly(OBJ.includes(s.type)?s.pts:smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);g.fillStyle=t.fill;g.fill();
   if(rel)g.setLineDash([6,4]);g.lineWidth=active&&sel?.kind==='shape'&&sel.i===i?3:1.5;g.strokeStyle=t.stroke;g.stroke();g.setLineDash([]);
   if(s.type==='gebaeude'&&active&&view.s>.9){const c=s.pts.reduce((a,p)=>[a[0]+p[0]/s.pts.length,a[1]+p[1]/s.pts.length],[0,0]),[x,y]=toS(c[0],c[1]);label(`${s.geschosse??1} Gesch.`,x,y)}
   if(rel&&active){const c=s.pts.reduce((a,p)=>[a[0]+p[0]/s.pts.length,a[1]+p[1]/s.pts.length],[0,0]),[x,y]=toS(c[0],c[1]);label(`${t.label} ${s.dh>0?'+':''}${String(s.dh).replace('.',',')} m`,x,y)}
@@ -242,7 +276,17 @@ function drawFound(){
   if(gone){g.beginPath();g.moveTo(x-r*.7,y-r*.7);g.lineTo(x+r*.7,y+r*.7);g.moveTo(x+r*.7,y-r*.7);g.lineTo(x-r*.7,y+r*.7);g.stroke()}
  }
 }
+function drawLines(h,active){
+ const style={wall:['rgba(150,120,70,.8)',w=>w.w,'Wall'],fence:['rgba(140,105,70,.95)',()=>.5,'Zaun'],trail:['rgba(210,200,175,.95)',w=>w.w,'Weg']};
+ for(const [kind,[col,wid,name]] of Object.entries(style))h[LN[kind]].forEach((k,i)=>{const on=active&&sel?.kind===kind&&sel.i===i;poly(k.pts,false);g.lineCap=g.lineJoin='round';
+  if(on){g.strokeStyle='#fff';g.lineWidth=Math.max(3,wid(k)*view.s)+4;g.stroke()}
+  g.strokeStyle=col;g.lineWidth=Math.max(kind==='fence'?2:3,wid(k)*view.s);g.stroke();
+  if(kind==='fence'){g.setLineDash([2,5]);g.strokeStyle='#3b2a18';g.lineWidth=Math.max(3,wid(k)*view.s)+2;g.stroke();g.setLineDash([])}
+  if(kind==='wall'){g.strokeStyle='rgba(255,230,180,.6)';g.lineWidth=1;g.stroke()}
+  if(active&&view.s>.9){const p=k.pts[0],[x,y]=toS(p[0],p[1]);label(kind==='trail'?`${name} ${k.w} m`:`${name} ${String(k.h).replace('.',',')} m`,x,y-14)}});
+}
 function drawTrees(h,active){
+ drawLines(h,active);
  h.bruecken.forEach((k,i)=>{const on=active&&sel?.kind==='bridge'&&sel.i===i;poly(k.pts,false);g.lineCap='butt';g.lineJoin='round';
   if(on){g.strokeStyle='#fff';g.lineWidth=Math.max(4,k.w*view.s)+4;g.stroke()}
   g.strokeStyle='rgba(150,142,128,.95)';g.lineWidth=Math.max(4,k.w*view.s);g.stroke();
@@ -288,7 +332,10 @@ function inside(p,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++
 function segDist(x,y,a,b){const [ax,ay]=toS(a[0],a[1]),[bx,by]=toS(b[0],b[1]),dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-t*dx,y-ay-t*dy)}
 const near=(x,y,p,r=8)=>{const [px,py]=toS(p[0],p[1]);return Math.hypot(px-x,py-y)<=r};
 // Punkte eines Linien- oder Flächenelements: Bahnlinie, Fläche oder Hecke
-const LN={hedge:'hecken',bridge:'bruecken'}; // Linien-Elemente: Art -> Liste im Loch
+const LN={hedge:'hecken',bridge:'bruecken',wall:'waelle',fence:'zaeune',trail:'wege'}; // Linien-Elemente: Art -> Liste im Loch
+// Linien-Werkzeuge: Werkzeug -> Art, Liste, Startwerte, Name
+const LINES={hecke:['hedge','hecken',{h:5,w:3},'Hecke'],bruecke:['bridge','bruecken',{w:3,bogen:1.5},'Brücke'],wall:['wall','waelle',{h:1.5,w:6},'Wall'],zaun:['fence','zaeune',{h:1.6},'Zaun'],schotter:['trail','wege',{w:2.5},'Schotterweg']};
+const isLine=m=>m==='path'||!!LINES[m];
 function ptsOf(s){return s.kind==='path'?H().path:LN[s.kind]?H()[LN[s.kind]][s.i]?.pts:H().shapes[s.i]?.pts}
 function selPts(){if(!sel||PT[sel.kind])return null;return ptsOf(sel)}
 const PT={tree:'baeume',weg:'weg',form:'formen',bush:'buesche'}; // Punkt-Elemente: Art -> Liste im Loch
@@ -298,15 +345,14 @@ function hitTree(x,y){const h=H(),w=toW(x,y);let k=-1,bd=Infinity;
  h.baeume.forEach((b,i)=>{const d=Math.hypot(b.e-w[0],b.n-w[1]);if(d<Math.max(b.size/2,6/view.s)&&d<bd){bd=d;k=i}});return k}
 // Treffer auf einen Punkt: zuerst im gewählten Element, dann im ganzen Loch
 function hitVertex(x,y){
- const h=H(),groups=[];if(sel&&!PT[sel.kind])groups.push(sel);groups.push({kind:'path'},...h.shapes.map((s,i)=>({kind:'shape',i})),...h.hecken.map((s,i)=>({kind:'hedge',i})),...h.bruecken.map((s,i)=>({kind:'bridge',i})));
+ const h=H(),groups=[];if(sel&&!PT[sel.kind])groups.push(sel);groups.push({kind:'path'},...h.shapes.map((s,i)=>({kind:'shape',i})),...Object.entries(LN).flatMap(([kind,list])=>h[list].map((s,i)=>({kind,i}))));
  for(const s of groups){const pts=ptsOf(s)||[];const k=pts.findIndex(p=>near(x,y,p));if(k>=0)return{s,k}}
  return null;
 }
 function hitElement(x,y){
  const h=H(),w=toW(x,y);
  if(h.path.length>1&&h.path.slice(1).some((b,i)=>segDist(x,y,h.path[i],b)<7))return{kind:'path'};
- const bri=h.bruecken.findIndex(k=>k.pts.slice(1).some((b,i)=>segDist(x,y,k.pts[i],b)<Math.max(7,k.w*view.s/2)));if(bri>=0)return{kind:'bridge',i:bri};
- const hi=h.hecken.findIndex(k=>k.pts.slice(1).some((b,i)=>segDist(x,y,k.pts[i],b)<Math.max(7,k.w*view.s/2)));if(hi>=0)return{kind:'hedge',i:hi};
+ for(const [kind,list] of Object.entries(LN)){const i=h[list].findIndex(k=>k.pts.slice(1).some((b,j)=>segDist(x,y,k.pts[j],b)<Math.max(7,(k.w??1)*view.s/2)));if(i>=0)return{kind,i}}
  let best=null,ba=Infinity;h.shapes.forEach((s,i)=>{if(inside(w,s.pts)){const a=area(s.pts);if(a<ba){ba=a;best={kind:'shape',i}}}});
  return best;
 }
@@ -335,7 +381,7 @@ cv.addEventListener('pointerdown',e=>{
 cv.addEventListener('pointermove',e=>{
  const x=e.offsetX,y=e.offsetY,[we,wn]=toW(x,y);mouseW=[we,wn];
  const h=heightAt(we,wn);
- $('status').textContent=`Ost ${we.toFixed(1)}  Nord ${wn.toFixed(1)}  Höhe ${h==null?'–':h.toFixed(1)+' m'}   Maßstab ${(1/view.s).toFixed(2)} m/Pixel   Loch ${cur+1}`;
+ $('pos').textContent=`Ost ${we.toFixed(1)}  Nord ${wn.toFixed(1)}  Höhe ${h==null?'–':h.toFixed(1)+' m'}   Maßstab ${(1/view.s).toFixed(2)} m/Pixel   Loch ${cur+1}`;
  if(down){
   if(Math.hypot(x-down.x,y-down.y)>4)down.moved=true;
   if(down.act?.pt&&down.moved){const b=H()[PT[down.act.pt.kind]][down.act.pt.i];b.e=r1(we);b.n=r1(wn);draw();return}
@@ -358,7 +404,7 @@ cv.addEventListener('pointerup',e=>{
  if(FORMS[mode]&&d.btn===0&&!d.moved){const [we,wn]=toW(e.offsetX,e.offsetY);snapshot();H().formen.push({e:r1(we),n:r1(wn),r:8,dh:FORMS[mode].dh});sel={kind:'form',i:H().formen.length-1};return changed()}
  if(mode!=='select'&&d.btn===0&&!d.moved){
   const w=toW(e.offsetX,e.offsetY),p=[r1(w[0]),r1(w[1])];mouseW=w;
-  if(mode!=='path'&&mode!=='hecke'&&mode!=='bruecke'&&draft.length>=3&&near(e.offsetX,e.offsetY,draft[0],9))return finish();
+  if(!isLine(mode)&&draft.length>=3&&near(e.offsetX,e.offsetY,draft[0],9))return finish();
   draft.push(p);draw();
  }
 });
@@ -376,6 +422,7 @@ addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();return undo()}
  if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();return save()}
  if(e.key==='Enter')return finish();
+ if(e.key==='Escape'&&!$('help').hidden){$('help').hidden=true;return}
  if(e.key==='Escape'){if(draft.length){draft=[];draw()}else if(sel){sel=null;panel();draw()}else setMode('select');return}
  if(e.key==='Backspace'&&draft.length){e.preventDefault();draft.pop();return draw()}
  if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();return removeSel()}
@@ -385,6 +432,7 @@ addEventListener('keydown',e=>{
  for(const [t,o] of Object.entries(TREES))if(k===o.key)setMode(t);
  for(const [t,o] of Object.entries(FORMS))if(k===o.key)setMode(t);
  if(k==='z')setMode('bunkerauto');if(k==='q')setMode('bruecke');if(k==='u')setMode('busch');if(k==='h')setMode('hecke');
+ if(k==='d')setMode('damen');if(k==='j')setMode('wall');if(k==='y')setMode('zaun');if(k==='s'&&!e.ctrlKey&&!e.metaKey)setMode('schotter');
  if(k==='p')togglePreview();
 });
 // Solange die Vorschau zu sehen ist, gehören die Tasten ihr (WASD fliegt dort, statt Werkzeuge zu wählen)
@@ -397,15 +445,16 @@ function finish(){
  if(mode==='path'){
   if(draft.length<2)return note('Die Bahnlinie braucht mindestens Abschlag und Grün.');
   snapshot();h.path=draft;sel={kind:'path'};
- }else if(mode==='bruecke'){
-  if(draft.length<2)return note('Eine Brücke braucht mindestens Anfang und Ende.');
-  snapshot();h.bruecken.push({pts:draft,w:3,bogen:1.5});sel={kind:'bridge',i:h.bruecken.length-1};
- }else if(mode==='hecke'){
-  if(draft.length<2)return note('Eine Hecke braucht mindestens Anfang und Ende.');
-  snapshot();h.hecken.push({pts:draft,h:5,w:3});sel={kind:'hedge',i:h.hecken.length-1};
+ }else if(LINES[mode]){
+  const [kind,list,start,name]=LINES[mode];
+  if(draft.length<2)return note(`${name}: mindestens Anfang und Ende anklicken.`);
+  snapshot();h[list].push({pts:draft,...start});sel={kind,i:h[list].length-1};
+ }else if(mode==='damen'){
+  if(draft.length<3)return note('Eine Fläche braucht mindestens drei Punkte.');
+  snapshot();h.shapes.push({type:'abschlag',pts:draft,farbe:'rot'});sel={kind:'shape',i:h.shapes.length-1};
  }else{
   if(draft.length<3)return note('Eine Fläche braucht mindestens drei Punkte.');
-  snapshot();h.shapes.push(mode==='gebaeude'?{type:mode,pts:draft,geschosse:1}:mode==='plateau'?{type:mode,pts:draft,dh:0,rand:5}:RELIEF.includes(mode)?{type:mode,pts:draft,dh:TYPES[mode].dh,plateau:0}:{type:mode,pts:draft});sel={kind:'shape',i:h.shapes.length-1};
+  snapshot();h.shapes.push(mode==='gebaeude'?{type:mode,pts:draft,geschosse:1}:mode==='weide'?{type:mode,pts:draft,pferde:3,zaun:1.5,aus:true}:mode==='plateau'?{type:mode,pts:draft,dh:0,rand:5}:RELIEF.includes(mode)?{type:mode,pts:draft,dh:TYPES[mode].dh,plateau:0}:{type:mode,pts:draft});sel={kind:'shape',i:h.shapes.length-1};
  }
  draft=[];changed();
 }
@@ -510,7 +559,14 @@ let noteT=0;function note(t){$('note').textContent=t;clearTimeout(noteT);noteT=s
 const TREES={...Object.fromEntries([5,10,15,20,25,30].map((s,i)=>['baum'+s,{label:`Baum ${s} m`,key:String(i+1),size:s}])),weg:{label:'Baum weg',key:'x'}};
 const FORMS={kuppe:{label:'Kuppe',key:'k',dh:.3},mulde:{label:'Mulde',key:'m',dh:-.3}};
 const MODES=[['select','Auswählen','v','#fff'],['path','Bahnlinie','l','#ffd24a'],...Object.entries(TYPES).map(([t,o])=>[t,o.label,o.key,o.stroke]),
- ...Object.entries(TREES).map(([t,o])=>[t,o.label,o.key,o.size?'#2f8a3c':'#ff4a3a']),['bunkerauto','Bunker erkennen','z','#ffe7a0'],['busch','Busch','u','#1f6b2a'],['hecke','Hecke','h','#1f6b2a'],['bruecke','Brücke','q','#a49c8e'],['kuppe','Kuppe','k','#ff9d3a'],['mulde','Mulde','m','#4ab8ff']];
+ ...Object.entries(TREES).map(([t,o])=>[t,o.label,o.key,o.size?'#2f8a3c':'#ff4a3a']),['bunkerauto','Bunker erkennen','z','#ffe7a0'],['busch','Busch','u','#1f6b2a'],['hecke','Hecke','h','#1f6b2a'],['bruecke','Brücke','q','#a49c8e'],['kuppe','Kuppe','k','#ff9d3a'],['mulde','Mulde','m','#4ab8ff'],
+ ['damen','Damenabschlag','d','#ff5a5a'],['wall','Wall','j','#b88a4a'],['zaun','Zaun','y','#8a6a48'],['schotter','Schotterweg','s','#c9bfa6']];
+// Werkzeugleiste in Gruppen; Bäume als kleine Reihe
+const GROUPS=[['Bahn',['select','path','abschlag','damen','fairway','green','bunker','bunkerauto','wasser']],
+ ['Gelände',['huegel','tal','plateau','kuppe','mulde','wall']],
+ ['Bewuchs',['TREES','weg','busch','hecke']],
+ ['Bauten und Wege',['gebaeude','terrasse','bruecke','zaun','schotter']],
+ ['Grenzen',['aus','weide']]];
 const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählte Element.',
  path:'Weißen Abschlag anklicken, dann jeden Knick (Zielpunkt), zuletzt die Grünmitte. Doppelklick oder Enter beendet. Ersetzt eine vorhandene Linie.',
  green:'Rand des Grüns umfahren.',fairway:'Fairway umfahren; mehrere Teile sind erlaubt.',bunker:'Jeden Bunker einzeln umfahren.',
@@ -528,7 +584,12 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  weg:'Klick auf einen erkannten Baum (gelber Kreis) nimmt ihn aus dem Spiel; auf einen gesetzten Baum löscht ihn; auf eine rote Markierung holt den Baum zurück.',
  kuppe:'Klick hebt eine runde Stelle an (Start: 8 m Radius, +0,30 m). Danach Radius und Höhe einstellen.',
  mulde:'Klick senkt eine runde Stelle ab (Start: 8 m Radius, −0,30 m). Danach Radius und Höhe einstellen.',
- wasser:'Teich oder Graben umfahren. Gehört er zu mehreren Löchern, reicht es bei einem.',abschlag:'Abschlagflächen umfahren (alle Farben in einer oder getrennt).'};
+ wasser:'Teich oder Graben umfahren. Gehört er zu mehreren Löchern, reicht es bei einem. Pfahlfarbe rechts einstellen.',abschlag:'Abschlagflächen umfahren (alle Farben in einer oder getrennt). Die Farbe stellst du rechts ein.',
+ damen:'Roten Damenabschlag umfahren. Bleibt der erste Schlag davor liegen, erscheint im Spiel „Lady!“ mit Melodie.',
+ wall:'Erdwall entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Danach Höhe und Breite am Fuß einstellen.',
+ zaun:'Holzzaun entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Höhe 1,50, 1,60 oder 1,80 m; der Ball prallt ab.',
+ schotter:'Schotterweg entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Breite danach einstellen. Der Ball springt darauf hoch und rollt weit.',
+ weide:'Pferdeweide umfahren. Im Spiel grasen dort Pferde, am Rand steht ein Holzzaun, ein Ball darin ist im Aus (alles rechts einstellbar).'};
 function setMode(m){mode=m;draft=[];if(m!=='select')sel=null;cv.classList.toggle('draw',m!=='select');panel();draw()}
 function pick(i){cur=i;sel=null;draft=[];panel();fitHole();sendPreview()}
 // 3D-Vorschau im Kartenbereich ein- und ausblenden oder in eigenem Fenster öffnen
@@ -541,22 +602,34 @@ function panel(){
   const has=h.path.length>1,gr=h.shapes.some(s=>s.type==='green');b.className=(i===cur?'on ':'')+(has&&gr?'done':has||h.shapes.length?'part':'');
   b.title=`Loch ${h.nr}, Par ${h.par}`;b.onclick=()=>pick(i);return b}));
  const h=H(),L=len(h.path),hasL=h.path.length>1;
- $('info').innerHTML=`<b>Loch ${h.nr}</b> · Par ${h.par} · Scorecard ${SC.weiss[cur]} m weiß, ${SC.rot[cur]} m rot<br>`+
-  (hasL?`Bahnlinie ${Math.round(L)} m <span class="diff">(${L>=SC.weiss[cur]?'+':'−'}${Math.abs(Math.round(L-SC.weiss[cur]))} m zur Scorecard)</span>`:'<span class="diff">Noch keine Bahnlinie.</span>')+
-  `<div class="row" style="margin-top:4px">Bodenwellen ${levelSelect('wellen',h.wellen??DEFAULTS.wellen,'hw')}</div>`;
+ $('info').innerHTML=`<b>Loch ${h.nr}</b><span>Par ${h.par} · ${SC.weiss[cur]} m weiß, ${SC.rot[cur]} m rot</span>`+
+  (hasL?`<span>Linie ${Math.round(L)} m <span class="diff">(${L>=SC.weiss[cur]?'+':'−'}${Math.abs(Math.round(L-SC.weiss[cur]))})</span></span>`:'<span class="diff">keine Bahnlinie</span>')+
+  `<span>Bodenwellen ${levelSelect('wellen',h.wellen??DEFAULTS.wellen,'hw')}</span>`;
  $('hw').onfocus=snapshot;$('hw').onchange=()=>{H().wellen=+$('hw').value;changed()};
  props();
- $('tools').replaceChildren(...MODES.map(([m,l,k,c])=>{const b=document.createElement('button');b.className=m===mode?'on':'';
-  b.innerHTML=`<i style="background:${c}"></i>${l}<kbd>${k.toUpperCase()}</kbd>`;b.onclick=()=>setMode(m);return b}));
- $('hint').textContent=HINTS[mode];
+ const byId=Object.fromEntries(MODES.map(x=>[x[0],x]));
+ $('tools').replaceChildren(...GROUPS.map(([title,ids])=>{
+  const grp=document.createElement('div');grp.className='grp';grp.innerHTML=`<h2>${title}</h2>`;const tl=document.createElement('div');tl.className='tl';grp.append(tl);
+  for(const id of ids){
+   if(id==='TREES'){const r=document.createElement('div');r.className='trees wide';r.style.gridColumn='1/-1';
+    for(const [m,o] of Object.entries(TREES))if(o.size){const b=document.createElement('button');b.className=m===mode?'on':'';b.textContent=`${o.size} m`;b.title=`Baum ${o.size} m (Taste ${o.key})`;b.onclick=()=>setMode(m);r.append(b)}
+    const t=document.createElement('small');t.style.cssText='color:var(--mut);align-self:center;margin-left:2px';t.textContent='Baum';r.prepend(t);tl.append(r);continue}
+   const [m,l,k,c]=byId[id];const b=document.createElement('button');b.className=(m===mode?'on ':'')+(m==='select'||m==='bunkerauto'?'wide':'');
+   b.title=`${l} (Taste ${k.toUpperCase()})`;b.innerHTML=`<i style="background:${c}"></i>${l}<kbd>${k.toUpperCase()}</kbd>`;b.onclick=()=>setMode(m);tl.append(b);
+  }
+  return grp}));
+ const ml=byId[mode]?.[1]??'';$('hint').innerHTML=`<b>${ml}</b>`;$('hint').append(HINTS[mode]??'');
  const rows=[];
  if(h.path.length)rows.push({s:{kind:'path'},c:'#ffd24a',t:'Bahnlinie',d:`${h.path.length} Punkte, ${Math.round(L)} m`});
- h.shapes.forEach((s,i)=>rows.push({s:{kind:'shape',i},c:TYPES[s.type].stroke,t:TYPES[s.type].label,d:(RELIEF.includes(s.type)?`${s.dh>0?'+':''}${String(s.dh).replace('.',',')} m, `:'')+`${Math.round(area(s.pts))} m²`}));
+ h.shapes.forEach((s,i)=>rows.push({s:{kind:'shape',i},c:s.type==='abschlag'&&TEE[s.farbe]?TEE[s.farbe][1]:TYPES[s.type].stroke,t:s.type==='abschlag'&&s.farbe==='rot'?'Damenabschlag':TYPES[s.type].label,d:(RELIEF.includes(s.type)?`${s.dh>0?'+':''}${String(s.dh).replace('.',',')} m, `:'')+`${Math.round(area(s.pts))} m²`}));
  h.baeume.forEach((b,i)=>rows.push({s:{kind:'tree',i},c:'#2f8a3c',t:`Baum ${b.size} m`,d:'gesetzt',at:[b.e,b.n]}));
  h.weg.forEach((w,i)=>rows.push({s:{kind:'weg',i},c:'#ff4a3a',t:'Baum weg',d:'erkannter Baum',at:[w[0],w[1]]}));
  h.buesche.forEach((b,i)=>rows.push({s:{kind:'bush',i},c:'#1f6b2a',t:'Busch',d:`${b.h} m hoch, ${b.d} m breit`,at:[b.e,b.n]}));
  h.bruecken.forEach((k,i)=>rows.push({s:{kind:'bridge',i},c:'#a49c8e',t:'Brücke',d:`${Math.round(len(k.pts))} m lang, ${k.w} m breit`,at:k.pts[0]}));
  h.hecken.forEach((k,i)=>rows.push({s:{kind:'hedge',i},c:'#1f6b2a',t:'Hecke',d:`${Math.round(len(k.pts))} m lang, ${k.h} m hoch`,at:k.pts[0]}));
+ h.waelle.forEach((k,i)=>rows.push({s:{kind:'wall',i},c:'#b88a4a',t:'Wall',d:`${Math.round(len(k.pts))} m lang, ${k.h} m hoch`,at:k.pts[0]}));
+ h.zaeune.forEach((k,i)=>rows.push({s:{kind:'fence',i},c:'#8a6a48',t:'Zaun',d:`${Math.round(len(k.pts))} m lang, ${String(k.h).replace('.',',')} m`,at:k.pts[0]}));
+ h.wege.forEach((k,i)=>rows.push({s:{kind:'trail',i},c:'#c9bfa6',t:'Schotterweg',d:`${Math.round(len(k.pts))} m lang, ${k.w} m breit`,at:k.pts[0]}));
  h.formen.forEach((f,i)=>rows.push({s:{kind:'form',i},c:f.dh>=0?'#ff9d3a':'#4ab8ff',t:f.dh>=0?'Kuppe':'Mulde',d:`${f.r} m, ${f.dh>=0?'+':'−'}${Math.abs(f.dh).toFixed(2)} m`,at:[f.e,f.n]}));
  $('list').replaceChildren(...(rows.length?rows.map(r=>{const d=document.createElement('div');
   if(sel&&sel.kind===r.s.kind&&sel.i===r.s.i)d.className='sel';
@@ -564,7 +637,8 @@ function panel(){
   const x=document.createElement('button');x.textContent='✕';x.title='Löschen';x.onclick=ev=>{ev.stopPropagation();sel=r.s;removeSel()};d.append(x);
   d.onclick=()=>{setMode('select');sel=r.s;panel();const pts=r.at?[r.at]:selPts();if(pts?.length){view.e=pts.reduce((a,p)=>a+p[0],0)/pts.length;view.n=pts.reduce((a,p)=>a+p[1],0)/pts.length}draw()};
   return d}):[Object.assign(document.createElement('small'),{textContent:'Noch nichts eingezeichnet.'})]));
- if(meta.birdie.includes(h.nr)){$('birdieBox').hidden=false;$('birdie').src=BASE+`birdie/loch_${String(h.nr).padStart(2,'0')}.jpg`}else $('birdieBox').hidden=true;
+ const bb=meta.birdie.includes(h.nr);$('bbBtn').disabled=!bb;$('bbBtn').classList.toggle('on',bb&&bbOpen);
+ if(bb)$('birdie').src=BASE+`birdie/loch_${String(h.nr).padStart(2,'0')}.jpg`;$('birdieBox').hidden=!(bb&&bbOpen);
 }
 function levelSelect(kind,v,id){return`<select id="${id}">${LEVELS[kind].map(([n,x])=>`<option value="${x}"${Math.abs(x-v)<1e-6?' selected':''}>${n}</option>`).join('')}</select>`}
 // Eigenschaften des gewählten Elements: Grünwellen, Bunkertiefe, Kuppe/Mulde, Baumgröße
@@ -586,6 +660,13 @@ function props(){
   if(s.type==='wasser'){head('Wasser');const d=document.createElement('div');d.className='row';
    d.innerHTML=`Pfähle <select id="wp"><option value="rot"${s.pfahl!=='gelb'?' selected':''}>rot (seitlich droppen)</option><option value="gelb"${s.pfahl==='gelb'?' selected':''}>gelb (dahinter droppen)</option></select>`;p.append(d);
    $('wp').onfocus=snapshot;$('wp').onchange=()=>{if($('wp').value==='gelb')s.pfahl='gelb';else delete s.pfahl;changed()}}
+  if(s.type==='abschlag'){head(s.farbe==='rot'?'Damenabschlag':'Abschlag');const d=document.createElement('div');d.className='row';
+   d.innerHTML=`Farbe <select id="tf"><option value="">alle</option>${Object.entries(TEE).map(([k,[n]])=>`<option value="${k}"${s.farbe===k?' selected':''}>${n}</option>`).join('')}</select>`;p.append(d);
+   $('tf').onfocus=snapshot;$('tf').onchange=()=>{if($('tf').value)s.farbe=$('tf').value;else delete s.farbe;changed()}}
+  if(s.type==='weide'){head('Pferdeweide');p.append(slider('Pferde',s.pferde??3,0,8,1,v=>String(v),v=>s.pferde=v));
+   const d=document.createElement('div');d.className='row';
+   d.innerHTML=`Zaun <select id="wz">${[[0,'kein Zaun'],[1.5,'1,50 m'],[1.6,'1,60 m'],[1.8,'1,80 m']].map(([v,n])=>`<option value="${v}"${(s.zaun??1.5)===v?' selected':''}>${n}</option>`).join('')}</select> <label><input type="checkbox" id="wa"${s.aus!==false?' checked':''}> Ball darin im Aus</label>`;p.append(d);
+   $('wz').onfocus=snapshot;$('wz').onchange=()=>{s.zaun=+$('wz').value;changed()};$('wa').onchange=()=>{snapshot();s.aus=$('wa').checked;changed()}}
   if(s.type==='terrasse'){head('Terrasse');const x=document.createElement('small');x.textContent='Holzdeck mit Tischen, je vier Stühlen und Sonnenschirm (etwa alle 3,6 m).';p.append(x)}
   if(s.type==='plateau'){head('Plateau');
    p.append(slider('Höhe',s.dh??0,-10,10,.25,v=>(v>0?'+':'')+v.toFixed(2).replace('.',',')+' m',v=>s.dh=v),
@@ -602,10 +683,22 @@ function props(){
   p.append(slider('Höhe',b.h,1,8,.5,v=>v+' m',v=>b.h=v),slider('Breite',b.d,1,12,.5,v=>v+' m',v=>b.d=v))}
  if(sel.kind==='bridge'){const k=h.bruecken[sel.i];if(!k)return;head('Brücke');
   p.append(slider('Breite',k.w,1.5,8,.5,v=>v+' m',v=>k.w=v),slider('Bogen',k.bogen,0,5,.25,v=>v.toFixed(2).replace('.',',')+' m',v=>k.bogen=v))}
+ if(sel.kind==='wall'){const k=h.waelle[sel.i];if(!k)return;head('Wall');
+  p.append(slider('Höhe',k.h,.3,5,.1,m,v=>k.h=v),slider('Breite am Fuß',k.w,2,20,.5,v=>v+' m',v=>k.w=v))}
+ if(sel.kind==='fence'){const k=h.zaeune[sel.i];if(!k)return;head('Zaun');const d=document.createElement('div');d.className='row';
+  d.innerHTML=`Höhe <select id="fh">${[1.5,1.6,1.8].map(v=>`<option value="${v}"${k.h===v?' selected':''}>${String(v.toFixed(2)).replace('.',',')} m</option>`).join('')}</select>`;p.append(d);
+  $('fh').onfocus=snapshot;$('fh').onchange=()=>{k.h=+$('fh').value;changed()}}
+ if(sel.kind==='trail'){const k=h.wege[sel.i];if(!k)return;head('Schotterweg');p.append(slider('Breite',k.w,1,6,.5,v=>v+' m',v=>k.w=v))}
  if(sel.kind==='hedge'){const k=h.hecken[sel.i];if(!k)return;head('Hecke');
   p.append(slider('Höhe',k.h,1,8,.5,v=>v+' m',v=>k.h=v),slider('Breite',k.w,1,8,.5,v=>v+' m',v=>k.w=v))}
 }
-$('birdie').onclick=()=>{$('big').querySelector('img').src=$('birdie').src;$('big').hidden=false};
+let bbOpen=false;try{bbOpen=localStorage[KEY+'.bb']==='1'}catch(e){}
+$('bbBtn').onclick=()=>{bbOpen=!bbOpen;try{localStorage[KEY+'.bb']=bbOpen?'1':'0'}catch(e){}panel()};
+$('bbClose').onclick=()=>{bbOpen=false;panel()};
+$('bbBig').onclick=$('birdie').onclick=()=>{$('big').querySelector('img').src=$('birdie').src;$('big').hidden=false};
+$('lyBtn').onclick=e=>{e.stopPropagation();$('layers').hidden=!$('layers').hidden};
+addEventListener('click',e=>{if(!$('layers').hidden&&!e.target.closest('.pop'))$('layers').hidden=true});
+$('helpBtn').onclick=()=>$('help').hidden=false;$('helpClose').onclick=()=>$('help').hidden=true;$('help').onclick=e=>{if(e.target===$('help'))$('help').hidden=true};
 $('big').onclick=()=>$('big').hidden=true;
 for(const id of['lRelief','lTrees','lOther','lFound'])$(id).onchange=draw;
 
@@ -635,6 +728,6 @@ addEventListener('beforeunload',e=>{if(dirty){e.preventDefault()}});
 
 resize();panel();
 if(H().path.length)fitHole();else{view.s=Math.min(W/1750,Hh/1350);draw()}
-$('status').textContent='Bereit. Loch wählen, Werkzeug wählen, auf dem Luftbild klicken.';
+$('pos').textContent='Bereit. Loch wählen, Werkzeug wählen, auf dem Luftbild klicken.';
 </script>
 </body></html>

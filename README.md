@@ -213,6 +213,11 @@ des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
    Bauwerke: Gebäude (O, Ecken anklicken, Geschosse wählbar; weiße Wände, rotes Walmdach; ein Ball im Gebäude ist im Aus),
    Terrasse (R, Holzdeck mit Tischen, Stühlen und Sonnenschirmen) und Steinbrücke (Q, Linie mit Bogen und Brüstung).
    Aus: „Aus-Fläche“ (N) umfährt alles hinter der Ausgrenze; ein Ball darin ist im Aus, am Rand stehen weiße Pfähle.
+   Wall (J, Erdwall mit Höhe und Breite), Zaun (Y, Holzzaun 1,50/1,60/1,80 m, der Ball prallt ab), Schotterweg (S, Breite;
+   der Ball springt darauf hoch und rollt weit), Pferdeweide (C, Fläche mit grasenden Pferden, Zaun am Rand, Ball darin im Aus)
+   und Damenabschlag (D, roter Abschlag; bleibt der erste Schlag davor liegen, gibt es „Lady!“). Jede Abschlagfläche kann
+   eine Farbe bekommen. Aufbau des Editors: oben Loch, Ansicht und Datei, links die Werkzeuge in Gruppen, rechts Hinweis,
+   Eigenschaften und Liste der Elemente; das Birdie-Book schwebt über der Karte, „?“ zeigt die Bedienung.
    Die Bahnskizze aus dem Birdie-Book (rechts, Klick vergrößert) hilft beim Finden der Ausgrenze. Eine gewählte
    Wasserfläche bekommt rote (seitlich droppen) oder gelbe Pfähle (dahinter droppen).
    „Bunker erkennen“ (Z): ein Klick mitten in einen Bunker auf dem Luftbild trägt seinen Umriss ein (heller Sand gegen grünes Gras).

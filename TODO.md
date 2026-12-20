@@ -73,13 +73,14 @@ Legende: **[E]** = zeichnest du im Platz-Editor ein, **[E+C]** = Claude baut ers
 
 ## Platz Bremer Schweiz (Editor)
 
-- [ ] **Bahn 1: Wall und Hecke links** [E+C] – Hecke (H) gibt es schon; für den Wall fehlt ein Werkzeug „Wall“ (Linie mit Höhe und Breite)
-- [ ] **Zaun** [E+C] – neues Linienwerkzeug mit Höhe 1,50 / 1,60 / 1,80 m (Holzpfosten mit Latten); Ball prallt ab
-- [ ] **Pferdeweide** [E+C] – Fläche einzeichnen; darin laufen und grasen ein paar Pferde (Low-Poly), Zaun am Rand wahlweise automatisch
+- [ ] **Bahn 1: Wall und Hecke links** [E] – Werkzeuge Wall (J) und Hecke (H) sind da
+- [x] **Zaun** [E+C] – Werkzeug Zaun (Y), 1,50 / 1,60 / 1,80 m; jetzt einzeichnen [E]
+- [x] **Pferdeweide** [E+C] – Werkzeug Pferdeweide (C): Pferde, Zaun am Rand, Ball darin im Aus (einstellbar); jetzt einzeichnen [E]
 - [ ] **Bahn 2: Wasser links** [E] – Werkzeug Wasser (W) ist vorhanden
 - [ ] **Bahn 2: Pferdekoppel** [E] – nach dem Werkzeug Pferdeweide
-- [ ] **Schotterwege** [E+C] – Linienwerkzeug mit Breite; heller Schotter im Bodenbild, Ball rollt darauf schneller und springt etwas
-- [ ] **Damenabschläge** [E+C] – Abschlagfläche mit Farbe (weiß/gelb/rot); erreicht der erste Schlag den roten Abschlag nicht: kurze „damenhafte“ Melodie und „Lady!“ im Bild
+- [x] **Schotterwege** [E+C] – Werkzeug Schotterweg (S); jetzt einzeichnen [E]
+- [x] **Damenabschläge** [E+C] – Werkzeug Damenabschlag (D) bzw. Farbe je Abschlag; „Lady!“ mit Melodie im Spiel; jetzt einzeichnen [E]
+- [x] **Editor übersichtlicher** [C] – Werkzeuge links in Gruppen, Loch und Datei oben, Eigenschaften rechts, Birdie-Book schwebend, Hilfe als Fenster
 
 ## Bedienung am Handy
 
