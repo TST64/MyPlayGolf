@@ -167,11 +167,11 @@ export function buildHoles(d,terrain){
    for(const s of decks)if(near(s.pts))k.terrace(s.pts,height);
    for(const b of d.bridges||[])if(near(b.pts))k.bridge(b.pts,b.w??3,b.bogen??1.5,height);
    for(const f of d.fences||[])if(near(f.pts))k.woodFence(f.pts,f.h??1.6,height,false);
-   // Hohes Rough: Grasbüschel, etwa einer je 1,5 m² (höchstens 6000 je Loch)
+   // Hohes Rough: Grasbüschel, etwa drei je m² (höchstens 12000 je Loch), dazwischen Stauden
    const tufts=[];for(const s of shapes)if(s.type==='hochrough'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,60)){
-    const n=Math.min(6000-tufts.length,Math.round((s.bb[1]-s.bb[0])*(s.bb[3]-s.bb[2])/1.5));
+    const n=Math.min(12000-tufts.length,Math.round((s.bb[1]-s.bb[0])*(s.bb[3]-s.bb[2])*3));
     for(let i=0;i<n;i++){const x=s.bb[0]+Math.random()*(s.bb[1]-s.bb[0]),z=s.bb[2]+Math.random()*(s.bb[3]-s.bb[2]);if(inside(s.pts,x,z)&&inG(x,z))tufts.push({x,y:height(x,z),z,h:s.hoehe??DEFAULTS.gras})}}
-   if(tufts.length)k.tufts(tufts);
+   if(tufts.length)k.grass(tufts);
    for(const s of pastures)if(near(s.pts)){if((s.zaun??1.5)>0)k.woodFence(s.pts,s.zaun??1.5,height,true);k.horses(s.pts,s.pferde??3,height)}
    // Morast: rote (oder gelbe) Pfähle am Rand wie beim Wasser, dazu Schilf und Binsen
    for(const s of shapes)if(s.type==='morast'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,200)){fence(s.pts,s.pfahl==='gelb'?'yellow':'red',12,0);

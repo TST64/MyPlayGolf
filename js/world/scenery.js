@@ -34,6 +34,23 @@ function swaying(mat,a=.6,b=.4,size=1){
  mat.customProgramCacheKey=()=>`sway${a}/${b}/${size}`;
  return mat;
 }
+// Grasbüschel fürs hohe Rough: je 14 schmale, leicht nach außen geneigte Halme, unten dunkel, oben hell.
+// Höhe 1 (die Instanz skaliert auf die Grashöhe). Drei Varianten, einmal gebaut.
+let clumpCache=null;
+function clumps(){
+ return clumpCache??=[0,1,2].map(()=>{
+  const pos=[],col=[];
+  for(let b=0;b<14;b++){
+   const a=Math.random()*6.28,r=Math.random()*.2,x=Math.cos(a)*r,z=Math.sin(a)*r,w=.018+Math.random()*.02,h=.55+Math.random()*.45;
+   const d=Math.random()*6.28,lean=.08+Math.random()*.22,tx=x+Math.cos(a)*lean,tz=z+Math.sin(a)*lean,px=-Math.sin(d)*w,pz=Math.cos(d)*w;
+   pos.push(x-px,0,z-pz, x+px,0,z+pz, tx,h,tz);
+   const dark=.6+Math.random()*.1,tip=1.1+Math.random()*.2;col.push(dark,dark,dark, dark,dark,dark, tip,tip,tip*.85);
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  // Normalen nach oben: Halme werden wie der Boden beleuchtet, statt von der Seite dunkel zu wirken
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(pos.map((_,i)=>i%3===1?1:0),3));return g;
+ });
+}
 // Bäume aus forest(): {x,z,r,hidden,set(an)} zum Durchsichtigmachen, wenn sie zwischen Kamera und Ball stehen
 export const fades=[];
 // Instanzen durchsichtig machen: verschwinden lassen (Größe 0) und an ihrer Stelle eine blasse Kopie zeigen.
@@ -164,6 +181,35 @@ const kit={
   const o=new THREE.Object3D(),c=new THREE.Color(),cols=reed?[0x7a7a3a,0x5f6a2c,0x8a7a4a,0x4e5e2a]:[0x5b7f2e,0x6f8f34,0x4a6e28,0x8a9a45];let i=0;
   for(const t of list)for(let k=0;k<3;k++){const h=reed?.8+Math.random()*.7:(t.h??.55)*(.75+Math.random()*.5);o.position.set(t.x+(Math.random()-.5)*.25,t.y-.02,t.z+(Math.random()-.5)*.25);
    o.rotation.set((Math.random()-.5)*.5,Math.random()*6,(Math.random()-.5)*.5);o.scale.set(1,h,1);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i++,c.setHex(cols[(i+k)%4]))}
+ },
+ // Hohes Rough: dichte Grasbüschel aus einzelnen Halmen (wiegen sich im Wind), dazwischen höhere Stauden
+ // mit Rispen, Blüten und Samenständen. list = [{x,y,z,h}], h = Grashöhe in m.
+ grass(list){
+  if(!list.length)return;
+  const mat=swaying(new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide}),0,1,1);
+  const o=new THREE.Object3D(),c=new THREE.Color(),cols=[0x6f9a34,0x7faa3a,0x5f8a2e,0x93aa4a,0xb0aa5a,0x6a9438];
+  const G=clumps(),parts=G.map(g=>{const m=new THREE.InstancedMesh(g,mat,Math.ceil(list.length/G.length)+1);m.count=0;m.castShadow=false;m.receiveShadow=true;scene.add(m);return m});
+  const weeds=[];
+  list.forEach((t,i)=>{
+   const m=parts[i%parts.length],h=t.h*(.7+Math.random()*.6);
+   o.position.set(t.x,t.y-.02,t.z);o.rotation.set((Math.random()-.5)*.25,Math.random()*6.28,(Math.random()-.5)*.25);o.scale.set(1,h,1);o.updateMatrix();
+   m.setMatrixAt(m.count,o.matrix);m.setColorAt(m.count++,c.setHex(cols[(Math.random()*cols.length)|0]));
+   if(i%9===0)weeds.push({x:t.x+(Math.random()-.5)*.4,y:t.y,z:t.z+(Math.random()-.5)*.4,h:Math.max(.45,t.h)*(1.15+Math.random()*.5)});
+  });
+  for(const m of parts){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
+  // Stauden: dünner Stängel und je nach Art ein Kopf (Rispe, Distelblüte, Schafgarbe, Ampfer)
+  const HEADS=[[new THREE.ConeGeometry(.045,.32,5),0xd8c88a],[new THREE.IcosahedronGeometry(.065,0),0xa45ac8],
+   [new THREE.CylinderGeometry(.11,.08,.035,7),0xf6f3e6],[new THREE.ConeGeometry(.05,.42,5),0xa0522d]];
+  const stem=new THREE.CylinderGeometry(.009,.015,1,4);stem.translate(0,.5,0);
+  const sm=new THREE.InstancedMesh(stem,new THREE.MeshLambertMaterial({color:0x6c8034}),weeds.length);sm.castShadow=false;scene.add(sm);
+  const hm=HEADS.map(([g,col])=>{const m=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial({color:col}),Math.ceil(weeds.length/HEADS.length)+1);m.count=0;m.castShadow=false;scene.add(m);return m});
+  weeds.forEach((w,i)=>{
+   const lean=(Math.random()-.5)*.2,turn=Math.random()*6.28;
+   o.position.set(w.x,w.y-.02,w.z);o.rotation.set(lean,turn,0);o.scale.set(1,w.h,1);o.updateMatrix();sm.setMatrixAt(i,o.matrix);
+   const m=hm[i%hm.length],top=new THREE.Vector3(0,w.h,0).applyEuler(o.rotation);
+   o.position.set(w.x+top.x,w.y-.02+top.y,w.z+top.z);o.scale.setScalar(.8+Math.random()*.5);o.updateMatrix();m.setMatrixAt(m.count++,o.matrix);
+  });
+  sm.instanceMatrix.needsUpdate=true;for(const m of hm)m.instanceMatrix.needsUpdate=true;
  },
  // Mond: ausgediente Raumkapsel, halb im Staub, schräg; der Ball prallt ab. s = Größe (1 = gut 3 m), v = Zufall 0..1
  capsule(x,y,z,s=1,v=0){
