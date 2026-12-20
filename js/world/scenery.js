@@ -6,6 +6,7 @@ import {scene,mesh} from '../scene.js';
 import {wind} from '../wind.js';
 import {building,terrace,bridge} from './buildings.js';
 import {makeHorses,resetHorses} from './horses.js';
+import {addPond,resetPonds} from './shark.js';
 
 export const trees=[],clouds=[],wings=[];
 
@@ -87,7 +88,7 @@ const kit={
   if(r>1.2)obstacles.push({x,z,r:r*1.1,y0:y-1,y1:y+r*1.1,kind:'rock'});
  },
  // Wasser, Schilf und Seerosen; y = Höhe des Ufers (Standard 0)
- pond(r,x,z,y=0){water(new THREE.CircleGeometry(r,40),x,z,y)},
+ pond(r,x,z,y=0){water(new THREE.CircleGeometry(r,40),x,z,y);if(!theme.space)addPond({x,z,r,y:y-.25})},
  channel(w,depth,x,z,rot=0,y=0){water(new THREE.PlaneGeometry(w,depth),x,z,y).rotation.z=-rot},
  reed(x,z,h,y=0){mesh(new THREE.ConeGeometry(.09,h,5),0x5d7d2a,x,y+.1,z)},
  lily(x,z,y=0){flat(mesh(new THREE.CylinderGeometry(.6,.6,.05,9),0x3f8f3a,x,y-.2,z))},
@@ -135,7 +136,7 @@ const kit={
  terrace(pts,height){terrace(pts,height)},
  bridge(pts,w,arch,height){bridge(obstacles,pts,w,arch,height)},
  // Wasserfläche nach Umriss [[x,z],…] auf Höhe y
- waterArea(pts,y=0){const g=new THREE.ShapeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1]))));g.rotateX(-Math.PI/2);
+ waterArea(pts,y=0){if(!theme.space)addPond({pts,y:y-.05});const g=new THREE.ShapeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1]))));g.rotateX(-Math.PI/2);
   const m=flat(mesh(g,0x2f8fc4,0,y-.05,0));m.material.transparent=true;m.material.opacity=.85;m.material.side=THREE.DoubleSide;return m},
  // Holzzaun entlang einer Linie (closed: Umriss einer Weide), Höhe h: Pfosten alle 2,5 m, drei bzw. zwei Latten.
  // Pfosten und Latten als Instanzen; der Ball prallt an Pfosten und Latten ab.
@@ -250,7 +251,7 @@ function space(hole,rng){
 export function buildScenery(hole,th,rng){
  // Reste eines vorher gebauten Lochs vergessen (world/index.js entfernt sie aus der Szene)
  for(const f of fades)if(f.hidden)f.set(false);
- trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();pin.clear();meteor=null;resetHorses();
+ trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();pin.clear();meteor=null;resetHorses();resetPonds();
  obstacles=hole.obstacles;theme=th;
  hole.decorate.call(hole,{...kit,rng});
  teeMarkers(hole);

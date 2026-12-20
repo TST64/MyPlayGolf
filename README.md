@@ -179,6 +179,10 @@ Dann http://localhost:8080 öffnen.
 | `js/ui/menu.js` | Spielmenü: weiterspielen, Runde neu starten, Spiel beenden |
 | `js/world/index.js` | Welt für ein Loch aufbauen, beim Wechsel die alte entfernen |
 | `js/world/terrain.js` | Bodennetz aus `hole.height` und `hole.surface`, Kraterebene auf dem Mond |
+| `js/world/fireworks.js` | Feuerwerk bei Birdie (drei Raketen) und Eagle oder besser (acht) |
+| `js/world/shark.js` | Haifischflosse, die ab und zu über einen Teich in der Nähe zieht |
+| `js/world/horses.js` | Pferde auf Pferdeweiden |
+| `js/world/contours.js` | Höhenlinien auf dem Grün |
 | `js/world/deer.js` | Rehe, die ab und zu das Fairway kreuzen (fliehen vor nahen Bällen) |
 | `js/world/scenery.js` | Bausteine (Bäume, Büsche, Felsen, Wasser, Pfähle, Berge), Abschlagmarken, Himmel, Erde, Fahne |
 | `js/golfer.js` | Gebaute Golfer-Figur (Mond im Raumanzug, Rückfall), Schlägerwahl, Aufwärmübung |

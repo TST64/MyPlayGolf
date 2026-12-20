@@ -103,7 +103,7 @@ Legende: **[E]** = zeichnest du im Platz-Editor ein, **[E+C]** = Claude baut ers
 
 ## Atmosphäre
 
-- [ ] **Applaus bei Par, Feuerwerk bei Birdie** [C] – (Eagle: großes Feuerwerk)
+- [x] **Applaus bei Par, Feuerwerk bei Birdie** [C] – (Eagle: großes Feuerwerk)
 - [x] **Vogelzwitschern entfernen** [C] – vorerst ganz raus, später neue Idee
-- [ ] **Haifischflosse** [C] – ab und zu zieht eine Flosse über Teiche
+- [x] **Haifischflosse** [C] (zum Testen in der Konsole: callShark()) – ab und zu zieht eine Flosse über Teiche
 - [x] **Neuer Spielercharakter** – LIEGolfer als models/golfer.glb mit Animationen (Schwung folgt dem Sensor). Offen: Aufwärmübung und Putt-Bewegung als eigene Animationen (z. B. Mixamo)
