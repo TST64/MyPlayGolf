@@ -39,7 +39,13 @@ export function loadModel(parent,scale,onReady){
   // Originalknochen der Schläger merken, damit man sie zurücktauschen kann
   const clubs={};for(const [name,bone] of Object.entries(CLUB_BONE)){const m=meshes[name];if(!m)continue;const i=m.skeleton.bones.findIndex(b=>b.name===bone);clubs[name]={mesh:m,i,own:m.skeleton.bones[i]}}
   const mixer=new THREE.AnimationMixer(inner),acts={};
-  for(const c of g.animations)acts[c.name]=mixer.clipAction(c);
+  for(let c of g.animations){
+   // 02_Idle_2 (Knie zum Ellbogen): Am Ende knickt das linke Bein beim Absetzen nach hinten weg und der Fuß verdreht
+   // sich (die Fußknochen haben in diesem Clip keine eigene Bewegung). Darum endet der Clip, solange das Knie noch
+   // oben ist; das Absetzen übernimmt die Überblendung zurück zu 02_Idle_1.
+   if(c.name==='02_Idle_2')c=THREE.AnimationUtils.subclip(c,c.name,0,121,30);
+   acts[c.name]=mixer.clipAction(c);
+  }
   model={rig,inner,mixer,acts,meshes,bones,clubs,cur:null,mode:'',prepAt:-1e9,readyKey:'',idleName:'02_Idle_1',idleAt:0,hold:T.addr,club:-1};
   parent.add(rig);
   setClub(4);
@@ -61,11 +67,11 @@ export function setClub(i){
  drv.mesh.visible=want==='Driver001';
 }
 
-function play(name,{loop=true,speed=1,manual=false}={}){
+function play(name,{loop=true,speed=1,manual=false,fade=.3}={}){
  const a=model.acts[name];if(!a)return null;
  if(model.cur!==a){
   a.reset();a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,Infinity);a.clampWhenFinished=true;a.play();
-  if(model.cur)a.crossFadeFrom(model.cur,.3,false);
+  if(model.cur)a.crossFadeFrom(model.cur,fade,false);
   model.cur=a;
  }
  a.timeScale=manual?0:speed;a.paused=false;
@@ -100,9 +106,9 @@ export function animateModel(now,dt,{ready,putt}){
   // zuschauen: ruhig stehen (02_Idle_1); alle 15 bis 25 Sekunden einmal eine kleine Bewegung (02_Idle_3 oder 02_Idle_2),
   // danach wieder ruhig. 02_Idle_4 (Arme weit ausbreiten, sah wie eine T-Pose aus) wird nicht mehr gezeigt.
   if(model.mode!=='idle'){model.idleName='02_Idle_1';model.idleAt=now+15000+Math.random()*10000}
-  else if(model.idleName!=='02_Idle_1'&&now>model.idleEnd){model.idleName='02_Idle_1';model.idleAt=now+15000+Math.random()*10000}
-  else if(model.idleName==='02_Idle_1'&&now>model.idleAt){model.idleName=Math.random()<.6?'02_Idle_3':'02_Idle_2';model.idleEnd=now+model.acts[model.idleName].getClip().duration*1000-300}
-  play(model.idleName,{loop:model.idleName==='02_Idle_1'});model.mode='idle';
+  else if(model.idleName!=='02_Idle_1'&&now>model.idleEnd){model.idleName='02_Idle_1';model.idleAt=now+15000+Math.random()*10000;model.idleFade=.7}
+  else if(model.idleName==='02_Idle_1'&&now>model.idleAt){model.idleName=Math.random()<.6?'02_Idle_3':'02_Idle_2';model.idleEnd=now+model.acts[model.idleName].getClip().duration*1000-150}
+  play(model.idleName,{loop:model.idleName==='02_Idle_1',fade:model.idleFade??.3});model.idleFade=.3;model.mode='idle';
  }
  model.mixer.update(dt);
 }
