@@ -16,7 +16,7 @@ import {fireworks} from './world/fireworks.js';
 import {cam} from './scene.js';
 import {project,pathLength} from './courses/builder.js';
 import {setShirt} from './golfer.js';
-import {CLUBS,PUTTER,PUTT_GAIN,PUTT_AMP,puttPower,setClub,autoClub,onGreen,teeShot} from './clubs.js';
+import {CLUBS,PUTTER,PUTT_GAIN,PUTT_AMP,puttPower,setClub,autoClub,onGreen,teeShot,maxReach} from './clubs.js';
 import {info,say} from './hud.js';
 import {updateCard,showCard,recordBest} from './scorecard.js';
 
@@ -28,7 +28,7 @@ const trail=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMateria
 export function trace(b){if(path.length<1500){path.push(b.clone());trail.geometry.dispose();trail.geometry=new THREE.BufferGeometry().setFromPoints(path)}}
 
 // Zielen: auf den nächsten Knick des Lochs (Dogleg) bzw. auf die Fahne.
-export function face(){if(!current)return;const b=current.ball.position,t=target(b.x,b.z);S.aim=Math.atan2(t.x-b.x,-(t.z-b.z))}
+export function face(){if(!current)return;const b=current.ball.position,t=target(b.x,b.z,maxReach());S.aim=Math.atan2(t.x-b.x,-(t.z-b.z))}
 
 // Schwung über 100 % des Vollschwungs kostet Kontrolle: Was über 100 % liegt, wird abgezogen
 // (115 % wirkt wie 85 %), und der Ball wird seitlich verzogen, je mehr, desto stärker (bis gut 11°).
@@ -69,7 +69,7 @@ export function hit(power,swing=null){
  const deep=!fluff&&clubIndex!==PUTTER&&hole.surface(b.x,b.z)==='deep',stuck=deep&&Math.random()>(DEEP_OK[clubIndex]??.5);
  if(deep){S.deepSpray=(Math.random()-.5)*(stuck?.4:.08);power*=stuck?.08+Math.random()*.12:.8}
  p.last={x:b.x,y:b.y,z:b.z};
- shot={start:{...p.last},aim:S.aim,spray:spray+(deep?S.deepSpray:0),face,power,clubIndex,fluff,deep,stuck,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
+ shot={start:{...p.last},aim:S.aim,spray:spray+(deep?S.deepSpray:0),face,power,clubIndex,fluff,deep,stuck,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z,maxReach())}};
  const base0=CLUBS[clubIndex],base=deep&&!stuck?[base0[0],base0[1],base0[2]+4]:base0,club=fluff?['Driver',CLUBS[0][1],4]:base[2]>0&&S.stance?[base[0],base[1],Math.max(2,base[2]+S.stance*STANCE_LOFT)]:base;
  shot.club=club;if(S.stance)setStance(0);
  const l=launch(b,S.aim+shot.spray+faceStart(face),power,club);v.set(l.x,l.y,l.z);v.spin=l.spin;v.side=faceCurve(face);

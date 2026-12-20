@@ -37,8 +37,10 @@ $('club').onchange=()=>{const i=+$('club').value;if(S.pad)send({t:'club',v:i});e
 // Schläger vorschlagen wie ein Caddie: auf dem Grün und nahe am Loch den Putter, sonst den kürzesten Schläger, der das Ziel
 // (Fahne bzw. Knick der Bahn) mit voller Kraft erreicht; reicht keiner, den längsten. Den Driver nur am Abschlag
 // (vom Boden ist er kaum zu treffen, siehe teeShot und game.js). Das Handy erfährt die Wahl.
+// Weite des längsten Schlägers, der hier erlaubt ist (Driver nur vom Abschlag)
+export function maxReach(){const from=teeShot()?0:1;let m=0;for(let i=from;i<PUTTER;i++)m=Math.max(m,reach(CLUBS[i],i));return m}
 export function pickClub(x,z){
- const t=target(x,z),dist=Math.hypot(t.x-x,t.z-z);
+ const t=target(x,z,maxReach()),dist=Math.hypot(t.x-x,t.z-z);
  if(onGreen()||distance(current)<12)return PUTTER;
  const tee=teeShot(),last=tee?0:1;
  // Im hohen Rough rät der Caddie zu einem Wedge (mit wenig Loft bleibt der Schläger im Gras hängen)

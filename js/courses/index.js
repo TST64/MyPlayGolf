@@ -60,9 +60,11 @@ export function loadCourse(id,i=0){
 export const holeCount=()=>course.holes.length;
 export const coursePar=()=>course.holes.reduce((s,h)=>s+(h.par??3),0);
 
-// Wohin zielt man von (x,z) aus? Auf den nächsten Knick der Mittellinie, der noch mindestens 20 m vor
-// dem Ball liegt, sonst auf die Fahne. Bei geraden Löchern ist das immer die Fahne.
-export function target(x,z){
+// Wohin zielt man von (x,z) aus? Liegt die Fahne in Reichweite (range = Weite des längsten erlaubten Schlägers),
+// direkt auf die Fahne. Sonst auf den nächsten Knick der Mittellinie, der noch mindestens 20 m vor dem Ball liegt,
+// und dahinter auf die Fahne. Bei geraden Löchern ist das immer die Fahne.
+export function target(x,z,range=0){
+ if(range&&Math.hypot(hole.pin.x-x,hole.pin.z-z)<=range)return hole.pin;
  const path=hole.path,s=project(path,x,z).s;
  for(let j=1;j<path.length-1;j++)if(pathLength(path.slice(0,j+1))>s+20)return path[j];
  return hole.pin;
