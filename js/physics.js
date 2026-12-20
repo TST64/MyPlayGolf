@@ -49,7 +49,7 @@ const tuneOf=(club,T=theme)=>tuneFor(T)[club[0]]??1;
 // Die Geschwindigkeit wächst mit der Wurzel der Kraft, damit die Weite etwa im Verhältnis zur Kraft wächst
 // (70 % Schwung ergeben etwa 70 % der vollen Weite, nicht nur die Hälfte).
 export function launch(b,aim,power,club,H=hole,T=theme){
- const s=H.surface(b.x,b.z),speed=Math.sqrt(Math.max(0,power))*club[1]*tuneOf(club,T)*(s==='sand'?.75:s==='rough'?.88:s==='deep'?.55:1),up=(club[2]?club[2]*AIR.start[0]+AIR.start[1]:0)*Math.PI/180;
+ const s=H.surface(b.x,b.z),speed=Math.sqrt(Math.max(0,power))*club[1]*tuneOf(club,T)*(s==='sand'?.75:s==='rough'?.88:1),up=(club[2]?club[2]*AIR.start[0]+AIR.start[1]:0)*Math.PI/180;
  return {x:Math.sin(aim)*Math.cos(up)*speed,y:Math.sin(up)*speed,z:-Math.cos(aim)*Math.cos(up)*speed,spin:club[2]>0?AIR.lift[0]+AIR.lift[1]*club[2]:0};
 }
 

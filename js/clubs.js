@@ -41,7 +41,9 @@ export function pickClub(x,z){
  const t=target(x,z),dist=Math.hypot(t.x-x,t.z-z);
  if(onGreen()||distance(current)<12)return PUTTER;
  const tee=teeShot(),last=tee?0:1;
- for(let i=9;i>=last;i--)if(reach(CLUBS[i],i)>=dist*.97)return i;
- return last;
+ // Im hohen Rough rät der Caddie zu einem Wedge (mit wenig Loft bleibt der Schläger im Gras hängen)
+ const deep=hole.surface(x,z)==='deep';
+ for(let i=9;i>=last;i--)if(reach(CLUBS[i],i)>=dist*.97)return deep?Math.max(i,8):i;
+ return deep?8:last;
 }
 export function autoClub(){if(!current)return;const b=current.ball.position,i=pickClub(b.x,b.z);setClub(i);tell(current,{t:'club',v:i})}

@@ -47,7 +47,7 @@ export function analyse(shot,kind,at){
   else if(shot.swing.measured)lines.push('Schlagfläche gerade.')}
  else lines.push(`Kraft ${pct(shot.power)} (Knopf).`);
  if(shot.fluff){lines.push('Driver vom Boden getroffen: Der Schläger ist in den Rasen gefahren. Den Driver nur am Abschlag nehmen.');return lines}
- if(shot.deep)lines.push(shot.stuck?'Aus dem hohen Rough: Der Schläger ist im Gras hängen geblieben.':'Aus dem hohen Rough: Das Gras bremst den Schläger, der Ball springt zur Seite.');
+ if(shot.deep)lines.push(shot.stuck?`Aus dem hohen Rough: Der Schläger ist im Gras hängen geblieben${shot.clubIndex<8?' – mit einem Wedge klappt es viel öfter':''}.`:'Aus dem hohen Rough: sauber herausgeschlagen, der Ball fliegt etwas höher und kürzer.');
  if(kind==='holed'){lines.push('Eingelocht!');return lines}
 
  const a=relative(shot.start,goal,at),tol=Math.max(1,a.dist*.05),flown=Math.hypot(at.x-shot.start.x,at.z-shot.start.z);

@@ -63,13 +63,14 @@ export function hit(power,swing=null){
  // der Ball macht nur einen kleinen, flachen Hüpfer
  const fluff=clubIndex===0&&!teeShot()&&Math.random()<.75;
  if(fluff){power=.03+Math.random()*.05}
- // Hohes Rough: das Gras bremst den Schläger (Physik: gut halbe Geschwindigkeit), der Ball springt unberechenbar
- // zur Seite, und jeder dritte Schlag bleibt ganz stecken
- const deep=!fluff&&clubIndex!==PUTTER&&hole.surface(b.x,b.z)==='deep',stuck=deep&&Math.random()<.33;
- if(deep){S.deepSpray=(Math.random()-.5)*.2;if(stuck)power*=.35}
+ // Hohes Rough: Je mehr Loft, desto besser kommt der Schläger durchs Gras. Gelingt der Schlag (Chance nach DEEP_OK),
+ // fliegt der Ball etwas höher und gut 80 % so weit; sonst bleibt der Schläger hängen, der Ball kommt nur wenige Meter
+ // und springt zur Seite.
+ const deep=!fluff&&clubIndex!==PUTTER&&hole.surface(b.x,b.z)==='deep',stuck=deep&&Math.random()>(DEEP_OK[clubIndex]??.5);
+ if(deep){S.deepSpray=(Math.random()-.5)*(stuck?.4:.08);power*=stuck?.08+Math.random()*.12:.8}
  p.last={x:b.x,y:b.y,z:b.z};
  shot={start:{...p.last},aim:S.aim,spray:spray+(deep?S.deepSpray:0),face,power,clubIndex,fluff,deep,stuck,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
- const base=CLUBS[clubIndex],club=fluff?['Driver',CLUBS[0][1],4]:base[2]>0&&S.stance?[base[0],base[1],Math.max(2,base[2]+S.stance*STANCE_LOFT)]:base;
+ const base0=CLUBS[clubIndex],base=deep&&!stuck?[base0[0],base0[1],base0[2]+4]:base0,club=fluff?['Driver',CLUBS[0][1],4]:base[2]>0&&S.stance?[base[0],base[1],Math.max(2,base[2]+S.stance*STANCE_LOFT)]:base;
  shot.club=club;if(S.stance)setStance(0);
  const l=launch(b,S.aim+shot.spray+faceStart(face),power,club);v.set(l.x,l.y,l.z);v.spin=l.spin;v.side=faceCurve(face);
  p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];dropMark.visible=false;S.swingPow=power;strike(clubIndex,power);say(fluff?'Driver vom Boden: Schläger in den Rasen gerammt, der Ball hüpft nur ein Stück.':stuck?'Hohes Rough: Der Schläger bleibt im Gras hängen.':deep?'Hohes Rough: schwer zu spielen.':`Kraft ${Math.round(power*100)} %`);if(fluff)noise(160,.25,.8);
@@ -107,6 +108,8 @@ function step(dt){
 const CLUB_LEN=1.1; // eine Schlägerlänge (Driver, ohne Putter) in Metern
 const wet=(x,z)=>{const s=hole.surface(x,z);return s==='water'||s==='marsh'};
 const dry=(x,z)=>!wet(x,z)&&!hole.isOut(x,z);
+// Rundherum trocken im Abstand R (der Golfer steht gut 1,5 m neben dem Ball, er soll nicht im Wasser stehen)
+const clear=(q,R)=>{for(let a=0;a<6.283;a+=.524)for(const r of[R,R/2])if(!dry(q.x+Math.cos(a)*r,q.z+Math.sin(a)*r))return false;return true};
 function crossing(pts){
  for(let i=pts.length-1;i>0;i--){
   const a=pts[i-1],b=pts[i];
@@ -128,12 +131,16 @@ export function waterRelief(p,pts,marsh=false){
  if(color==='yellow'){
   // Linie von der Fahne durch den Kreuzungspunkt nach hinten verlängern bis auf trockenen Boden
   const L=dp(e)||1,ux=(e.x-pin.x)/L,uz=(e.z-pin.z)/L;
-  for(let t=.5;t<80;t+=.25){const q={x:e.x+ux*t,z:e.z+uz*t};if(dry(q.x,q.z)){const r={x:q.x+ux*.5,z:q.z+uz*.5};best=dry(r.x,r.z)?r:q;break}}
+  for(const R of[2,1.2,0])for(let t=.5;t<80&&!best;t+=.25){const q={x:e.x+ux*t,z:e.z+uz*t};if(dry(q.x,q.z)&&(!R||clear(q,R)))best=q}
  }else{
   const lim=dp(e);
-  for(let r=.3;r<=2*CLUB_LEN;r+=.2)for(let a=0;a<6.283;a+=.2){
-   const q={x:e.x+Math.cos(a)*r,z:e.z+Math.sin(a)*r};
-   if(dry(q.x,q.z)&&dp(q)>=lim-.01&&(!best||cost(q)<cost(best)))best=q;
+  // innerhalb von zwei Schlägerlängen, nicht näher zur Fahne; erst mit 2 m Platz rundherum, sonst weniger
+  for(const R of[2,1.2,0]){
+   for(let r=.3;r<=2*CLUB_LEN+R;r+=.2)for(let a=0;a<6.283;a+=.2){
+    const q={x:e.x+Math.cos(a)*r,z:e.z+Math.sin(a)*r};
+    if(dry(q.x,q.z)&&dp(q)>=lim-.01&&(!R||clear(q,R))&&(!best||cost(q)<cost(best)))best=q;
+   }
+   if(best)break;
   }
  }
  if(!best||cost(best)>=cost(last))return back;
@@ -165,6 +172,9 @@ function strike(i,power){
  if(sound(name,vol,.18,.96+Math.random()*.08))return;
  noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);
 }
+// Chance, den Ball sauber aus dem hohen Rough zu schlagen, je Schläger (Index in CLUBS): Driver kaum, Eisen 5 10 %,
+// Eisen 7 gut ein Drittel, Pitching Wedge 80 %, Sand Wedge 95 %
+export const DEEP_OK=[.04,.07,.15,.1,.2,.35,.5,.65,.8,.95,1];
 // Ergebnis gegenüber Par in Worten
 export function toPar(n){return n===0?'Par':n===-1?'Birdie':n===-2?'Eagle':n<-2?`${-n} unter Par`:n===1?'Bogey':n===2?'Doppel-Bogey':`${n} über Par`}
 
