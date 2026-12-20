@@ -59,6 +59,7 @@ button.on{background:var(--hot);border-color:var(--hot);color:#fff}
 label{display:flex;gap:5px;align-items:center;cursor:pointer}
 #props{display:grid;gap:6px;font-size:13px;background:var(--panel2);border-radius:5px;padding:8px}
 #props:empty{display:none}
+#props h2{color:#ffd27a}
 #props label{justify-content:space-between}
 #props input[type=range]{flex:1}
 #props output{min-width:4.5em;text-align:right;font:12px Consolas,monospace}
@@ -342,7 +343,8 @@ function ptsOf(s){return s.kind==='path'?H().path:LN[s.kind]?H()[LN[s.kind]][s.i
 function selPts(){if(!sel||PT[sel.kind])return null;return ptsOf(sel)}
 const PT={tree:'baeume',weg:'weg',form:'formen',bush:'buesche'}; // Punkt-Elemente: Art -> Liste im Loch
 function hitBush(x,y){const w=toW(x,y);return H().buesche.findIndex(b=>Math.hypot(b.e-w[0],b.n-w[1])<Math.max(b.d/2,6/view.s))}
-function hitForm(x,y){return H().formen.findIndex(f=>near(x,y,[f.e,f.n],10))}
+// Kuppe/Mulde: Treffer im ganzen Kreis (bei mehreren die mit dem nächsten Mittelpunkt)
+function hitForm(x,y){const w=toW(x,y);let k=-1,bd=Infinity;H().formen.forEach((f,i)=>{const d=Math.hypot(f.e-w[0],f.n-w[1]);if(d<Math.max(f.r,10/view.s)&&d<bd){bd=d;k=i}});return k}
 function hitTree(x,y){const h=H(),w=toW(x,y);let k=-1,bd=Infinity;
  h.baeume.forEach((b,i)=>{const d=Math.hypot(b.e-w[0],b.n-w[1]);if(d<Math.max(b.size/2,6/view.s)&&d<bd){bd=d;k=i}});return k}
 // Treffer auf einen Punkt: zuerst im gewählten Element, dann im ganzen Loch
@@ -650,7 +652,8 @@ function slider(label,v,min,max,step,fmt,set){
  o.textContent=fmt(v);l.append(label,i,o);i.onpointerdown=i.onkeydown=snapshot;i.oninput=()=>{set(+i.value);o.textContent=fmt(+i.value);touched()};i.onchange=()=>panel();return l;
 }
 function props(){
- const p=$('props');p.replaceChildren();if(!sel)return;const h=H(),m=v=>v.toFixed(2).replace('.',',')+' m';
+ const p=$('props');p.replaceChildren();
+ if(!sel){const x=document.createElement('small');x.style.color='var(--mut)';x.textContent='Eigenschaften: ein Element auf der Karte (mit „Auswählen“, V) oder in der Liste unten anklicken, dann erscheinen hier Größe, Höhe, Farbe usw.';p.append(x);return}const h=H(),m=v=>v.toFixed(2).replace('.',',')+' m';
  const head=t=>{const x=document.createElement('h2');x.textContent=t;p.append(x)};
  if(sel.kind==='shape'){const s=h.shapes[sel.i];if(!s)return;
   if(s.type==='green'){head('Grün');const d=document.createElement('div');d.className='row';d.innerHTML='Wellen '+levelSelect('gruen',s.wellen??DEFAULTS.gruen,'gw');p.append(d);
