@@ -82,11 +82,12 @@ export function toGame(ed,G,only=null,base=G.baseH){
  });
  const inbox=(e,n)=>boxes.some(b=>b[0]<=e&&e<=b[1]&&b[2]<=n&&n<=b[3]);
  // Flächen aller Bahnen (auch die gerade nicht gespielte Nachbarbahn liegt im Bild)
- const all=ed.holes.flatMap(h=>h.shapes);
+ const all=ed.holes.flatMap(h=>h.shapes),nrOf=new Map(ed.holes.flatMap(h=>h.shapes.map(s=>[s,h.nr])));
  const shapes=all.map(s=>{
   const o={type:s.type,pts:s.pts.map(local)};
   for(const k of PROPS)if(s[k]!=null)o[k]=s[k];
   if(s.type==='wasser')o.level=waterLevel(G,s.pts,base);
+  if(s.type==='aus')o.loch=nrOf.get(s); // Aus gilt nur für die Bahn, in der die Fläche gezeichnet ist
   return o;
  });
  // Bäume: im Editor gesetzte (Größe = Höhe = Kronendurchmesser) und aus dem Laserscan erkannte.

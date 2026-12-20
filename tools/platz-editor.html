@@ -158,7 +158,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Gelände: Bodenwellen (oben beim Loch), Grünwellen und Bunkertiefe (rechts beim gewählten Element), Kuppe (K) und Mulde (M), Hügel (I), Tal (T), Plateau (E).</li>
   <li>Hohes Rough (0): dichtes hohes Gras; ein Schlag daraus ist sehr schwer. Grashöhe 10 bis 120 cm; ab 20 cm wölbt sich der Boden darunter (bei 70 cm um gut 25 cm).</li>
   <li>Morast (9): moorige Senke mit Schilf, kein sichtbares Wasser, aber wie Wasser mit roten (oder gelben) Pfählen begrenzt: ein Ball darin kostet einen Strafschlag.</li>
-  <li>Bauwerke: Gebäude (O), Terrasse (R), Brücke (Q). Aus-Fläche (N): alles hinter der Ausgrenze; am Rand stehen weiße Pfähle.</li>
+  <li>Bauwerke: Gebäude (O), Terrasse (R), Brücke (Q). Aus-Fläche (N): alles hinter der Ausgrenze; am Rand stehen weiße Pfähle. Sie gilt nur für die Bahn, in der sie gezeichnet ist.</li>
   <li>3D-Vorschau (P): zeigt das gewählte Loch wie im Spiel; im eigenen Fenster lässt sie sich daneben offen halten.</li>
  </ul></div></div>
 
@@ -285,7 +285,7 @@ function poly(pts,close){g.beginPath();pts.forEach((p,i)=>{const [x,y]=toS(p[0],
 function drawHole(h,active){
  g.globalAlpha=active?1:.45;
  const order=['weide','hochrough','morast','fairway','abschlag','green','wasser','bunker','plateau','huegel','tal','terrasse','gebaeude','aus'];
- [...h.shapes.entries()].sort((a,b)=>order.indexOf(a[1].type)-order.indexOf(b[1].type)).forEach(([i,s])=>{
+ [...h.shapes.entries()].filter(([,s])=>active||s.type!=='aus').sort((a,b)=>order.indexOf(a[1].type)-order.indexOf(b[1].type)).forEach(([i,s])=>{
   const t=s.type==='abschlag'&&TEE[s.farbe]?{...TYPES.abschlag,stroke:TEE[s.farbe][1]}:TYPES[s.type],rel=RELIEF.includes(s.type);poly(OBJ.includes(s.type)?s.pts:smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);g.fillStyle=t.fill;g.fill();
   if(rel)g.setLineDash([6,4]);g.lineWidth=active&&sel?.kind==='shape'&&sel.i===i?3:1.5;g.strokeStyle=t.stroke;g.stroke();g.setLineDash([]);
   if(s.type==='gebaeude'&&active&&view.s>.9){const c=s.pts.reduce((a,p)=>[a[0]+p[0]/s.pts.length,a[1]+p[1]/s.pts.length],[0,0]),[x,y]=toS(c[0],c[1]);label(`${s.geschosse??1} Gesch.`,x,y)}
@@ -636,7 +636,7 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  bunkerauto:'Klick mitten in einen Bunker auf dem Luftbild: sein Umriss wird erkannt und als Bunker eingetragen. Am besten nah heranzoomen.',
  gebaeude:'Gebäude: Ecken des Grundrisses anklicken, Klick auf den ersten Punkt oder Enter schließt. Danach Geschosse wählen.',
  terrasse:'Terrasse: Umriss umfahren; Tische mit Stühlen und Sonnenschirmen werden darauf verteilt.',
- aus:'Aus-Fläche: alles, was hinter der Ausgrenze liegt, umfahren (z. B. Straße, Nachbargrundstück, Wald hinter den weißen Pfählen). Die Kante zur Bahn ist die Ausgrenze; dort stehen im Spiel weiße Pfähle. Tipp: Birdie-Book rechts groß öffnen und die Ausgrenze von dort übernehmen.',
+ aus:'Aus-Fläche: alles, was hinter der Ausgrenze liegt, umfahren (z. B. Straße, Nachbargrundstück, Wald hinter den weißen Pfählen). Die Kante zur Bahn ist die Ausgrenze; dort stehen im Spiel weiße Pfähle. Gilt nur für diese Bahn. Tipp: Birdie-Book rechts groß öffnen und die Ausgrenze von dort übernehmen.',
  bruecke:'Steinbrücke entlang einer Linie: Anfang klicken, Knicke (werden gerundet), Ende mit Doppelklick oder Enter. Danach Breite und Bogen einstellen.',
  busch:'Klick setzt einen dichten Busch (5 m hoch, 4 m breit), durch den der Ball nicht kommt. Danach Höhe und Breite einstellen.',
  hecke:'Hecke entlang einer Linie: Anfang klicken, jeden Knick, Ende mit Doppelklick oder Enter. Danach Höhe und Breite einstellen.',
@@ -723,7 +723,7 @@ function props(){
   // Hügel und Tal: eine Höhe von -10 bis +10 m; das Vorzeichen bestimmt, ob es ein Hügel oder ein Tal ist
   if(s.type==='gebaeude'){head('Gebäude');p.append(slider('Geschosse',s.geschosse??1,1,8,1,v=>String(v),v=>s.geschosse=v));
    const x=document.createElement('small');x.textContent='Weiße Wände (3 m je Geschoss), rotes Walmdach. Ecken mit Auswählen verschieben. Ein Ball im Gebäude ist im Aus.';p.append(x)}
-  if(s.type==='aus'){head('Aus-Fläche');const x=document.createElement('small');x.textContent='Ein Ball, der hier liegen bleibt, ist im Aus (Schlag und Distanz). Am Rand stehen im Spiel weiße Pfähle etwa alle 10 m. Gilt für alle Löcher; einmal einzeichnen reicht.';p.append(x)}
+  if(s.type==='aus'){head('Aus-Fläche');const x=document.createElement('small');x.textContent='Ein Ball, der hier liegen bleibt, ist im Aus (Schlag und Distanz). Am Rand stehen im Spiel weiße Pfähle etwa alle 10 m. Gilt nur für diese Bahn: Aus-Flächen anderer Bahnen sind hier weder zu sehen noch wirksam.';p.append(x)}
   if(s.type==='morast'){head('Morast');p.append(slider('Tiefe',s.tiefe??.6,.1,1.5,.05,m,v=>s.tiefe=v));const d=document.createElement('div');d.className='row';
    d.innerHTML=`Pfähle <select id="mp"><option value="rot"${s.pfahl!=='gelb'?' selected':''}>rot (seitlich droppen)</option><option value="gelb"${s.pfahl==='gelb'?' selected':''}>gelb (dahinter droppen)</option></select>`;p.append(d);
    $('mp').onfocus=snapshot;$('mp').onchange=()=>{if($('mp').value==='gelb')s.pfahl='gelb';else delete s.pfahl;changed()}}

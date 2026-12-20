@@ -238,7 +238,7 @@ Server und öffnet den Editor im Browser. Das Fenster bleibt offen, solange der 
    Ein Plateau macht eine umfahrene Fläche eben (mittlere Geländehöhe ±10 m) mit weichem Rand.
    Bauwerke: Gebäude (O, Ecken anklicken, Geschosse wählbar; weiße Wände, rotes Walmdach; ein Ball im Gebäude ist im Aus),
    Terrasse (R, Holzdeck mit Tischen, Stühlen und Sonnenschirmen) und Steinbrücke (Q, Linie mit Bogen und Brüstung).
-   Aus: „Aus-Fläche“ (N) umfährt alles hinter der Ausgrenze; ein Ball darin ist im Aus, am Rand stehen weiße Pfähle.
+   Aus: „Aus-Fläche“ (N) umfährt alles hinter der Ausgrenze; ein Ball darin ist im Aus, am Rand stehen schlanke weiße Pfähle. Jede Aus-Fläche gilt nur für die Bahn, in der sie gezeichnet ist.
    Morast (9, moorige Senke mit Schilf ohne sichtbares Wasser; rote oder gelbe Pfähle am Rand, ein Ball darin kostet wie im
    Wasser einen Strafschlag mit Drop nach Regel 17; Tiefe einstellbar),
    Hohes Rough (0, dichtes hohes Gras mit Grasbüscheln, Grashöhe 10 bis 120 cm, ab 20 cm mit leicht gewölbtem Boden: der Ball bleibt beim Aufkommen fast liegen, ein Schlag daraus kommt

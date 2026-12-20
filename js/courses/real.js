@@ -103,8 +103,9 @@ export function buildHoles(d,terrain){
  const shapes=prepareShapes(d.shapes.filter(s=>!RELIEF.includes(s.type)&&!OBJ.includes(s.type))),formen=d.formen||[];
  const houses=d.shapes.filter(s=>s.type==='gebaeude'),decks=d.shapes.filter(s=>s.type==='terrasse');
  // Aus-Flächen (Editor: N): alles darin ist im Aus, an ihrem Rand stehen weiße Pfähle
- const outs=d.shapes.filter(s=>s.type==='aus').map(s=>{const xs=s.pts.map(p=>p[0]),zs=s.pts.map(p=>p[1]);return{pts:s.pts,bb:[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]}});
- const inOut=(x,z)=>outs.some(o=>x>=o.bb[0]&&x<=o.bb[1]&&z>=o.bb[2]&&z<=o.bb[3]&&inside(o.pts,x,z));
+ // Aus-Flächen gelten nur für die Bahn, in der sie gezeichnet sind (loch); ältere Daten ohne loch gelten überall
+ const outsAll=d.shapes.filter(s=>s.type==='aus').map(s=>{const xs=s.pts.map(p=>p[0]),zs=s.pts.map(p=>p[1]);return{pts:s.pts,loch:s.loch,bb:[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]}});
+ const inOut=(outs,x,z)=>outs.some(o=>x>=o.bb[0]&&x<=o.bb[1]&&z>=o.bb[2]&&z<=o.bb[3]&&inside(o.pts,x,z));
  const reliefs=prepareReliefs(d.shapes.filter(s=>RELIEF.includes(s.type)),terrain);
  // Plateaus zuerst (ebnen das gemessene Gelände ein), Hügel und Täler kommen obendrauf
  const lift=(x,z,t)=>{let v=t;
@@ -133,6 +134,7 @@ export function buildHoles(d,terrain){
 
  return d.holes.map(h=>{
   const path=h.path.map(([x,z])=>({x,z})),tee=path[0],pin=path[path.length-1],g=h.ground;
+  const outs=outsAll.filter(o=>o.loch==null||o.loch===h.nr);
   const hasGreen=shapes.some(s=>s.type==='green'&&inside(s.pts,pin.x,pin.z));
   const amp=h.wellen??DEFAULTS.wellen,fw=waves(h.nr*1.7+.3,25);
   const height=(x,z)=>{
@@ -155,7 +157,7 @@ export function buildHoles(d,terrain){
   const lady=redTees.filter(t=>Math.hypot(t.x-tee.x,t.z-tee.z)<150&&Math.hypot(t.x-pin.x,t.z-pin.z)<Math.hypot(tee.x-pin.x,tee.z-pin.z)+5).sort((a,b)=>Math.hypot(a.x-tee.x,a.z-tee.z)-Math.hypot(b.x-tee.x,b.z-tee.z))[0]||null;
   // Pfahlfarbe am Wasser: rot, außer eine Wasserfläche hat im Editor pfahl:'gelb'
   const penalty=(x,z)=>{const s=at(x,z);return s&&s.pfahl==='gelb'?'yellow':'red'};
-  const isOut=(x,z)=>Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6||houses.some(s=>inside(s.pts,x,z))||inOut(x,z)||(pastures.length>0&&inPasture(x,z,true));
+  const isOut=(x,z)=>Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6||houses.some(s=>inside(s.pts,x,z))||inOut(outs,x,z)||(pastures.length>0&&inPasture(x,z,true));
   const inG=(x,z,m=0)=>Math.abs(x-g.x)<g.width/2+m&&Math.abs(z-g.z)<g.depth/2+m;
   function decorate(k){
    // Bäume weg vom Abschlag und von der Fahne, sonst wie gemessen bzw. gesetzt
@@ -180,14 +182,14 @@ export function buildHoles(d,terrain){
     if(reeds.length)k.tufts(reeds,true)}
    for(const s of shapes)if(s.type==='wasser'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,200)){k.waterArea(s.pts,s.level);fence(s.pts,s.pfahl==='gelb'?'yellow':'red',12,1)}
    // Weiße Pfähle an der Ausgrenze, rote bzw. gelbe am Wasser (etwa alle 10 bzw. 12 m)
-   for(const o of outs)fence(o.pts,'white',10,0);
-   function fence(pts,color,step,outward){
+   for(const o of outs)fence(o.pts,'white',10,0,.45); // Auspfähle schlanker als die am Wasser
+   function fence(pts,color,step,outward,size=1){
     for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
      for(let t=0;t<L;t+=step){const x=a[0]+(b[0]-a[0])*t/L,z=a[1]+(b[1]-a[1])*t/L;
       if(!inG(x,z,-2))continue;
       // Wasser: Pfahl knapp außerhalb aufs Ufer, sonst stünde er im Teich
       let px=x,pz=z;if(outward){const nx=(b[1]-a[1])/L,nz=-(b[0]-a[0])/L;for(const sg of[1,-1]){const qx=x+nx*sg*.8,qz=z+nz*sg*.8;if(!inside(pts,qx,qz)){px=qx;pz=qz;break}}}
-      k.stake(color,px,height(px,pz),pz)}}
+      k.stake(color,px,height(px,pz),pz,size)}}
    }
    // Zielpfosten an den Knicken (gibt es in echt nicht, hilft aber beim Zielen)
    for(let j=1;j<path.length-1;j++)k.post(path[j].x,height(path[j].x,path[j].z),path[j].z);
