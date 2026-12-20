@@ -32,8 +32,7 @@ export function windSound(sec){
  set(layers.rumble.g.gain,v*(.25+.35*g));
  set(layers.whistle.g.gain,v*v*.05*g);set(layers.whistle.f.frequency,450+900*g*v);
  set(layers.leaves.g.gain,theme.space?0:v*.035*Math.max(0,g-.35));
- // Vogel: alle 8 bis 25 Sekunden zwei, drei kurze Pfiffe (nur auf der Erde)
- if(!theme.space&&sec>nextBird){if(nextBird)chirp();nextBird=sec+8+Math.random()*17}
+ // Vogelzwitschern ist vorerst aus (klang unnatürlich); chirp() bleibt für einen späteren Versuch
 }
 function chirp(){
  const f=2200+Math.random()*1600,n=2+Math.floor(Math.random()*3);
