@@ -11,7 +11,8 @@ import {course,hole,holeIndex,theme,target,holeCount} from './courses/index.js';
 import {buildWorld} from './world/index.js';
 import {players,current,setCurrent,whoIsNext,toTee,broadcast,css} from './players.js';
 import {wind,newWind} from './wind.js';
-import {noise,tone} from './audio.js';
+import {noise,tone,ladyTune} from './audio.js';
+import {project,pathLength} from './courses/builder.js';
 import {setShirt} from './golfer.js';
 import {CLUBS,PUTTER,PUTT_GAIN,setClub,autoClub,onGreen,teeShot} from './clubs.js';
 import {info,say} from './hud.js';
@@ -129,6 +130,18 @@ const dropMark=new THREE.Mesh(new THREE.RingGeometry(.35,.5,28),new THREE.MeshBa
 dropMark.rotation.x=-Math.PI/2;dropMark.visible=false;scene.add(dropMark);
 function showDrop(x,z){dropMark.position.set(x,hole.height(x,z)+.03,z);dropMark.visible=true}
 
+// Liegt der Ball (gemessen entlang der Bahnlinie) vor dem roten Damenabschlag? Ohne eingezeichneten
+// Damenabschlag gilt eine Stelle nach 12 % der Bahn (mindestens 20 m).
+function shortOfLadies(b){
+ const path=hole.path,lt=hole.ladyTee,at=lt?project(path,lt.x,lt.z).s:Math.max(20,pathLength(path)*.12);
+ return project(path,b.x,b.z).s<at-1;
+}
+function lady(){
+ ladyTune();
+ const el=$('lady');if(!el)return;el.hidden=false;el.classList.remove('go');void el.offsetWidth;el.classList.add('go');
+ clearTimeout(lady.t);lady.t=setTimeout(()=>el.hidden=true,3200);
+}
+
 // Ergebnis gegenüber Par in Worten
 export function toPar(n){return n===0?'Par':n===-1?'Birdie':n===-2?'Eagle':n<-2?`${-n} unter Par`:n===1?'Bogey':n===2?'Doppel-Bogey':`${n} über Par`}
 
@@ -138,6 +151,8 @@ function stop(kind,t,at){
  if(kind==='holed'){tone(500,200,.15,.4);[523,659,784,1047].forEach((f,i)=>tone(f,f,.35,.25,.3+i*.14))}
  S.flying=false;v.set(0,0,0);
  if(shot){showShot(current,analyse(shot,kind,at));shot=null}
+ // Damenabschlag nicht erreicht: kleine Melodie und „Lady!“ im Bild
+ if(kind==='rest'&&current.strokes===1&&!theme.space&&shortOfLadies(current.ball.position)){lady();t=`Lady! ${t}`}
  if(many()&&kind!=='rest')t=`${current.name}: ${t}`;
  advance(kind==='rest'&&many()?'':t);
 }

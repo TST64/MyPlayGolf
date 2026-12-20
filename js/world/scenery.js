@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {scene,mesh} from '../scene.js';
 import {wind} from '../wind.js';
 import {building,terrace,bridge} from './buildings.js';
+import {makeHorses,resetHorses} from './horses.js';
 
 export const trees=[],clouds=[],wings=[];
 
@@ -136,6 +137,24 @@ const kit={
  // Wasserfläche nach Umriss [[x,z],…] auf Höhe y
  waterArea(pts,y=0){const g=new THREE.ShapeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1]))));g.rotateX(-Math.PI/2);
   const m=flat(mesh(g,0x2f8fc4,0,y-.05,0));m.material.transparent=true;m.material.opacity=.85;m.material.side=THREE.DoubleSide;return m},
+ // Holzzaun entlang einer Linie (closed: Umriss einer Weide), Höhe h: Pfosten alle 2,5 m, drei bzw. zwei Latten.
+ // Pfosten und Latten als Instanzen; der Ball prallt an Pfosten und Latten ab.
+ woodFence(pts,h,height,closed){
+  const P=closed?[...pts,pts[0]]:pts,posts=[];
+  for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(L/2.5));
+   for(let k=i===1?0:1;k<=n;k++){const t=k/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;posts.push([x,height(x,z),z])}}
+  const rails=h>=1.6?[.35,.8,h-.12]:[.45,h-.15];
+  const wood=new THREE.MeshLambertMaterial({color:0x8a6a48}),o=new THREE.Object3D();
+  const pm=new THREE.InstancedMesh(new THREE.BoxGeometry(.12,1,.12),wood,posts.length),rm=new THREE.InstancedMesh(new THREE.BoxGeometry(1,.1,.04),wood,Math.max(1,(posts.length-1)*rails.length));
+  pm.castShadow=rm.castShadow=true;scene.add(pm,rm);
+  posts.forEach(([x,y,z],i)=>{o.position.set(x,y+h/2,z);o.rotation.set(0,0,0);o.scale.set(1,h+.05,1);o.updateMatrix();pm.setMatrixAt(i,o.matrix);obstacles.push({x,z,r:.14,y0:y-1,y1:y+h,kind:'trunk'})});
+  let j=0;
+  for(let i=1;i<posts.length;i++){const [ax,ay,az]=posts[i-1],[bx,by,bz]=posts[i],L=Math.hypot(bx-ax,bz-az);if(L<.01)continue;
+   for(const r of rails){o.position.set((ax+bx)/2,(ay+by)/2+r,(az+bz)/2);o.rotation.set(0,-Math.atan2(bz-az,bx-ax),Math.atan2(by-ay,L));o.scale.set(L+.05,1,1);o.updateMatrix();rm.setMatrixAt(j++,o.matrix)}
+   for(let t=.5;t<L;t+=.6){const x=ax+(bx-ax)*t/L,z=az+(bz-az)*t/L,y=ay+(by-ay)*t/L;obstacles.push({x,z,r:.12,y0:y+.15,y1:y+h,kind:'rock'})}}
+  rm.count=j;
+ },
+ horses(pts,n,height){makeHorses(pts,Math.max(0,Math.min(8,n|0)),height)},
  // Mond: ausgediente Raumkapsel, halb im Staub, schräg; der Ball prallt ab. s = Größe (1 = gut 3 m), v = Zufall 0..1
  capsule(x,y,z,s=1,v=0){
   const g=new THREE.Group();g.position.set(x,y-.4*s,z);g.rotation.set(.35+v*.3,v*6.28,.25-v*.4);g.scale.setScalar(s);scene.add(g);
@@ -223,7 +242,7 @@ function space(hole,rng){
 export function buildScenery(hole,th,rng){
  // Reste eines vorher gebauten Lochs vergessen (world/index.js entfernt sie aus der Szene)
  for(const f of fades)if(f.hidden)f.set(false);
- trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();pin.clear();meteor=null;
+ trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();pin.clear();meteor=null;resetHorses();
  obstacles=hole.obstacles;theme=th;
  hole.decorate.call(hole,{...kit,rng});
  teeMarkers(hole);

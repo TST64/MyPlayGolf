@@ -5,7 +5,13 @@
 // d = {holes:[{nr,par,length,path:[[x,z],…],ground:{x,z,width,depth},wellen}],
 //      shapes:[{type,pts:[[x,z],…],level?,tiefe?,wellen?,dh?,plateau?,rand?}], trees:[[x,z,h,r,nadel,stamm?],…], formen:[[x,z,r,dh],…],
 //      bushes:[[x,z,h,d],…],   (Büsche und die zu Büschen aufgeteilten Hecken)
-//      bridges:[{pts:[[x,z],…],w,bogen}]}   Steinbrücken (Breite, Bogenhöhe in m)
+//      bridges:[{pts:[[x,z],…],w,bogen}],   Steinbrücken (Breite, Bogenhöhe in m)
+//      walls:[{pts,h,w}],   Erdwälle (Höhe, Breite am Fuß in m): heben das Gelände entlang der Linie
+//      fences:[{pts,h}],    Holzzäune (Höhe in m), der Ball prallt ab
+//      paths:[{pts,w}]}     Schotterwege (Breite in m): eigener Untergrund 'path', Ball rollt weit und springt
+// Flächen "weide" (Pferdeweide): Wiese mit Pferden; aus (Standard true) = Ball darin im Aus, zaun = Zaunhöhe
+// (0 = keiner, Standard 1,5 m), pferde = Anzahl (Standard 3). Abschläge haben farbe 'weiss'|'gelb'|'rot' (sonst alle);
+// der rote Abschlag eines Lochs ist der Damenabschlag (hole.ladyTee).
 // Bauwerke als Flächen in shapes: "gebaeude" (geschosse) und "terrasse"; sie ändern den Untergrund nicht.
 // Ein Ball, der in einem Gebäude landet, ist im Aus.
 // terrain(x,z) = gemessene Geländehöhe (m). Koordinaten: x nach Osten, -z nach Norden.
@@ -23,9 +29,13 @@
 // Flächenränder werden geglättet (Chaikin), für Untergrund, Höhen und Bild gleichermaßen.
 
 const KIND={wasser:'water',bunker:'sand',green:'green',abschlag:'tee',fairway:'fairway'};
+// Abstand eines Punkts zur Linie pts (offen)
+function lineDist(pts,x,z){let m=Infinity;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/L)),ex=a[0]+t*dx-x,ez=a[1]+t*dz-z,d=ex*ex+ez*ez;if(d<m)m=d}return Math.sqrt(m)}
+const lineBox=(pts,m)=>{const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);return[Math.min(...xs)-m,Math.max(...xs)+m,Math.min(...zs)-m,Math.max(...zs)+m]};
+const inBox=(b,x,z)=>x>=b[0]&&x<=b[1]&&z>=b[2]&&z<=b[3];
 const ORDER=['wasser','bunker','green','abschlag','fairway']; // was zuerst zählt, wenn Flächen sich überlappen
 const RELIEF=['huegel','tal','plateau'];
-const OBJ=['gebaeude','terrasse','aus'];                             // Bauwerke: nur Schmuck (und Aus im Gebäude)                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
+const OBJ=['gebaeude','terrasse','aus','weide'];                             // Bauwerke: nur Schmuck (und Aus im Gebäude)                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
 const GREEN_R=11;                                              // Ersatzgrün um die Fahne, wenn kein Grün gezeichnet ist
 export const DEFAULTS={wellen:.15,gruen:.04,tiefe:.7};
 // Stufen für den Editor (Stärke in m; Gefälle meist unter 2 bis 3 %, an einzelnen Stellen bis etwa das Doppelte)
@@ -96,6 +106,16 @@ export function buildHoles(d,terrain){
    const m=ease(edgeDist(r.pts,x,z)/r.ramp);v=flat?v+(r.level-v)*m:v+r.dh*m}
   return v};
  if(reliefs.length){const t0=terrain;terrain=(x,z)=>lift(x,z,t0(x,z))}
+ // Erdwälle: entlang der Linie bis h hoch, zum Fuß (w/2 von der Mitte) weich auslaufend
+ const walls=(d.walls||[]).map(w=>({...w,bb:lineBox(w.pts,w.w/2)}));
+ if(walls.length){const t1=terrain;terrain=(x,z)=>{let v=t1(x,z);for(const w of walls)if(inBox(w.bb,x,z)){const q=lineDist(w.pts,x,z);if(q<w.w/2)v+=w.h*ease(1-q/(w.w/2))}return v}}
+ // Schotterwege und Pferdeweiden
+ const paths=(d.paths||[]).map(w=>({...w,bb:lineBox(w.pts,w.w/2)}));
+ const onPath=(x,z)=>paths.some(w=>inBox(w.bb,x,z)&&lineDist(w.pts,x,z)<w.w/2);
+ const pastures=d.shapes.filter(s=>s.type==='weide').map(s=>({...s,bb:lineBox(s.pts,0)}));
+ const inPasture=(x,z,outOnly)=>pastures.some(s=>(!outOnly||s.aus!==false)&&inBox(s.bb,x,z)&&inside(s.pts,x,z));
+ // Damenabschläge (rot)
+ const redTees=d.shapes.filter(s=>s.type==='abschlag'&&s.farbe==='rot').map(s=>({x:s.pts.reduce((a,p)=>a+p[0],0)/s.pts.length,z:s.pts.reduce((a,p)=>a+p[1],0)/s.pts.length}));
  const at=(x,z)=>{let best=null;for(const s of shapes)if(x>=s.bb[0]&&x<=s.bb[1]&&z>=s.bb[2]&&z<=s.bb[3]&&(!best||s.rank<best.rank)&&inside(s.pts,x,z))best=s;return best};
  const bumps=(x,z)=>{let v=0;for(const [fx,fz,r,dh] of formen){const q=Math.hypot(x-fx,z-fz);if(q<r)v+=dh*.5*(1+Math.cos(Math.PI*q/r))}return v};
 
@@ -114,10 +134,12 @@ export function buildHoles(d,terrain){
     default:return t+u+b;
    }
   };
-  const surface=(x,z)=>{const s=at(x,z);if(s)return KIND[s.type];return!hasGreen&&Math.hypot(x-pin.x,z-pin.z)<GREEN_R?'green':'rough'};
+  const surface=(x,z)=>{const s=at(x,z);if(s&&s.type!=='fairway')return KIND[s.type];if(paths.length&&onPath(x,z))return'path';if(s)return'fairway';return!hasGreen&&Math.hypot(x-pin.x,z-pin.z)<GREEN_R?'green':'rough'};
+  // Damenabschlag dieses Lochs: der rote Abschlag nahe beim Abschlag (bis 150 m), weiter Richtung Fahne
+  const lady=redTees.filter(t=>Math.hypot(t.x-tee.x,t.z-tee.z)<150&&Math.hypot(t.x-pin.x,t.z-pin.z)<Math.hypot(tee.x-pin.x,tee.z-pin.z)+5).sort((a,b)=>Math.hypot(a.x-tee.x,a.z-tee.z)-Math.hypot(b.x-tee.x,b.z-tee.z))[0]||null;
   // Pfahlfarbe am Wasser: rot, außer eine Wasserfläche hat im Editor pfahl:'gelb'
   const penalty=(x,z)=>{const s=at(x,z);return s&&s.pfahl==='gelb'?'yellow':'red'};
-  const isOut=(x,z)=>Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6||houses.some(s=>inside(s.pts,x,z))||inOut(x,z);
+  const isOut=(x,z)=>Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6||houses.some(s=>inside(s.pts,x,z))||inOut(x,z)||(pastures.length>0&&inPasture(x,z,true));
   const inG=(x,z,m=0)=>Math.abs(x-g.x)<g.width/2+m&&Math.abs(z-g.z)<g.depth/2+m;
   function decorate(k){
    // Bäume weg vom Abschlag und von der Fahne, sonst wie gemessen bzw. gesetzt
@@ -128,6 +150,8 @@ export function buildHoles(d,terrain){
    for(const s of houses)if(near(s.pts))k.building(s.pts,s.geschosse??1,height);
    for(const s of decks)if(near(s.pts))k.terrace(s.pts,height);
    for(const b of d.bridges||[])if(near(b.pts))k.bridge(b.pts,b.w??3,b.bogen??1.5,height);
+   for(const f of d.fences||[])if(near(f.pts))k.woodFence(f.pts,f.h??1.6,height,false);
+   for(const s of pastures)if(near(s.pts)){if((s.zaun??1.5)>0)k.woodFence(s.pts,s.zaun??1.5,height,true);k.horses(s.pts,s.pferde??3,height)}
    for(const s of shapes)if(s.type==='wasser'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,200)){k.waterArea(s.pts,s.level);fence(s.pts,s.pfahl==='gelb'?'yellow':'red',12,1)}
    // Weiße Pfähle an der Ausgrenze, rote bzw. gelbe am Wasser (etwa alle 10 bzw. 12 m)
    for(const o of outs)fence(o.pts,'white',10,0);
@@ -147,11 +171,17 @@ export function buildHoles(d,terrain){
    const css=n=>'#'+n.toString(16).padStart(6,'0'),x0=g.x-g.width/2,z0=g.z-g.depth/2;
    const poly=p=>{c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath()};
    c.fillStyle=css(col.rough);c.fillRect(x0,z0,g.width,g.depth);
+   // Pferdeweiden: hellere, etwas gelbliche Wiese
+   for(const s of pastures){poly(s.pts);c.fillStyle='#6a9a3e';c.fill()}
    // Rough fleckig, damit die Fläche nicht wie lackiert wirkt
    let r=h.nr*977;const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
    for(let i=0;i<g.width*g.depth/90;i++){c.fillStyle=rnd()<.5?'rgba(0,0,0,.05)':'rgba(255,255,200,.04)';c.beginPath();c.arc(x0+rnd()*g.width,z0+rnd()*g.depth,2+rnd()*7,0,7);c.fill()}
    const dir=Math.atan2(pin.z-tee.z,pin.x-tee.x);
-   for(const type of['fairway','abschlag','green','bunker','wasser'])for(const s of shapes){
+   // Schotterwege: hellgrau-beige mit Körnung, über Rough und Fairway
+   const drawPaths=()=>{for(const w of paths){c.save();c.lineCap=c.lineJoin='round';c.beginPath();w.pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));
+    c.lineWidth=w.w;c.strokeStyle='#b9ae95';c.stroke();c.lineWidth=w.w*.75;c.strokeStyle='#c9bfa6';c.stroke();
+    c.clip();for(let i=0;i<w.pts.length-1;i++){const a=w.pts[i],b=w.pts[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let k=0;k<L*w.w*2;k++){const t=rnd();c.fillStyle=rnd()<.5?'rgba(90,80,60,.25)':'rgba(255,255,240,.3)';c.fillRect(a[0]+(b[0]-a[0])*t+(rnd()-.5)*w.w,a[1]+(b[1]-a[1])*t+(rnd()-.5)*w.w,.15,.15)}}c.restore()}};
+   for(const type of['fairway','abschlag','green','bunker','wasser']){if(type==='abschlag')drawPaths();for(const s of shapes){
     if(s.type!==type||!inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,300))continue;
     poly(s.pts);c.fillStyle=css(col[KIND[type]]);c.fill();
     if(type==='fairway'||type==='green'){
@@ -163,10 +193,10 @@ export function buildHoles(d,terrain){
     }
     if(type==='green'){c.save();poly(s.pts);c.clip();c.lineWidth=1.6;c.strokeStyle='rgba(30,90,20,.22)';c.stroke();c.restore()} // Vorgrün
     if(type==='bunker'){c.lineWidth=.35;c.strokeStyle='rgba(120,90,40,.45)';c.stroke()}
-   }
+   }}
    if(!hasGreen){c.fillStyle=css(col.green);c.beginPath();c.arc(pin.x,pin.z,GREEN_R,0,7);c.fill()}
   }
   const teeArea=shapes.some(s=>s.type==='abschlag'&&inside(s.pts,tee.x,tee.z));
-  return{par:h.par,length:h.length,tee,pin,path,ground:g,height,surface,penalty,isOut,decorate,paint,teeArea};
+  return{par:h.par,length:h.length,tee,pin,path,ground:g,height,surface,penalty,isOut,decorate,paint,teeArea,ladyTee:lady};
  });
 }

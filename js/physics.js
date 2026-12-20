@@ -7,9 +7,9 @@ import {hole,theme,THEME} from './courses/index.js';
 
 // Rollbremse in m/s² auf der Erde. 'ref' ist der Boden, auf dem kalibriert wird (Flugweite bleibt gleich,
 // wenn sich das Fairway ändert): ein kurz gemähtes Fairway lässt den Ball weiter rollen als die Kalibrierung.
-export const BRAKE={green:3,tee:6,fairway:6,rough:14,sand:30,ref:6};
+export const BRAKE={green:3,tee:6,fairway:6,rough:14,sand:30,path:4,ref:6};
 // Anteil des Tempoverlusts beim Aufspringen (1 = voll); das feste Fairway schluckt weniger, der Ball rollt weiter
-export const SOAK={fairway:.7};
+export const SOAK={fairway:.7,path:.35}; // Schotter ist hart: der Ball springt hoch und verliert wenig Tempo
 
 // Einstellbare Weiten (siehe settings.js und calibrate): Faktor auf die Geschwindigkeit je Schlägername.
 export const tune={};

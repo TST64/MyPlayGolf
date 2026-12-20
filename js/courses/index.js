@@ -32,7 +32,7 @@ export const THEME={
  gravity:9.81,timeScale:1,wind:true,space:false,suit:false,
  sky:0x9fd8ee,fog:[120,320],far:600,
  hemi:[0xffffff,0x4a6b3a,.75],sun:[0xfff0d0,.6],
- colors:{water:0x5b6b45,sand:0xe8d28a,green:0x8fe06a,fairway:0x62b84a,rough:0x3f8a3c,tee:0x86d066},
+ colors:{water:0x5b6b45,sand:0xe8d28a,green:0x8fe06a,fairway:0x62b84a,rough:0x3f8a3c,tee:0x86d066,path:0xc9bfa6},
 };
 
 // Live-Bindings: Importierende Module sehen immer den aktuellen Platz und das aktuelle Loch.
@@ -46,7 +46,7 @@ export function loadCourse(id,i=0){
  holeIndex=Math.max(0,Math.min(course.holes.length-1,i));
  const h=course.holes[holeIndex],pick=k=>h[k]??course[k];
  const base={tee:h.tee,pin:h.pin,par:h.par??3,length:h.length,path:h.path??[h.tee,h.pin],ground:pick('ground'),height:pick('height'),
-  surface:pick('surface'),isOut:pick('isOut'),penalty:pick('penalty')??(()=>'red'),decorate:pick('decorate'),paint:pick('paint'),obstacles:[]};
+  surface:pick('surface'),isOut:pick('isOut'),penalty:pick('penalty')??(()=>'red'),ladyTee:h.ladyTee??null,decorate:pick('decorate'),paint:pick('paint'),obstacles:[]};
  // Abschlag: rechteckige Fläche in Richtung des ersten Wegstücks, farblich abgesetzt.
  const a=base.path[1],dx=a.x-h.tee.x,dz=a.z-h.tee.z,L=Math.hypot(dx,dz)||1,fx=dx/L,fz=dz/L;
  base.teeDir=Math.atan2(fx,-fz);

@@ -40,7 +40,7 @@ const $=id=>document.getElementById(id);
 // Spielmodule: Passen sie nicht zusammen, hat der Browser alte Fassungen zwischengespeichert.
 let M;
 try{
- M=await Promise.all(['scene.js','world/index.js','courses/index.js','courses/bremer.js','courses/real.js','physics.js','golfer.js','state.js','world/terrain.js'].map(f=>import('../js/'+f)));
+ M=await Promise.all(['scene.js','world/index.js','courses/index.js','courses/bremer.js','courses/real.js','physics.js','golfer.js','state.js','world/terrain.js','world/horses.js'].map(f=>import('../js/'+f)));
  if(!M[8].GROUND_IMAGE)throw new Error('alt');
 }catch(e){
  $('wait').hidden=false;
@@ -81,7 +81,7 @@ function toGame(ed,cur){
  const L=hp.slice(1).reduce((s,b,i)=>s+Math.hypot(b[0]-hp[i][0],b[1]-hp[i][1]),0),gc=local([(e0+e1)/2,(n0+n1)/2]);
  const all=ed.holes.flatMap(x=>x.shapes);
  const shapes=all.map(s=>{
-  const o={type:s.type,pts:s.pts.map(local)};for(const k of['tiefe','wellen','dh','plateau','rand','geschosse'])if(s[k]!=null)o[k]=s[k];
+  const o={type:s.type,pts:s.pts.map(local)};for(const k of['tiefe','wellen','dh','plateau','rand','geschosse','pfahl','farbe','aus','pferde','zaun'])if(s[k]!=null)o[k]=s[k];
   if(s.type==='wasser'){ // Spiegel: untere Höhen im Teich
    const xs=s.pts.map(p=>p[0]),ys=s.pts.map(p=>p[1]),v=[];
    for(let e=Math.floor(Math.min(...xs));e<=Math.max(...xs);e++)for(let n=Math.floor(Math.min(...ys));n<=Math.max(...ys);n++)
@@ -103,6 +103,9 @@ function toGame(ed,cur){
    ground:{x:gc[0],z:gc[1],width:Math.round(e1-e0),depth:Math.round(n1-n0)}}],
   shapes,trees,
   bridges:ed.holes.flatMap(x=>x.bruecken||[]).map(b=>({pts:b.pts.map(local),w:b.w,bogen:b.bogen})),
+  walls:ed.holes.flatMap(x=>x.waelle||[]).map(k=>({pts:k.pts.map(local),h:k.h,w:k.w})),
+  fences:ed.holes.flatMap(x=>x.zaeune||[]).map(k=>({pts:k.pts.map(local),h:k.h})),
+  paths:ed.holes.flatMap(x=>x.wege||[]).map(k=>({pts:k.pts.map(local),w:k.w})),
   bushes:[...ed.holes.flatMap(x=>(x.buesche||[]).map(b=>[b.e,b.n,b.h,b.d])),...ed.holes.flatMap(x=>(x.hecken||[]).flatMap(k=>hedgeBushes(k.pts,k.h,k.w)))]
    .filter(([e,n])=>inbox(e,n)).map(([e,n,hh,d])=>[...local([e,n]),hh,d]),
   formen:ed.holes.flatMap(x=>(x.formen||[]).map(f=>[...local([f.e,f.n]),f.r,f.dh]))};
@@ -200,6 +203,6 @@ function fly(dt){
  if(on.has('f'))orbit.dist=Math.max(3,orbit.dist/(1+1.2*dt*fast));
 }
 let last=performance.now();
-(function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,((now??last)-last)/1000);last=now??last;fly(dt);place();ren.render(scene,cam)})();
+(function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,((now??last)-last)/1000);last=now??last;fly(dt);M[9].updateHorses((now??0)/1000,dt);place();ren.render(scene,cam)})();
 </script>
 </body></html>

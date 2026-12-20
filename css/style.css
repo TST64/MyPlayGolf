@@ -169,3 +169,8 @@ html.lander :is(#ui,#info,#board,#cardBtn,#scorecard,#shot,#menuBtn,#menu){displ
 #lResult{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;background:#14161bf0;border:1px solid #ffffff30;border-radius:10px;padding:18px 20px;width:min(380px,calc(100% - 32px));text-align:center}
 #lResult h2{margin:0 0 8px}#lResult p{margin:4px 0}
 #lResult .row{display:flex;gap:8px;margin-top:12px}#lResult .row button{flex:1;min-height:48px}
+
+/* Damenabschlag nicht erreicht */
+#lady{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:italic bold clamp(48px,12vw,120px)/1 Georgia,"Times New Roman",serif;color:#ff7eb6;text-shadow:0 3px 0 #fff,0 6px 18px #0006;pointer-events:none;z-index:8}
+#lady.go{animation:lady 3.2s ease-out forwards}
+@keyframes lady{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-12deg)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(4deg)}30%{transform:translate(-50%,-50%) scale(1) rotate(-3deg)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) scale(1)}}

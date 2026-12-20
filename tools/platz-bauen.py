@@ -143,7 +143,7 @@ def main():
     out_shapes = []
     for s in shapes:
         o = {'type': s['type'], 'pts': [local(p) for p in s['pts']]}
-        o.update({k: s[k] for k in ('tiefe', 'wellen', 'dh', 'plateau', 'rand', 'geschosse', 'pfahl') if k in s})
+        o.update({k: s[k] for k in ('tiefe', 'wellen', 'dh', 'plateau', 'rand', 'geschosse', 'pfahl', 'farbe', 'aus', 'pferde', 'zaun') if k in s})
         if s['type'] == 'wasser':
             pe0, pn1 = math.floor(min(p[0] for p in s['pts'])), math.ceil(max(p[1] for p in s['pts']))
             w = math.ceil(max(p[0] for p in s['pts'])) - pe0 + 1
@@ -192,6 +192,13 @@ def main():
         # Steinbrücken: Linie, Breite und Bogenhöhe
         'bridges': [{'pts': [local(p) for p in b['pts']], 'w': b.get('w', 3), 'bogen': b.get('bogen', 1.5)}
                     for hh in course['holes'] for b in hh.get('bruecken', [])],
+        # Erdwälle (Höhe, Breite am Fuß), Holzzäune (Höhe) und Schotterwege (Breite)
+        'walls': [{'pts': [local(p) for p in k['pts']], 'h': k.get('h', 1.5), 'w': k.get('w', 6)}
+                  for hh in course['holes'] for k in hh.get('waelle', [])],
+        'fences': [{'pts': [local(p) for p in k['pts']], 'h': k.get('h', 1.6)}
+                   for hh in course['holes'] for k in hh.get('zaeune', [])],
+        'paths': [{'pts': [local(p) for p in k['pts']], 'w': k.get('w', 2.5)}
+                  for hh in course['holes'] for k in hh.get('wege', [])],
         # Kuppen und Mulden aus dem Editor: [x, z, Radius, Höhe]
         'formen': [local((f['e'], f['n'])) + [f['r'], f['dh']] for h in course['holes'] for f in h.get('formen', [])],
     }

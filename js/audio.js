@@ -38,3 +38,11 @@ function chirp(){
  const f=2200+Math.random()*1600,n=2+Math.floor(Math.random()*3);
  for(let i=0;i<n;i++){const d=i*.16+Math.random()*.04;tone(f*(1+Math.random()*.15),f*(.75+Math.random()*.2),.09,.035,d)}
 }
+
+// „Damenhafte“ Melodie für den nicht erreichten Damenabschlag: ein kleines Spieluhr-Walzerchen
+export function ladyTune(){
+ if(!ac||S.pad)return;
+ const N={C5:523,E5:659,G5:784,A5:880,C6:1047,B5:988,D6:1175,F5:698};
+ const seq=[['C5',.0],['E5',.18],['G5',.36],['C6',.6],['B5',.84],['A5',1.02],['G5',1.26],['E5',1.5],['F5',1.68],['D6',1.86],['C6',2.2]];
+ for(const [n,t] of seq)tone(N[n],N[n]*.995,.32,.16,t);
+}
