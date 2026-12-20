@@ -50,8 +50,14 @@ function addFade(x,z,r,parts){
  fades.push(f);
 }
 export const bird=new THREE.Group();
-export const flag=new THREE.Group();
-const cg=new THREE.PlaneGeometry(2.4,1.4,24,8);cg.translate(1.2,0,0);const rest=cg.attributes.position.array.slice();
+// Fahnenstock: pin steht am Loch (2,2 m hoch wie ein echter Flaggenstock, etwa Spielergröße) und wird aus der
+// Ferne größer gezeichnet, damit man ihn sieht (main.js). flag ist das Tuch oben, dreht sich mit dem Wind.
+export const pin=new THREE.Group(),flag=new THREE.Group();
+export const PIN_H=2.2;
+// Tuch: 2,4 × 1,4 Einheiten, mit 0,25 skaliert gut 60 × 35 cm. Je Loch neu gebaut, weil world/index.js beim
+// Lochwechsel alle Geometrien freigibt.
+let cg=null,rest=null;
+function makeCloth(){cg=new THREE.PlaneGeometry(2.4,1.4,24,8);cg.translate(1.2,0,0);rest=cg.attributes.position.array.slice();return cg}
 
 let obstacles=[],theme=null;
 const flat=m=>{m.castShadow=false;return m};
@@ -217,7 +223,7 @@ function space(hole,rng){
 export function buildScenery(hole,th,rng){
  // Reste eines vorher gebauten Lochs vergessen (world/index.js entfernt sie aus der Szene)
  for(const f of fades)if(f.hidden)f.set(false);
- trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();meteor=null;
+ trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();pin.clear();meteor=null;
  obstacles=hole.obstacles;theme=th;
  hole.decorate.call(hole,{...kit,rng});
  teeMarkers(hole);
@@ -237,10 +243,12 @@ export function buildScenery(hole,th,rng){
  // Loch, Fahnenstange und Fahne
  const {x,z}=hole.pin,y=hole.height(x,z);
  flat(mesh(new THREE.CircleGeometry(.35,12),0x111111,x,y+.03,z)).rotation.x=-Math.PI/2;
- mesh(new THREE.CylinderGeometry(.1,.1,7,5),0xffffff,x,y+3.5,z);
- flag.position.set(x,y+6.3,z);scene.add(flag);
- const cloth=mesh(cg,0xe8503a,0,0,0);cloth.material.side=THREE.DoubleSide;flag.add(cloth);
+ pin.clear();pin.position.set(x,y,z);pin.scale.setScalar(1);scene.add(pin);
+ const pole=mesh(new THREE.CylinderGeometry(.022,.022,PIN_H,8),0xffffff,0,PIN_H/2,0);pin.add(pole);
+ for(let i=0;i<4;i++){const r=mesh(new THREE.CylinderGeometry(.024,.024,.25,8),0xe8503a,0,.3+i*.5,0);pin.add(r)} // rote Ringe am Stock
+ flag.position.set(0,PIN_H-.2,0);flag.scale.setScalar(.25);pin.add(flag);
+ const cloth=mesh(makeCloth(),0xe8503a,0,0,0);cloth.material.side=THREE.DoubleSide;cloth.frustumCulled=false;flag.add(cloth);
 }
 
 // Pro Bild: Fahne im Wind flattern lassen. Ohne Wind (Mond) hängt sie still am Querstab.
-export function wave(t){const q=cg.attributes.position,still=!theme||theme.space;for(let i=0;i<q.count;i++){const x=rest[i*3];q.setZ(i,still?0:Math.sin(x*3.2-t*(4+wind.v))*.11*x);q.setY(i,rest[i*3+1]-(still?0:x*x*.06*(1-wind.v/8)))}q.needsUpdate=true;cg.computeVertexNormals()}
+export function wave(t){if(!cg)return;const q=cg.attributes.position,still=!theme||theme.space;for(let i=0;i<q.count;i++){const x=rest[i*3];q.setZ(i,still?0:Math.sin(x*3.2-t*(4+wind.v))*.11*x);q.setY(i,rest[i*3+1]-(still?0:x*x*.06*(1-wind.v/8)))}q.needsUpdate=true;cg.computeVertexNormals()}

@@ -6,7 +6,7 @@ import {scene,cam,ren,mesh,followSun} from './scene.js';
 import {hole,COURSES} from './courses/index.js';
 import {wind,gust} from './wind.js';
 import {buildWorld} from './world/index.js';
-import {trees,fades,clouds,bird,wings,flag,wave,SWAY,meteorTick} from './world/scenery.js';
+import {trees,fades,clouds,bird,wings,flag,pin,wave,SWAY,meteorTick} from './world/scenery.js';
 import {updateGolfer} from './golfer.js';
 import {updateDeer} from './world/deer.js';
 import {tick,trace} from './game.js';
@@ -69,6 +69,8 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  const cy=Math.atan2(-fz,fx);let d=wa+Math.sin(sec*2)*.08-cy;d=Math.atan2(Math.sin(d),Math.cos(d));
  const base=Math.round(d/Math.PI)*Math.PI;let e=d-base;if(Math.abs(e)<.7)e=(e<0?-1:1)*.7;
  flag.rotation.y=cy+base+e;wave(sec);
+ // Fahnenstock aus der Ferne größer zeichnen (ab 40 m), damit man das Ziel sieht; nah in echter Größe
+ pin.scale.setScalar(Math.max(1,Math.hypot(pin.position.x-cam.position.x,pin.position.z-cam.position.z)/40));
  // Wolken ziehen mit dem Wind und kommen auf der anderen Seite des Lochs wieder herein
  const {x:gx,z:gz,depth:gd}=hole.ground,wrap=(v,c,h)=>c-h+(((v-c+h)%(2*h))+2*h)%(2*h);
  for(const c of clouds){c.position.x=wrap(c.position.x+wind.x*dt*.4,gx,170);c.position.z=wrap(c.position.z+wind.z*dt*.4,gz,gd/2+40)}
