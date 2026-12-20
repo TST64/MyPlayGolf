@@ -17,6 +17,13 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1
 body{display:grid;grid-template-columns:250px 1fr 290px;grid-template-rows:auto 1fr auto;overflow:hidden}
 #top{grid-row:1;grid-column:1/4;display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
 #top h1{font-size:14px;margin:0;white-space:nowrap}
+#platzSel{font-weight:600;max-width:200px}
+#platz{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:15}
+#platz[hidden]{display:none}
+#platz>div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 20px;width:min(520px,92vw)}
+#platz label{display:block;margin:10px 0 4px;color:var(--mut)}
+#platz input,#platz textarea{width:100%;box-sizing:border-box;font:inherit}
+#platz textarea{height:70px;resize:vertical}
 #top .sep{flex:1}
 #toolbar{grid-row:2;grid-column:1;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:8px;display:grid;gap:8px;align-content:start}
 #map{grid-row:2;grid-column:2;width:100%;height:100%;display:block;cursor:grab;touch-action:none;min-width:0}
@@ -91,7 +98,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
 </style>
 </head><body>
 <header id="top">
- <h1 title="Platz-Editor">Bremer Schweiz</h1>
+ <select id="platzSel" title="Platz wählen"></select><button id="platzBtn" title="Name und Beschreibung des Platzes">Platz …</button>
  <div id="holes" title="Loch wählen (Bild↑ / Bild↓)"></div>
  <div id="info"></div>
  <span class="sep"></span>
@@ -118,8 +125,14 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
 </aside>
 <div id="status"><span id="pos">Lade Daten …</span><span id="note">Änderungen werden zusätzlich automatisch im Browser gesichert.</span></div>
 <div id="birdieBox" hidden><div class="bar">Birdie-Book <span><button id="bbBig" title="Groß zeigen">⤢</button> <button id="bbClose" title="Schließen">✕</button></span></div><img id="birdie" alt="Bahnskizze aus dem Birdie-Book"></div>
+<div id="platz" hidden><div><h2 style="font-size:14px">Platz</h2>
+ <label for="pName">Name (so erscheint er im Spiel)</label><input id="pName" maxlength="40">
+ <label for="pDesc">Beschreibung für die Platzwahl im Spiel</label><textarea id="pDesc" maxlength="300"></textarea>
+ <p style="color:var(--mut)">Ordner: <code id="pDir"></code></p>
+ <div class="row" style="justify-content:flex-end"><button id="pClose">Fertig</button></div>
+</div></div>
 <div id="pub" hidden><div><h2 style="font-size:14px">Im Spiel veröffentlichen</h2>
- <p>Speichert den Platz in den Projektordner (geodaten/bremer-schweiz/bremer-schweiz-bahnen.json, die alte Datei bleibt als .bak) und baut daraus die Spieldaten. Das dauert ein paar Sekunden.</p>
+ <p>Baut aus den Bahnen die Spieldaten und schreibt sie in den Projektordner: <code id="pubOut"></code>. Die Platzdatei landet in <code id="pubSrc"></code> (die vorige bleibt als .bak).</p>
  <p>Danach zeigt das Spiel hier auf dem Rechner (http://localhost:8080/) nach dem Neuladen den neuen Platz. Damit er auch auf GitHub Pages erscheint, die geänderten Dateien in <code>js/courses/data/</code> committen und pushen.</p>
  <div id="pubLog"></div>
  <div class="row" style="justify-content:flex-end;gap:8px"><button id="pubClose">Schließen</button><button id="pubGo" class="on">Veröffentlichen</button></div>
@@ -147,10 +160,13 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
 <div id="err" hidden></div>
 <script type="module">
 import {smooth,DEFAULTS,LEVELS} from '../js/courses/real.js';
-const BASE='../geodaten/bremer-schweiz/editor/';
-const KEY='platzEditor.bremerSchweiz';
-// Scorecard GC Bremer Schweiz: Par und Längen in Metern (Herren weiß, Damen rot)
-const SC={par:[4,5,3,4,4,5,4,4,3,4,3,4,4,3,5,4,4,4],
+import {geo,build} from './platz-bau.js';
+// Welcher Platz: ?platz=<ordner unter geodaten/>, ohne Angabe die Bremer Schweiz
+const PLATZ=new URLSearchParams(location.search).get('platz')||'bremer-schweiz',BREMER=PLATZ==='bremer-schweiz';
+const BASE=`../geodaten/${PLATZ}/editor/`;
+const KEY=BREMER?'platzEditor.bremerSchweiz':'platzEditor.'+PLATZ;
+// Scorecard GC Bremer Schweiz: Par und Längen in Metern (Herren weiß, Damen rot); andere Plätze haben keine
+const SC=!BREMER?null:{par:[4,5,3,4,4,5,4,4,3,4,3,4,4,3,5,4,4,4],
  weiss:[348,508,130,386,339,466,367,270,150,260,168,299,373,174,523,364,288,325],
  rot:[290,424,112,332,286,396,310,222,126,217,149,250,312,152,443,318,236,251]};
 const TYPES={
@@ -197,8 +213,8 @@ const tileSet=new Set(meta.tiles),tileCache=new Map();
 function heightAt(e,n){const c=Math.floor(e-meta.e0),r=Math.floor(meta.n0+meta.size-n);if(c<0||r<0||c>=meta.size||r>=meta.size)return null;return dgm[r*meta.size+c]/100}
 
 // ---------- Platzdaten ----------
-const blank=()=>({format:'schwungloch-platz-1',name:'Bremer Schweiz',crs:'EPSG:25832',quelle:meta.quelle,
- holes:SC.par.map((par,i)=>({nr:i+1,par,length:SC.weiss[i],path:[],shapes:[],baeume:[],weg:[]}))});
+const blank=()=>({format:'schwungloch-platz-1',name:BREMER?'Bremer Schweiz':meta.name||PLATZ,crs:meta.crs,quelle:meta.quelle,
+ holes:Array.from({length:18},(_,i)=>({nr:i+1,par:SC?SC.par[i]:4,length:SC?SC.weiss[i]:0,path:[],shapes:[],baeume:[],weg:[]}))});
 // Bäume je Loch: baeume = [{e,n,size}] gesetzt, weg = [[e,n,r]] herausgenommene erkannte Bäume
 // formen = [{e,n,r,dh}] Kuppen (dh>0) und Mulden (dh<0); wellen = Bodenwellen der Bahn (m)
 // buesche = [{e,n,h,d}], hecken = [{pts:[[e,n],…],h,w}] (Höhe, Durchmesser bzw. Breite in m)
@@ -214,14 +230,14 @@ const snapshot=()=>{undoStack.push(JSON.stringify(course));if(undoStack.length>2
 function touched(){try{localStorage[KEY]=JSON.stringify(course)}catch(e){}dirty=true;draw();sendPreview()}
 function changed(){touched();panel()}
 // 3D-Vorschau (tools/platz-vorschau.html, im Editor oder eigenem Fenster) bekommt Platz und Loch über diesen Kanal
-const bc=new BroadcastChannel('platz-editor');let bcT=0;
+const bc=new BroadcastChannel('platz-editor:'+PLATZ);let bcT=0;
 function sendPreview(){clearTimeout(bcT);bcT=setTimeout(()=>bc.postMessage({t:'platz',course,cur}),250)}
 bc.onmessage=e=>{if(e.data?.t==='hallo')bc.postMessage({t:'platz',course,cur});if(e.data?.t==='karte'&&!$('preview').hidden)togglePreview()};
 const r1=v=>Math.round(v*10)/10;
 
 // ---------- Ansicht ----------
 let W=0,Hh=0,dpr=1;
-const view={e:473080,n:5895440,s:.5}; // Mitte des Platzes, Pixel je Meter
+const view=BREMER?{e:473080,n:5895440,s:.5}:{e:meta.e0+meta.size/2,n:meta.n0+meta.size/2,s:.5}; // Mitte des Platzes, Pixel je Meter
 const toS=(e,n)=>[(e-view.e)*view.s+W/2,(view.n-n)*view.s+Hh/2];
 const toW=(x,y)=>[view.e+(x-W/2)/view.s,view.n-(y-Hh/2)/view.s];
 function resize(){const r=cv.getBoundingClientRect();dpr=devicePixelRatio||1;W=r.width;Hh=r.height;cv.width=W*dpr;cv.height=Hh*dpr;draw()}
@@ -433,9 +449,10 @@ cv.addEventListener('wheel',e=>{
  view.e=we-(e.offsetX-W/2)/view.s;view.n=wn+(e.offsetY-Hh/2)/view.s;draw();
 },{passive:false});
 addEventListener('keydown',e=>{
- if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+ if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
  const k=e.key.toLowerCase();
  if(!$('pub').hidden){if(e.key==='Escape'&&!publishing)$('pub').hidden=true;return}
+ if(!$('platz').hidden){if(e.key==='Escape')$('pClose').click();return}
  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();return undo()}
  if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();return save()}
  if(e.key==='Enter')return finish();
@@ -612,19 +629,21 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
 function setMode(m){mode=m;draft=[];if(m!=='select')sel=null;cv.classList.toggle('draw',m!=='select');panel();draw()}
 function pick(i){cur=i;sel=null;draft=[];panel();fitHole();sendPreview()}
 // 3D-Vorschau im Kartenbereich ein- und ausblenden oder in eigenem Fenster öffnen
-const PV='platz-vorschau.html';
+const PV='platz-vorschau.html?platz='+encodeURIComponent(PLATZ);
 function togglePreview(){const f=$('preview'),show=f.hidden;if(show&&!f.src)f.src=PV;f.hidden=!show;$('pvBtn').classList.toggle('on',show);$('pvBtn').textContent=show?'Zurück zur Karte':'Vorschau zeigen';
  if(show){sendPreview();f.focus();setTimeout(()=>f.contentWindow?.focus(),50)}else{$('pvBtn').blur();cv.focus?.()}}
-$('pvBtn').onclick=togglePreview;$('pvWin').onclick=()=>open(PV,'platzVorschau','width=1100,height=750');
+$('pvBtn').onclick=togglePreview;$('pvWin').onclick=()=>open(PV,'platzVorschau-'+PLATZ,'width=1100,height=750');
 function panel(){
  $('holes').replaceChildren(...course.holes.map((h,i)=>{const b=document.createElement('button');b.textContent=h.nr;
   const has=h.path.length>1,gr=h.shapes.some(s=>s.type==='green');b.className=(i===cur?'on ':'')+(has&&gr?'done':has||h.shapes.length?'part':'');
   b.title=`Loch ${h.nr}, Par ${h.par}`;b.onclick=()=>pick(i);return b}));
  const h=H(),L=len(h.path),hasL=h.path.length>1;
- $('info').innerHTML=`<b>Loch ${h.nr}</b><span>Par ${h.par} · ${SC.weiss[cur]} m weiß, ${SC.rot[cur]} m rot</span>`+
-  (hasL?`<span>Linie ${Math.round(L)} m <span class="diff">(${L>=SC.weiss[cur]?'+':'−'}${Math.abs(Math.round(L-SC.weiss[cur]))})</span></span>`:'<span class="diff">keine Bahnlinie</span>')+
+ $('info').innerHTML=`<b>Loch ${h.nr}</b>`+(SC?`<span>Par ${h.par} · ${SC.weiss[cur]} m weiß, ${SC.rot[cur]} m rot</span>`
+   :`<span>Par <select id="hpar">${[3,4,5,6].map(p=>`<option${p===h.par?' selected':''}>${p}</option>`).join('')}</select></span>`)+
+  (hasL?`<span>Linie ${Math.round(L)} m`+(SC?` <span class="diff">(${L>=SC.weiss[cur]?'+':'−'}${Math.abs(Math.round(L-SC.weiss[cur]))})</span>`:'')+'</span>':'<span class="diff">keine Bahnlinie</span>')+
   `<span>Bodenwellen ${levelSelect('wellen',h.wellen??DEFAULTS.wellen,'hw')}</span>`;
  $('hw').onfocus=snapshot;$('hw').onchange=()=>{H().wellen=+$('hw').value;changed()};
+ if($('hpar')){$('hpar').onfocus=snapshot;$('hpar').onchange=()=>{H().par=+$('hpar').value;changed()}}
  props();
  const byId=Object.fromEntries(MODES.map(x=>[x[0],x]));
  $('tools').replaceChildren(...GROUPS.map(([title,ids])=>{
@@ -731,12 +750,12 @@ async function save(){
  const text=JSON.stringify({...course,gespeichert:new Date().toISOString()},null,1);
  try{
   if(window.showSaveFilePicker){
-   handle??=await showSaveFilePicker({suggestedName:'bremer-schweiz-bahnen.json',types:[{description:'Platzdaten',accept:{'application/json':['.json']}}]});
+   handle??=await showSaveFilePicker({suggestedName:PLATZ+'-bahnen.json',types:[{description:'Platzdaten',accept:{'application/json':['.json']}}]});
    const w=await handle.createWritable();await w.write(text);await w.close();dirty=false;return note(`Gespeichert in ${handle.name}. Strg+S speichert erneut dorthin.`);
   }
  }catch(e){if(e.name==='AbortError')return;handle=null}
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download='bremer-schweiz-bahnen.json';a.click();
- dirty=false;note('Als Download gespeichert: bremer-schweiz-bahnen.json');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=PLATZ+'-bahnen.json';a.click();
+ dirty=false;note(`Als Download gespeichert: ${PLATZ}-bahnen.json`);
 }
 $('save').onclick=save;
 $('open').onclick=()=>$('file').click();
@@ -750,7 +769,10 @@ $('undo').onclick=undo;
 
 // ---------- Im Spiel veröffentlichen (über tools/server.py) ----------
 let publishing=false;
+$('pubOut').textContent=`js/courses/data/${PLATZ}.json, ${PLATZ}-hoehen.bin`;$('pubSrc').textContent=`geodaten/${PLATZ}/${PLATZ}-bahnen.json`;
 $('pubBtn').onclick=()=>{if(!publishing)$('pubLog').textContent='';$('pub').hidden=false};
+const G=geo(meta,dgm,found);
+function base64(u8){let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s)}
 $('pubClose').onclick=()=>{if(!publishing)$('pub').hidden=true};
 $('pubGo').onclick=async()=>{
  if(publishing)return;
@@ -758,24 +780,46 @@ $('pubGo').onclick=async()=>{
  publishing=true;$('pubGo').disabled=$('pubClose').disabled=true;
  $('pubLog').textContent='Baue den Platz …';
  try{
+  await new Promise(r=>setTimeout(r,30)); // Text zeigen, bevor gerechnet wird
+  const bahnen={...course,gespeichert:new Date().toISOString()},{data,hoehen,log}=build(bahnen,G,PLATZ);
+  $('pubLog').textContent=log+'\nSchreibe die Dateien …';
   const r=await fetch('/api/veroeffentlichen',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({course:{...course,gespeichert:new Date().toISOString()}})});
+   body:JSON.stringify({platz:PLATZ,bahnen,daten:data,hoehen:base64(new Uint8Array(hoehen.buffer))})});
   if([404,405,501].includes(r.status))throw new Error('server');
   const j=await r.json();
-  $('pubLog').textContent=j.log+(j.ok?'\n\nFertig. Im Spiel neu laden. Für GitHub Pages noch js/courses/data/ committen und pushen.':'');
+  $('pubLog').textContent=log+'\n'+j.log+(j.ok?'\n\nFertig. Im Spiel neu laden. Für GitHub Pages noch js/courses/data/ committen und pushen.':'');
   if(j.ok){dirty=false;note('Veröffentlicht. Für GitHub noch committen und pushen.')}
  }catch(e){
   $('pubLog').textContent=e.message==='server'
    ?'Dieser Webserver kann nicht veröffentlichen. Bitte den Editor mit einem Doppelklick auf „Platz-Editor.cmd“ im Projektordner starten.'
-   :'Keine Antwort vom Server: '+e.message;
+   :e.message.startsWith('Keine Bahn')?e.message:'Fehler: '+e.message;
  }
  publishing=false;$('pubGo').disabled=$('pubClose').disabled=false;
 };
 $('pub').onclick=e=>{if(e.target===$('pub')&&!publishing)$('pub').hidden=true};
 addEventListener('beforeunload',e=>{if(dirty){e.preventDefault()}});
 
+// ---------- Platz wählen, Name und Beschreibung ----------
+{
+ const ps=$('platzSel'),opt=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o};
+ ps.replaceChildren(opt(PLATZ,course.name||PLATZ));
+ // Die Liste der Plätze (Ordner unter geodaten/ mit aufbereiteten Daten) kennt nur tools/server.py
+ fetch('/api/plaetze').then(r=>r.ok?r.json():[]).then(list=>{
+  if(!list.some(p=>p.ordner===PLATZ))list.push({ordner:PLATZ,name:course.name||PLATZ});
+  ps.replaceChildren(...list.map(p=>opt(p.ordner,p.ordner===PLATZ?course.name||p.name:p.name)));ps.value=PLATZ;
+ }).catch(()=>{});
+ ps.onchange=()=>{location.search='?platz='+encodeURIComponent(ps.value)};
+ $('platzBtn').onclick=()=>{$('pName').value=course.name||'';$('pDesc').value=course.beschreibung||'';$('pDir').textContent=`geodaten/${PLATZ}/`;$('platz').hidden=false;$('pName').focus()};
+ const close=()=>{
+  const n=$('pName').value.trim()||course.name,d=$('pDesc').value.trim();
+  if(n!==course.name||d!==(course.beschreibung||'')){snapshot();course.name=n;if(d)course.beschreibung=d;else delete course.beschreibung;changed();ps.selectedOptions[0].textContent=n}
+  $('platz').hidden=true;
+ };
+ $('pClose').onclick=close;$('platz').onclick=e=>{if(e.target===$('platz'))close()};
+}
+
 resize();panel();
-if(H().path.length)fitHole();else{view.s=Math.min(W/1750,Hh/1350);draw()}
+if(H().path.length)fitHole();else{view.s=BREMER?Math.min(W/1750,Hh/1350):Math.min(W,Hh)/meta.size;draw()}
 $('pos').textContent='Bereit. Loch wählen, Werkzeug wählen, auf dem Luftbild klicken.';
 </script>
 </body></html>

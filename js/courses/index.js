@@ -15,17 +15,18 @@
 //     penalty(x,z)            optional: Pfahlfarbe am Wasser, 'red' (Standard) oder 'yellow'
 //     decorate(kit)           stellt Bäume, Wasser, Pfähle usw. auf (kit: siehe world/scenery.js)
 //     paint(ctx,colors)       optional: malt das Bodenbild in Weltkoordinaten (Meter), statt Dreiecke einzufärben
-//   prepare()                 optional: lädt Daten nach (async), bevor der Platz gebaut wird (siehe bremer.js)
+//   prepare()                 optional: lädt Daten nach (async), bevor der Platz gebaut wird (siehe echt.js)
 // Was in allen Löchern gleich ist (z. B. height bei einem Ein-Loch-Platz), darf auch direkt am Platz
 // stehen; loadCourse() ergänzt die Löcher damit. Löcher mit dem Baukasten: siehe builder.js.
 // Spielrichtung ist -z, Abschlag üblicherweise bei (0,0).
 import testplatz from './testplatz.js';
 import neunloch from './neunloch.js';
 import mond from './mond.js';
-import bremer from './bremer.js';
+import {echterPlatz} from './echt.js';
+import PLAETZE from './data/plaetze.js';
 import {project,pathLength} from './builder.js';
 
-export const COURSES=[testplatz,neunloch,bremer,mond];
+export const COURSES=[testplatz,neunloch,...PLAETZE.map(echterPlatz),mond];
 
 // Erde: Schwerkraft, Himmel, Nebel, Sichtweite, Wind, Farben des Bodens, Golfer im Hemd.
 export const THEME={

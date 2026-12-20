@@ -171,10 +171,10 @@ Dann http://localhost:8080 öffnen.
 | `js/courses/testplatz.js` | Übungsloch, von Hand gebaut |
 | `js/courses/neunloch.js` | Testplatz mit 9 Löchern |
 | `js/courses/mond.js` | Mondbasis mit eigenem Thema (Schwerkraft, Farben, Himmel) |
-| `js/courses/bremer.js` | Echter Platz Bremer Schweiz: lädt Bahnen, Gelände und Bäume aus `js/courses/data/` |
+| `js/courses/echt.js` | Echte Plätze (z. B. Bremer Schweiz): lädt Bahnen, Gelände und Bäume aus `js/courses/data/`; welche es gibt, steht in `data/plaetze.js` |
 | `js/world/buildings.js` | Gebäude mit Walmdach, Terrasse mit Sitzgruppen, Steinbrücke (für echte Plätze) |
 | `js/courses/real.js` | Löcher echter Plätze bauen: geglättete Flächen, Bodenbild, Boden- und Grünwellen, Bunkertiefe, Kuppen und Mulden, Hügel und Täler (auch für die Vorschau) |
-| `tools/` | Geodaten laden, Platz-Editor mit 3D-Vorschau, Platz aus Editor-Datei und Geodaten bauen |
+| `tools/` | Geodaten laden und aufbereiten, Platz-Editor mit 3D-Vorschau, Spieldaten bauen (`platz-bau.js`), lokaler Server |
 | `js/ui/screens.js` | Startbildschirm, Platzwahl, Lobby mit QR-Code, Beitreten, Warteraum |
 | `js/ui/menu.js` | Spielmenü: weiterspielen, Runde neu starten, Spiel beenden |
 | `js/world/index.js` | Welt für ein Loch aufbauen, beim Wechsel die alte entfernen |
@@ -253,13 +253,14 @@ Server und öffnet den Editor im Browser. Das Fenster bleibt offen, solange der 
    „Bunker erkennen“ (Z): ein Klick mitten in einen Bunker auf dem Luftbild trägt seinen Umriss ein (heller Sand gegen grünes Gras).
    Die Flächenränder werden im Spiel geglättet. „Vorschau zeigen“ (P) baut das Loch in 3D wie im Spiel und rechnet bei
    jeder Änderung neu; mit Umschalt+Klick lässt sich dort ein Putt zur Fahne testen.
-   „Speichern“ schreibt `bremer-schweiz-bahnen.json`; die Datei gehört nach `geodaten/bremer-schweiz/`.
-4. „Im Spiel veröffentlichen“ (oben im Editor, nur über `Platz-Editor.cmd` bzw. `tools/server.py`) erledigt Schritt 5
-   ohne Kommandozeile: Der Server speichert die Datei nach `geodaten/bremer-schweiz/bremer-schweiz-bahnen.json` (die
-   vorige bleibt als `.bak`), ruft `platz-bauen.py` auf und zeigt das Protokoll. Das Spiel unter http://localhost:8080/
-   hat den Platz nach dem Neuladen; für GitHub Pages die Dateien in `js/courses/data/` selbst committen und pushen.
-   Der Server nimmt das nur vom eigenen Rechner an.
-5. `python tools/platz-bauen.py` baut daraus `js/courses/data/bremer-schweiz.json` (Bahnen, Flächen, Bäume) und
-   `bremer-schweiz-hoehen.bin` (Gelände, 2-m-Raster). Übernommen werden alle Löcher mit Bahnlinie. Bäume kommen aus
-   dem Laserscan (Oberfläche minus Gelände), Nadelbäume erkennt das Skript am Luftbild aus dem März. Dazu kommen die
-   im Editor gesetzten Bäume; an ihren dicken Stämmen prallt der Ball ab.
+   „Speichern“ schreibt `<platz>-bahnen.json` als Sicherung oder zum Weitergeben.
+   Oben links wählt man den Platz (jeder Ordner unter `geodaten/` mit aufbereiteten Daten in `editor/`), „Platz …“
+   setzt Name und Beschreibung für die Platzwahl im Spiel. Plätze ohne Scorecard bekommen Par je Loch oben in der Leiste.
+4. „Im Spiel veröffentlichen“ baut aus den Bahnen die Spieldaten (`tools/platz-bau.js`, dieselben Regeln wie die
+   3D-Vorschau) und lässt den Server sie schreiben: `js/courses/data/<platz>.json` (Bahnen, Flächen, Bäume),
+   `<platz>-hoehen.bin` (Gelände, 2-m-Raster) und den Eintrag in `js/courses/data/plaetze.js` (Name, Beschreibung).
+   Die Platzdatei landet in `geodaten/<platz>/<platz>-bahnen.json`, die vorige bleibt als `.bak`. Übernommen werden alle
+   Löcher mit Bahnlinie. Bäume kommen aus dem Laserscan (`baumkronen.json`, Nadelbäume am Luftbild aus dem März
+   erkannt) und aus dem Editor; an den dicken Stämmen gesetzter Bäume prallt der Ball ab. Das Spiel unter
+   http://localhost:8080/ hat den Platz nach dem Neuladen; für GitHub Pages die Dateien in `js/courses/data/` selbst
+   committen und pushen. Der Server nimmt das nur vom eigenen Rechner an.

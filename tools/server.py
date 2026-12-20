@@ -5,46 +5,99 @@ Wie "python -m http.server 8080", sagt dem Browser aber, dass er nichts zwischen
 Sonst mischt er nach Änderungen alte und neue Dateien (die Vorschau zeigt dann zum Beispiel
 ausgefranste statt geglättete Flächen).
 
-Zusätzlich nimmt der Server vom Platz-Editor den Knopf "Im Spiel veröffentlichen" an
-(POST /api/veroeffentlichen, nur vom eigenen Rechner): Er speichert die Platzdatei nach
-geodaten/bremer-schweiz/bremer-schweiz-bahnen.json (die alte bleibt als .bak) und führt
-tools/platz-bauen.py aus. Committen und pushen bleibt Handarbeit.
+Zusätzlich bedient der Server den Platz-Editor (nur vom eigenen Rechner):
+  GET  /api/plaetze           Plätze mit aufbereiteten Geodaten (Ordner unter geodaten/ mit editor/meta.json)
+  POST /api/veroeffentlichen  "Im Spiel veröffentlichen": Der Editor baut die Spieldaten selbst (tools/platz-bau.js),
+                              der Server schreibt sie nach js/courses/data/<platz>.json und <platz>-hoehen.bin,
+                              trägt den Platz in js/courses/data/plaetze.js ein und legt die Platzdatei unter
+                              geodaten/<platz>/<platz>-bahnen.json ab (die vorige bleibt als .bak).
+Committen und pushen bleibt Handarbeit.
 
 Aufruf im Projektordner:  python tools/server.py [port] [--editor]
   --editor  öffnet den Platz-Editor im Browser (läuft der Server schon, nur das)
 """
+import base64
+import glob
 import http.server
 import json
 import os
-import shutil
-import subprocess
+import re
 import sys
 import threading
 import webbrowser
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-BAHNEN = os.path.join('geodaten', 'bremer-schweiz', 'bremer-schweiz-bahnen.json')
+DATA = os.path.join('js', 'courses', 'data')
+REGISTRY = os.path.join(DATA, 'plaetze.js')
+PLATZ_RE = re.compile(r'^[a-z0-9][a-z0-9-]{0,40}$')
 LOCK = threading.Lock()
 
 
-def veroeffentlichen(course):
-    """Speichert die Platzdatei und baut daraus die Spieldaten. Gibt (ok, Protokoll) zurück."""
-    if not isinstance(course, dict) or course.get('format') != 'schwungloch-platz-1' or len(course.get('holes') or []) != 18:
-        return False, 'Das ist keine Platzdatei des Editors (Format schwungloch-platz-1 mit 18 Bahnen).'
-    os.makedirs(os.path.dirname(BAHNEN), exist_ok=True)
-    if os.path.exists(BAHNEN):
-        shutil.copyfile(BAHNEN, BAHNEN + '.bak')
-    tmp = BAHNEN + '.neu'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(course, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, BAHNEN)
-    r = subprocess.run([sys.executable, os.path.join('tools', 'platz-bauen.py'), BAHNEN],
-                       capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900,
-                       env=dict(os.environ, PYTHONIOENCODING='utf-8'))
-    log = f'Gespeichert: {BAHNEN}\n' + (r.stdout + r.stderr).strip()
-    if r.returncode:
-        return False, log + '\nBauen fehlgeschlagen, die Spieldaten sind unverändert.'
-    return True, log
+def write(path, data, mode='w'):
+    """Erst in eine Nebendatei, dann umbenennen: eine halb geschriebene Datei gibt es so nie."""
+    tmp = path + '.neu'
+    with open(tmp, mode, **({} if 'b' in mode else {'encoding': 'utf-8'})) as f:
+        f.write(data)
+    os.replace(tmp, path)
+
+
+def read_registry():
+    if not os.path.exists(REGISTRY):
+        return []
+    text = open(REGISTRY, encoding='utf-8').read()
+    return json.loads(text[text.index('['):text.rindex(']') + 1])
+
+
+def plaetze():
+    """Ordner unter geodaten/ mit aufbereiteten Daten, mit Namen aus Platzdatei oder Platzliste."""
+    names = {p['datei']: p['name'] for p in read_registry()}
+    out = []
+    for meta in sorted(glob.glob(os.path.join('geodaten', '*', 'editor', 'meta.json'))):
+        ordner = os.path.basename(os.path.dirname(os.path.dirname(meta)))
+        if not PLATZ_RE.match(ordner):
+            continue
+        name = names.get(ordner)
+        try:
+            name = json.load(open(os.path.join('geodaten', ordner, f'{ordner}-bahnen.json'), encoding='utf-8')).get('name') or name
+        except (OSError, ValueError):
+            pass
+        out.append({'ordner': ordner, 'name': name or ordner})
+    return out
+
+
+def veroeffentlichen(body):
+    """Schreibt die im Editor gebauten Spieldaten und die Platzdatei. Gibt (ok, Protokoll) zurück."""
+    platz, bahnen, daten = body.get('platz'), body.get('bahnen'), body.get('daten')
+    if not isinstance(platz, str) or not PLATZ_RE.match(platz) or not os.path.isdir(os.path.join('geodaten', platz)):
+        return False, f'Unbekannter Platz: {platz}'
+    if not isinstance(bahnen, dict) or bahnen.get('format') != 'schwungloch-platz-1' or not bahnen.get('holes'):
+        return False, 'Das ist keine Platzdatei des Editors (Format schwungloch-platz-1).'
+    if not isinstance(daten, dict) or not daten.get('holes') or not isinstance(daten.get('hoehen'), dict):
+        return False, 'Die Spieldaten fehlen oder sind unvollständig.'
+    hoehen = base64.b64decode(body.get('hoehen') or '')
+    hd = daten['hoehen']
+    if len(hoehen) != hd.get('nx', 0) * hd.get('nz', 0) * 2 or hd.get('datei') != f'{platz}-hoehen.bin':
+        return False, 'Das Höhenraster passt nicht zu den Spieldaten.'
+    src = os.path.join('geodaten', platz, f'{platz}-bahnen.json')
+    if os.path.exists(src):
+        write(src + '.bak', open(src, encoding='utf-8').read())
+    write(src, json.dumps(bahnen, ensure_ascii=False, indent=1))
+    os.makedirs(DATA, exist_ok=True)
+    write(os.path.join(DATA, f'{platz}.json'), json.dumps(daten, ensure_ascii=False, separators=(',', ':')))
+    write(os.path.join(DATA, f'{platz}-hoehen.bin'), hoehen, 'wb')
+    # Platzliste fürs Spiel: vorhandenen Eintrag (Kennung bleibt, z. B. "bremer") fortschreiben oder neu anlegen
+    reg = read_registry()
+    entry = next((p for p in reg if p['datei'] == platz), None)
+    if not entry:
+        entry = {'id': platz, 'datei': platz, 'name': '', 'seed': 18, 'description': ''}
+        reg.append(entry)
+    entry['name'] = bahnen.get('name') or entry['name'] or platz
+    if bahnen.get('beschreibung'):
+        entry['description'] = bahnen['beschreibung']
+    write(REGISTRY, '// Echte Plätze im Spiel (siehe ../echt.js). Wird vom Platz-Editor beim Veröffentlichen fortgeschrieben.\n'
+          'export default ' + json.dumps(reg, ensure_ascii=False, indent=1) + ';\n')
+    files = [src, os.path.join(DATA, f'{platz}.json'), os.path.join(DATA, f'{platz}-hoehen.bin'), REGISTRY]
+    return True, 'Geschrieben:\n' + '\n'.join('  ' + f.replace(os.sep, '/') for f in files)
 
 
 class NoCache(http.server.SimpleHTTPRequestHandler):
@@ -52,11 +105,24 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store, must-revalidate')
         super().end_headers()
 
+    def local(self):
+        if self.client_address[0] in ('127.0.0.1', '::1', '::ffff:127.0.0.1'):
+            return True
+        self.send_error(403, 'Nur vom eigenen Rechner')
+        return False
+
+    def do_GET(self):
+        if self.path.split('?')[0] == '/api/plaetze':
+            if self.local():
+                self.send_json(plaetze())
+            return
+        super().do_GET()
+
     def do_POST(self):
         if self.path != '/api/veroeffentlichen':
             return self.send_error(404)
-        if self.client_address[0] not in ('127.0.0.1', '::1', '::ffff:127.0.0.1'):
-            return self.send_error(403, 'Nur vom eigenen Rechner')
+        if not self.local():
+            return
         try:
             body = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)).decode('utf-8'))
         except (ValueError, UnicodeDecodeError):
@@ -64,7 +130,7 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
         if not LOCK.acquire(blocking=False):
             return self.answer(False, 'Es wird gerade schon veröffentlicht.', 409)
         try:
-            ok, log = veroeffentlichen(body.get('course'))
+            ok, log = veroeffentlichen(body)
         except Exception as e:  # Protokoll an den Editor statt stillem Abbruch
             ok, log = False, f'Fehler: {e}'
         finally:
@@ -73,7 +139,10 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
         self.answer(ok, log)
 
     def answer(self, ok, log, status=200):
-        data = json.dumps({'ok': ok, 'log': log}, ensure_ascii=False).encode('utf-8')
+        self.send_json({'ok': ok, 'log': log}, status)
+
+    def send_json(self, obj, status=200):
+        data = json.dumps(obj, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))

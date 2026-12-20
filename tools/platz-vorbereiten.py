@@ -153,7 +153,7 @@ def main():
             print('Hinweis: pymupdf fehlt, Birdie-Book wird übersprungen (pip install pymupdf).')
 
     meta = {
-        'crs': 'EPSG:25832', 'e0': E0, 'n0': N0, 'size': SIZE, 'tile': TILE, 'detail': DETAIL,
+        'crs': 'EPSG:25832', 'e0': E0, 'n0': N0, 'size': SIZE, 'origin': [473000, 5895400], 'tile': TILE, 'detail': DETAIL,
         'tiles': sorted(tiles), 'birdie': birdie,
         'quelle': 'Geobasisdaten: LGLN, dl-de/by-2.0 (DGM1 2025, DOM1 2025, DOP20 2026)',
         'hoehe': {'min': float(dgm.min()), 'max': float(dgm.max())},

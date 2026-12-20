@@ -82,6 +82,9 @@ Legende: **[E]** = zeichnest du im Platz-Editor ein, **[E+C]** = Claude baut ers
 - [x] **Damenabschläge** [E+C] – Werkzeug Damenabschlag (D) bzw. Farbe je Abschlag; „Lady!“ mit Melodie im Spiel; jetzt einzeichnen [E]
 - [x] **Morast** [E+C] – Werkzeug Morast (Taste 9): Senke mit Schilf, rote/gelbe Pfähle, zählt wie Wasser; jetzt einzeichnen [E]
 - [x] **Im Spiel veröffentlichen** [C] – Knopf im Editor: speichert und baut den Platz; Start per Doppelklick auf `Platz-Editor.cmd` (Commit/Push bleibt manuell)
+- [x] **Mehrere Plätze** [C] – Platzauswahl im Editor (Ordner unter `geodaten/`), Name/Beschreibung/Par je Platz; das Spiel liest die Platzliste `js/courses/data/plaetze.js`; Spieldaten baut jetzt der Editor selbst (`tools/platz-bau.js`, ersetzt `platz-bauen.py`)
+- [ ] **Frei gestalteter Platz** [C] – neuer Platz ohne Geodaten: Meer, Land (Küstenlinie), Steilklippe, Strand, Inseln, Pinsel zum Heben/Senken
+- [ ] **Küste im Spiel** [C] – Meer mit Wellen und Schaum, Fels an steilen Hängen, Dünen mit Strandhafer, Möwen, stärkerer Wind
 - [x] **Hohes Rough** [E+C] – Werkzeug Hohes Rough (Taste 0); jetzt einzeichnen [E]
 - [x] **Editor übersichtlicher** [C] – Werkzeuge links in Gruppen, Loch und Datei oben, Eigenschaften rechts, Birdie-Book schwebend, Hilfe als Fenster
 

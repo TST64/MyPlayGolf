@@ -5,7 +5,7 @@
 <!--
  3D-Vorschau zum Platz-Editor: baut das im Editor gewählte Loch mit denselben Bausteinen wie das Spiel
  (js/courses/real.js, js/world/…) und baut bei jeder Änderung im Editor neu. Die Daten kommen über
- BroadcastChannel('platz-editor') direkt aus dem Editor; Gelände und erkannte Bäume aus geodaten/…/editor/.
+ BroadcastChannel('platz-editor:<platz>') direkt aus dem Editor; Gelände und erkannte Bäume aus geodaten/…/editor/.
 -->
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <style>
@@ -40,76 +40,31 @@ const $=id=>document.getElementById(id);
 // Spielmodule: Passen sie nicht zusammen, hat der Browser alte Fassungen zwischengespeichert.
 let M;
 try{
- M=await Promise.all(['scene.js','world/index.js','courses/index.js','courses/bremer.js','courses/real.js','physics.js','golfer.js','state.js','world/terrain.js','world/horses.js'].map(f=>import('../js/'+f)));
+ M=await Promise.all(['scene.js','world/index.js','courses/index.js','courses/echt.js','courses/real.js','physics.js','golfer.js','state.js','world/terrain.js','world/horses.js'].map(f=>import('../js/'+f)).concat(import('./platz-bau.js')));
  if(!M[8].GROUND_IMAGE)throw new Error('alt');
 }catch(e){
  $('wait').hidden=false;
- $('wait').innerHTML='<div><h2>Der Browser zeigt alte Dateien</h2><p>Bitte den Server mit <b>python tools/server.py</b> starten (ohne Browser-Cache)<br>und den Editor mit Strg+F5 neu laden.</p></div>';
+ $('wait').innerHTML='<div><h2>Der Browser zeigt alte Dateien</h2><p>Bitte den Editor über <b>Platz-Editor.cmd</b> starten (ohne Browser-Cache)<br>und mit Strg+F5 neu laden.</p></div>';
  throw e;
 }
-const [{scene,cam,ren,followSun},{buildWorld},CI,{default:course},{buildHoles,hedgeBushes},{advanceBall,launch,final,calibrate},{golfer},{R}]=M;
+const [{scene,cam,ren,followSun},{buildWorld},CI,{echterPlatz},{buildHoles},{advanceBall,launch,final,calibrate},{golfer},{R},,,{geo,toGame}]=M;
 const hole=()=>CI.hole;
 
-const BASE='../geodaten/bremer-schweiz/editor/';
-const OE=473000,ON=5895400,MARGIN=70,OAK=.35,PUTTER=['Putter',11,0]; // wie tools/platz-bauen.py
+// Welcher Platz: ?platz=<ordner unter geodaten/> (der Editor gibt ihn mit)
+const PLATZ=new URLSearchParams(location.search).get('platz')||'bremer-schweiz';
+const BASE=`../geodaten/${PLATZ}/editor/`;
+const PUTTER=['Putter',11,0];
 golfer.visible=false;
 // Schlagweiten wie im Spiel (Menü → Einstellungen, gespeichert in diesem Browser)
 {let s={};try{s=JSON.parse(localStorage.golfSettings||'{}')}catch(e){}calibrate([[PUTTER,s.putter||20]])}
+// Die Vorschau ist ein eigener Platz in der Platzliste des Spiels
+const course=echterPlatz({id:'vorschau',datei:'',name:'Vorschau'});CI.COURSES.push(course);
 
 // ---------- Geodaten des Editors ----------
 const meta=await (await fetch(BASE+'meta.json')).json();
 const dgm=new Uint16Array(await (await fetch(BASE+'dgm.bin')).arrayBuffer());
 let found=[];try{found=await (await fetch(BASE+'baumkronen.json')).json()}catch(e){}
-const N=meta.size,BASEH=Math.floor(meta.hoehe.min);
-const raw=(c,r)=>dgm[Math.max(0,Math.min(N-1,r))*N+Math.max(0,Math.min(N-1,c))]/100;
-// Gelände in Spielkoordinaten, bilinear zwischen den Mitten der 1-m-Zellen
-function terrain(x,z){
- const c=x+OE-meta.e0-.5,r=meta.n0+N-(ON-z)-.5,i=Math.floor(c),j=Math.floor(r),u=c-i,v=r-j;
- return(raw(i,j)*(1-u)*(1-v)+raw(i+1,j)*u*(1-v)+raw(i,j+1)*(1-u)*v+raw(i+1,j+1)*u*v)-BASEH;
-}
-const local=p=>[+(p[0]-OE).toFixed(1),+(ON-p[1]).toFixed(1)];
-function inside(pts,e,n){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>n)!==(b[1]>n)&&e<(b[0]-a[0])*(n-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
-
-// Editor-Daten -> Spieldaten für ein Loch (dieselben Regeln wie tools/platz-bauen.py)
-function toGame(ed,cur){
- const h=ed.holes[cur],hp=[];
- // doppelt geklickte Punkte (unter 1 m) weglassen, wie tools/platz-bauen.py
- for(const q of h.path){const p=hp[hp.length-1];if(!p||Math.hypot(q[0]-p[0],q[1]-p[1])>=1)hp.push(q);else if(hp.length>1)hp[hp.length-1]=q}
- const pts=[...hp,...h.shapes.flatMap(s=>s.pts)];
- const es=pts.map(p=>p[0]),ns=pts.map(p=>p[1]);
- const e0=Math.min(...es)-MARGIN,e1=Math.max(...es)+MARGIN,n0=Math.min(...ns)-MARGIN,n1=Math.max(...ns)+MARGIN;
- const L=hp.slice(1).reduce((s,b,i)=>s+Math.hypot(b[0]-hp[i][0],b[1]-hp[i][1]),0),gc=local([(e0+e1)/2,(n0+n1)/2]);
- const all=ed.holes.flatMap(x=>x.shapes);
- const shapes=all.map(s=>{
-  const o={type:s.type,pts:s.pts.map(local)};for(const k of['tiefe','wellen','dh','plateau','rand','geschosse','pfahl','farbe','aus','pferde','zaun'])if(s[k]!=null)o[k]=s[k];
-  if(s.type==='wasser'){ // Spiegel: untere Höhen im Teich
-   const xs=s.pts.map(p=>p[0]),ys=s.pts.map(p=>p[1]),v=[];
-   for(let e=Math.floor(Math.min(...xs));e<=Math.max(...xs);e++)for(let n=Math.floor(Math.min(...ys));n<=Math.max(...ys);n++)
-    if(inside(s.pts,e+.5,n+.5))v.push(raw(e-meta.e0,meta.n0+N-n-1));
-   v.sort((a,b)=>a-b);o.level=v.length?v[Math.floor(v.length*.2)]-BASEH:0;
-  }
-  return o;
- });
- const inbox=(e,n)=>e>=e0&&e<=e1&&n>=n0&&n<=n1;
- const own=ed.holes.flatMap(x=>x.baeume||[]),gone=ed.holes.flatMap(x=>x.weg||[]);
- const keep=all.filter(s=>['green','bunker','abschlag','wasser','gebaeude','terrasse'].includes(s.type)).map(s=>s.pts);
- const trees=own.filter(t=>inbox(t.e,t.n)).map(t=>[...local([t.e,t.n]),t.size,t.size/2,0,OAK]);
- for(const [e,n,ht,r,c] of found){
-  if(!inbox(e,n)||keep.some(p=>inside(p,e,n)))continue;
-  if(own.some(t=>Math.hypot(e-t.e,n-t.n)<t.size/2)||gone.some(w=>Math.hypot(e-w[0],n-w[1])<w[2]))continue;
-  trees.push([...local([e,n]),ht,r,c]);
- }
- return{holes:[{nr:h.nr,par:h.par,length:Math.round(L),path:hp.map(local),wellen:h.wellen,
-   ground:{x:gc[0],z:gc[1],width:Math.round(e1-e0),depth:Math.round(n1-n0)}}],
-  shapes,trees,
-  bridges:ed.holes.flatMap(x=>x.bruecken||[]).map(b=>({pts:b.pts.map(local),w:b.w,bogen:b.bogen})),
-  walls:ed.holes.flatMap(x=>x.waelle||[]).map(k=>({pts:k.pts.map(local),h:k.h,w:k.w})),
-  fences:ed.holes.flatMap(x=>x.zaeune||[]).map(k=>({pts:k.pts.map(local),h:k.h})),
-  paths:ed.holes.flatMap(x=>x.wege||[]).map(k=>({pts:k.pts.map(local),w:k.w})),
-  bushes:[...ed.holes.flatMap(x=>(x.buesche||[]).map(b=>[b.e,b.n,b.h,b.d])),...ed.holes.flatMap(x=>(x.hecken||[]).flatMap(k=>hedgeBushes(k.pts,k.h,k.w)))]
-   .filter(([e,n])=>inbox(e,n)).map(([e,n,hh,d])=>[...local([e,n]),hh,d]),
-  formen:ed.holes.flatMap(x=>(x.formen||[]).map(f=>[...local([f.e,f.n]),f.r,f.dh]))};
-}
+const G=geo(meta,dgm,found),terrain=G.terrain;
 
 // ---------- Kamera: um einen Zielpunkt kreisen ----------
 const orbit={x:0,z:0,yaw:0,pitch:.3,dist:60};
@@ -167,15 +122,15 @@ function rebuild(){
  if(h.path.length<2){$('status').textContent='Dieses Loch hat noch keine Bahnlinie.';return}
  const t0=performance.now();
  try{
-  course.holes=buildHoles(toGame(ed,cur),terrain);
+  course.holes=buildHoles(toGame(ed,G,cur),terrain);
   if(trail){scene.remove(trail);trail=null}
-  buildWorld('bremer',0,true);
+  buildWorld('vorschau',0,true);
   scene.fog=null;cam.far=5000;cam.updateProjectionMatrix();
   if(shownNr!==h.nr){shownNr=h.nr;view('tee');$('putt').textContent=''}
   $('status').textContent=`${Math.round(hole().length)} m · gebaut in ${Math.round(performance.now()-t0)} ms`;
  }catch(e){console.error(e);$('status').textContent='Fehler beim Bauen: '+e.message}
 }
-const bc=new BroadcastChannel('platz-editor');
+const bc=new BroadcastChannel('platz-editor:'+PLATZ);
 bc.onmessage=e=>{if(e.data?.t==='platz'){pending=e.data;setTimeout(rebuild,0)}};
 bc.postMessage({t:'hallo'});
 

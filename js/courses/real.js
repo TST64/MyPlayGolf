@@ -1,5 +1,5 @@
 // Löcher eines echten Platzes aus gezeichneten Flächen und gemessenem Gelände bauen.
-// Genutzt vom Spiel (bremer.js, Daten aus tools/platz-bauen.py) und von der 3D-Vorschau im Platz-Editor
+// Genutzt vom Spiel (echt.js, Daten aus dem Platz-Editor, gebaut mit tools/platz-bau.js) und von der 3D-Vorschau im Platz-Editor
 // (tools/platz-vorschau.html, Daten direkt aus dem Editor). Beide sehen dadurch genau dasselbe.
 //
 // d = {holes:[{nr,par,length,path:[[x,z],…],ground:{x,z,width,depth},wellen}],
