@@ -15,6 +15,9 @@ Der Startbildschirm fragt nach der Rolle:
 Im Spiel öffnet „☰ Menü“ (unten links am Bildschirm) die Punkte Weiterspielen, Runde neu starten
 (wieder ab Loch 1, Scorecard leer) und Spiel beenden. Beim Beenden kehren alle zum Hauptmenü zurück;
 die Handys landen im Beitreten-Bildschirm und können mit demselben Code wieder einsteigen.
+„Bahn ansehen“ im Menü startet einen Überflug: Die Kamera fliegt vom Abschlag die Bahn entlang zum Grün und kreist
+einmal ums Loch (Tippen beendet ihn). Unter „Einstellungen: Anzeige“ lässt er sich zu Beginn jeder Bahn einschalten,
+dort gibt es auch die Bildraten-Anzeige.
 
 ## Mondlandung (Spielmodus)
 

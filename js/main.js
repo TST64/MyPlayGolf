@@ -20,6 +20,7 @@ import {norm} from './input.js';
 import './swinglab.js';
 import {windSound} from './audio.js';
 import {fps,frameDone} from './fps.js';
+import {fly,flyTick,stopFly} from './flyover.js';
 import {landerTick} from './lander.js';
 import {boot} from './ui/screens.js';
 import './ui/menu.js';
@@ -50,7 +51,7 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  requestAnimationFrame(loop);
  const menus=!$('screens').hidden;
  if(S.pad&&!menus){prev=now;if(S.holding)S.charge=S.motion?norm():(1-Math.cos((now-S.t0)/450))/2;bar();return}
- const busy=fps.on||S.lander||fireworksActive()||S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
+ const busy=fly.on||fps.on||S.lander||fireworksActive()||S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
  if(!busy&&now-prev<IDLE_MS)return;
  const dt=Math.min(.05,(now-prev)/1000);prev=now;
  // Spielmodus Mondlandung: eigene Steuerung, Kamera und Anzeige (lander.js)
@@ -65,6 +66,7 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  const gy=hole.height(b.x,b.z),air=Math.max(0,b.y-gy);
  cam.position.lerp(new THREE.Vector3(b.x-fx*7,gy+3.6+air*.25,b.z-fz*7),1-Math.pow(.9,dt*60));
  cam.lookAt(b.x+fx*12,gy+air*.85,b.z+fz*12);
+ const flyAt=flyTick(now,dt); // Bahnüberflug übernimmt die Kamera (flyover.js)
  aimLine.visible=!S.flying&&!S.roundOver&&!!current;aimLine.position.set(b.x+fx*5,b.y+.3,b.z+fz*5);aimLine.rotation.y=-S.aim;
  // Wind: Bäume, Fahne, Wolken
  const sec=now/1000,wa=Math.atan2(-wind.z,wind.x);
@@ -93,10 +95,10 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  windSound(sec);
  // Bäume zwischen Kamera und Ball durchsichtig machen
  const ax=cam.position.x,az=cam.position.z,dx=b.x-ax,dz=b.z-az,len=dx*dx+dz*dz||1;
- for(const g of trees){const u=Math.max(0,Math.min(1,((g.position.x-ax)*dx+(g.position.z-az)*dz)/len)),hide=Math.hypot(g.position.x-ax-u*dx,g.position.z-az-u*dz)<3.4*g.scale.x;
+ if(!flyAt)for(const g of trees){const u=Math.max(0,Math.min(1,((g.position.x-ax)*dx+(g.position.z-az)*dz)/len)),hide=Math.hypot(g.position.x-ax-u*dx,g.position.z-az-u*dz)<3.4*g.scale.x;
   if(hide!==!!g.userData.hide){g.userData.hide=hide;for(const m of g.children){m.material.transparent=hide;m.material.opacity=hide?.18:1;m.material.depthWrite=!hide;m.material.needsUpdate=true}}}
- for(const f of fades){const u=Math.max(0,Math.min(1,((f.x-ax)*dx+(f.z-az)*dz)/len)),hide=Math.hypot(f.x-ax-u*dx,f.z-az-u*dz)<f.r+.8;if(hide!==f.hidden)f.set(hide)}
+ if(!flyAt)for(const f of fades){const u=Math.max(0,Math.min(1,((f.x-ax)*dx+(f.z-az)*dz)/len)),hide=Math.hypot(f.x-ax-u*dx,f.z-az-u*dz)<f.r+.8;if(hide!==f.hidden)f.set(hide)}
  cam.position.y=Math.max(cam.position.y,hole.height(cam.position.x,cam.position.z)+2.5);
- followSun(b);
+ followSun(flyAt||b);
  ren.render(scene,cam);frameDone(ren,now);
 })();

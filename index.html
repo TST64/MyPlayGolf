@@ -12,10 +12,11 @@
 </head><body>
 <div id="view"><div id="info"></div><div id="lady" hidden>Lady!</div><div id="board" hidden></div><div id="shot" class="shot" hidden></div>
 <button id="cardBtn">Scorecard</button><div id="scorecard" class="sc" hidden></div>
-<button id="menuBtn" aria-label="Menü">☰ Menü</button><div id="fps" hidden></div>
+<button id="menuBtn" aria-label="Menü">☰ Menü</button><div id="flyInfo" hidden></div><div id="fps" hidden></div>
 <div id="menu" hidden role="dialog" aria-label="Menü"><div class="box">
  <h2>Menü</h2>
  <button id="menuResume" class="card"><b>Weiterspielen</b></button>
+ <button id="menuFly" class="card"><b>Bahn ansehen</b><small>Überflug vom Abschlag zum Grün</small></button>
  <button id="menuRestart" class="card"><b>Runde neu starten</b></button>
  <button id="menuEnd" class="card"><b>Spiel beenden</b></button>
  <p class="sub">Neu starten beginnt wieder an Loch 1 und leert die Scorecard. Beenden führt alle zurück zum Hauptmenü.</p>
@@ -32,6 +33,7 @@
    Jedes Handy muss das einmal einlernen („Slice/Draw einlernen“ am Handy). Der Knopf schlägt immer gerade.</p>
  </details>
  <details id="setupView"><summary>Einstellungen: Anzeige</summary>
+  <label><span><input id="setFly" type="checkbox"> Überflug zu Beginn jeder Bahn</span></label>
   <label><span><input id="setFps" type="checkbox"> Bildrate anzeigen</span></label>
   <p class="sub">Unten in der Mitte des Bilds: Bilder pro Sekunde, Zeit je Bild (in Klammern das langsamste der letzten Sekunde), Dreiecke und
    Zeichenaufrufe. Grün ab 50, gelb ab 28 Bildern. Solange die Anzeige an ist, zeichnet das Spiel immer mit voller Rate.</p>

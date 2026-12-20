@@ -9,6 +9,7 @@ import {broadcast} from '../players.js';
 import {settings,save,DEFAULTS} from '../settings.js';
 import {info} from '../hud.js';
 import {fps,setFps} from '../fps.js';
+import {fly,setFlyAuto,startFly,stopFly} from '../flyover.js';
 
 const LABELS={menuRestart:'Runde neu starten',menuEnd:'Spiel beenden'};
 let armed='';
@@ -19,6 +20,8 @@ export function openMenu(on=true){
  $('menuRestart').disabled=S.flying||S.lobby;
  if($('setFace'))$('setFace').value=String(settings.face);
  if($('setFps'))$('setFps').checked=fps.on;
+ if($('setFly'))$('setFly').checked=fly.auto;
+ if($('menuFly'))$('menuFly').disabled=S.flying||S.lobby;
  if($('setDriver')){$('setDriver').value=settings.driver;$('setPutter').value=settings.putter;$('setSave').textContent='Übernehmen'}
 }
 
@@ -40,6 +43,11 @@ $('menuEnd').onclick=()=>{
 };
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('menu').hidden)openMenu(false)});
 if($('setFps'))$('setFps').onchange=()=>setFps($('setFps').checked);
+if($('setFly'))$('setFly').onchange=()=>setFlyAuto($('setFly').checked);
+if($('menuFly'))$('menuFly').onclick=()=>{openMenu(false);startFly()};
+// Tippen ins Bild oder eine Taste beendet den Überflug
+if($('view'))$('view').addEventListener('pointerdown',e=>{if(fly.on&&e.target.id!=='menuBtn'&&e.target.id!=='cardBtn')stopFly()});
+addEventListener('keydown',()=>{if(fly.on)stopFly()});
 // Wirkung der Schlagfläche (Slice/Draw)
 if($('setFace'))$('setFace').onchange=()=>save({face:$('setFace').value});
 // Schlagweiten einstellen (gespeichert auf diesem Gerät)
