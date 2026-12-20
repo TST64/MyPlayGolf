@@ -269,7 +269,9 @@ export function buildScenery(hole,th,rng){
 
  // Loch, Fahnenstange und Fahne
  const {x,z}=hole.pin,y=hole.height(x,z);
- flat(mesh(new THREE.CircleGeometry(.35,12),0x111111,x,y+.03,z)).rotation.x=-Math.PI/2;
+ // Loch: dunkler Becher mit weißem Rand (Radius wie CUP in physics.js)
+ const cup=flat(mesh(new THREE.CircleGeometry(.18,24),0x0a0a0a,x,y+.025,z));cup.rotation.x=-Math.PI/2;cup.material.polygonOffset=true;cup.material.polygonOffsetFactor=-4;
+ const rim=flat(mesh(new THREE.RingGeometry(.155,.18,24),0xf2f2f2,x,y+.027,z));rim.rotation.x=-Math.PI/2;rim.material.polygonOffset=true;rim.material.polygonOffsetFactor=-5;
  pin.clear();pin.position.set(x,y,z);pin.scale.setScalar(1);scene.add(pin);
  const pole=mesh(new THREE.CylinderGeometry(.022,.022,PIN_H,8),0xffffff,0,PIN_H/2,0);pin.add(pole);
  for(let i=0;i<4;i++){const r=mesh(new THREE.CylinderGeometry(.024,.024,.25,8),0xe8503a,0,.3+i*.5,0);pin.add(r)} // rote Ringe am Stock

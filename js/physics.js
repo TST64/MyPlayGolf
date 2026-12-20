@@ -7,9 +7,10 @@ import {hole,theme,THEME} from './courses/index.js';
 
 // Rollbremse in m/s² auf der Erde. 'ref' ist der Boden, auf dem kalibriert wird (Flugweite bleibt gleich,
 // wenn sich das Fairway ändert): ein kurz gemähtes Fairway lässt den Ball weiter rollen als die Kalibrierung.
-export const BRAKE={green:3,tee:6,fairway:6,rough:14,deep:45,sand:30,path:4,ref:6};
+// Grün: echte Grüns bremsen einen rollenden Ball mit gut 0,5 m/s² (Stimp etwa 10); so wirkt das Gefälle sichtbar.
+export const BRAKE={green:.65,tee:6,fairway:6,rough:14,deep:45,sand:30,path:4,ref:6};
 // Anteil des Tempoverlusts beim Aufspringen (1 = voll); das feste Fairway schluckt weniger, der Ball rollt weiter
-export const SOAK={fairway:.7,path:.35,deep:1.6}; // hohes Rough schluckt den Aufprall fast ganz // Schotter ist hart: der Ball springt hoch und verliert wenig Tempo
+export const SOAK={fairway:.7,green:1.25,path:.35,deep:1.6}; // hohes Rough schluckt den Aufprall fast ganz // Schotter ist hart: der Ball springt hoch und verliert wenig Tempo
 
 // Einstellbare Weiten (siehe settings.js und calibrate): Faktor auf die Geschwindigkeit je Schlägername.
 export const tune={};
@@ -19,7 +20,15 @@ export const tune={};
 //   grip   Rückdrall bremst beim ersten Aufkommen (Anteil = grip · Drall)
 //   start  Abflugwinkel = Loft · start[0] + start[1] Grad (der Ball startet flacher, als der Schläger geneigt ist)
 // Abgestimmt auf: Driver Scheitel 30 m, Landung 39°, 13 m Rollen; Eisen 7 Landung 43°, 7 m; Sand Wedge 3 m.
-export const AIR={cd:.0047,lift:[.0042,.00008],grip:100,start:[.55,5]};
+export const AIR={cd:.0047,lift:[.0042,.00008],grip:65,start:[.55,5]}; // grip 65: Wedges bremsen beim Aufkommen, rollen aber noch einige Meter aus
+// Loch: Becher mit 18 cm Radius (maßstäblich zum vergrößerten Ball). Der Ball fällt, wenn sein Mittelpunkt über dem
+// Loch ist und er langsamer als CAPTURE rollt; schneller läuft er darüber und wird abgelenkt (lippt aus).
+export const CUP=.18,CAPTURE=1.7;
+// Hangabtrieb eines rollenden Balls: 5/7 der Erdbeschleunigung mal Gefälle (Rollen statt Gleiten)
+const ROLL_G=5/7;
+// Ein gelandeter Ball mit Rückdrall rutscht auf dem Grün noch: zusätzliche Bremse je m/s über 2 m/s.
+// Putts (ohne Drall) rollen nur mit BRAKE.green, ein landender Wedge bleibt nach einigen Metern liegen.
+export const SKID={green:2.4};
 // Schlagfläche (Slice/Draw): Der Ball startet etwa in Richtung der Schlagfläche (start · Winkel) und bekommt
 // Seitendrall, der ihn in der Luft weiter in dieselbe Richtung zieht (curve je Grad, Beschleunigung = Wert · v²).
 // Abgestimmt: 10° offen mit dem Eisen 7 landen gut 30 m rechts (etwa die Hälfte durch die Kurve).
@@ -82,17 +91,22 @@ export function advanceBall(b,v,dt,w,H=hole,T=theme){
  if(b.y>G(b.x,b.z)+R)return ev;
  b.y=G(b.x,b.z)+R;
  // Hangabtrieb
- v.x-=(G(b.x+.3,b.z)-G(b.x-.3,b.z))/.6*g*dt;v.z-=(G(b.x,b.z+.3)-G(b.x,b.z-.3))/.6*g*dt;
+ v.x-=(G(b.x+.3,b.z)-G(b.x-.3,b.z))/.6*g*ROLL_G*dt;v.z-=(G(b.x,b.z+.3)-G(b.x,b.z-.3))/.6*g*ROLL_G*dt;
  const s=H.surface(b.x,b.z);
  if(H.isOut(b.x,b.z))return'out';
  if(s==='water')return'water';
  // Aufspringen: ein harter Aufprall kostet viel Tempo, ein leichtes Aufsetzen wenig (stufenlos, sonst würde ein
  // etwas stärkerer Schlag durch einen zweiten Hüpfer kürzer als ein schwächerer)
  if(v.y<-3&&s!=='sand'){const q=SOAK[s]??1,k=(1-(1-keep)*q*Math.min(1,(-v.y-3)/9))*Math.max(.2,1-AIR.grip*q*(v.spin||0));v.y*=-up;v.x*=k;v.z*=k;v.spin=(v.spin||0)*.2;v.side=0;return'bounce'}
- v.y=0;const h=Math.hypot(v.x,v.z),n=Math.max(0,h-BRAKE[s]*(T.brake??1)*g/9.81*dt);
+ v.y=0;const h=Math.hypot(v.x,v.z),n=Math.max(0,h-(BRAKE[s]+(v.spin?SKID[s]??0:0)*Math.max(0,h-2))*(T.brake??1)*g/9.81*dt);
  if(h){v.x*=n/h;v.z*=n/h}
  b.x+=v.x*dt;b.z+=v.z*dt;b.y=G(b.x,b.z)+R;
- if(d(H.pin,b.x,b.z)<.7&&n<5)return'holed';
+ const dp=d(H.pin,b.x,b.z);
+ if(dp<CUP){
+  if(!b.lip&&n<CAPTURE)return'holed';
+  // zu schnell: über den Rand, Richtung um bis zu 35° verdreht, etwas langsamer (einmal je Überqueren)
+  if(!b.lip){b.lip=true;const a=(Math.random()-.5)*1.2*(1-dp/CUP),c=Math.cos(a),s2=Math.sin(a),x=v.x*c-v.z*s2,z=v.x*s2+v.z*c;v.x=x*.8;v.z=z*.8}
+ }else b.lip=false;
  if(n<.1)return'rest';
  return null;
 }
