@@ -38,6 +38,8 @@ const inBox=(b,x,z)=>x>=b[0]&&x<=b[1]&&z>=b[2]&&z<=b[3];
 const ORDER=['wasser','morast','bunker','green','abschlag','hochrough','fairway']; // was zuerst zählt, wenn Flächen sich überlappen
 const RELIEF=['huegel','tal','plateau'];
 const OBJ=['gebaeude','terrasse','aus','weide','parkplatz','wald'];                             // Bauwerke: nur Schmuck (und Aus im Gebäude)                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
+// Pfähle an Wasser und Morast: alle 18 m, schlank (7 cm dick, knapp 1 m hoch)
+const PENALTY_STEP=18,PENALTY_SIZE=.55;
 const GREEN_R=11;                                              // Ersatzgrün um die Fahne, wenn kein Grün gezeichnet ist
 export const DEFAULTS={wellen:.15,gruen:.04,tiefe:.7,gras:.5,belegung:.6,hmin:2,hmax:12,dichte:.5};
 
@@ -229,20 +231,23 @@ export function buildHoles(d,terrain){
     const cars=s.bays.filter(()=>rr()<(s.belegung??DEFAULTS.belegung)).map(b=>({x:b.x,y:height(b.x,b.z),z:b.z,dx:b.dx,dz:b.dz,c:rr()}));
     if(cars.length)k.cars(cars)});
    // Morast: rote (oder gelbe) Pfähle am Rand wie beim Wasser, dazu Schilf und Binsen
-   for(const s of shapes)if(s.type==='morast'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,200)){fence(s.pts,s.pfahl==='gelb'?'yellow':'red',12,0);
+   for(const s of shapes)if(s.type==='morast'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,200)){fence(s.pts,s.pfahl==='gelb'?'yellow':'red',PENALTY_STEP,0,PENALTY_SIZE);
     const reeds=[],n=Math.min(4000,Math.round((s.bb[1]-s.bb[0])*(s.bb[3]-s.bb[2])/1.2));
     for(let i=0;i<n;i++){const x=s.bb[0]+Math.random()*(s.bb[1]-s.bb[0]),z=s.bb[2]+Math.random()*(s.bb[3]-s.bb[2]);if(inside(s.pts,x,z)&&inG(x,z))reeds.push({x,y:height(x,z),z})}
     if(reeds.length)k.tufts(reeds,true)}
-   for(const s of shapes)if(s.type==='wasser'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,200)){k.waterArea(s.pts,s.level);fence(s.pts,s.pfahl==='gelb'?'yellow':'red',12,1)}
+   for(const s of shapes)if(s.type==='wasser'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,200)){k.waterArea(s.pts,s.level);fence(s.pts,s.pfahl==='gelb'?'yellow':'red',PENALTY_STEP,1,PENALTY_SIZE)}
    // Weiße Pfähle an der Ausgrenze, rote bzw. gelbe am Wasser (etwa alle 10 bzw. 12 m)
    for(const o of outs)fence(o.pts,'white',10,0,.45); // Auspfähle schlanker als die am Wasser
    function fence(pts,color,step,outward,size=1){
+    // Abstand läuft über die Ecken weiter (sonst stünde an jeder Ecke eines fein gezeichneten Ufers ein Pfahl)
+    let next=0;
     for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
-     for(let t=0;t<L;t+=step){const x=a[0]+(b[0]-a[0])*t/L,z=a[1]+(b[1]-a[1])*t/L;
+     for(let t=next;t<L;t=next){next=t+step;const x=a[0]+(b[0]-a[0])*t/L,z=a[1]+(b[1]-a[1])*t/L;
       if(!inG(x,z,-2))continue;
       // Wasser: Pfahl knapp außerhalb aufs Ufer, sonst stünde er im Teich
       let px=x,pz=z;if(outward){const nx=(b[1]-a[1])/L,nz=-(b[0]-a[0])/L;for(const sg of[1,-1]){const qx=x+nx*sg*.8,qz=z+nz*sg*.8;if(!inside(pts,qx,qz)){px=qx;pz=qz;break}}}
-      k.stake(color,px,height(px,pz),pz,size)}}
+      k.stake(color,px,height(px,pz),pz,size)}
+     next-=L}
    }
    // Zielpfosten an den Knicken (gibt es in echt nicht, hilft aber beim Zielen)
    for(let j=1;j<path.length-1;j++)k.post(path[j].x,height(path[j].x,path[j].z),path[j].z);

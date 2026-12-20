@@ -120,7 +120,7 @@ const kit={
  reed(x,z,h,y=0){mesh(new THREE.ConeGeometry(.09,h,5),0x5d7d2a,x,y+.1,z)},
  lily(x,z,y=0){flat(mesh(new THREE.CylinderGeometry(.6,.6,.05,9),0x3f8f3a,x,y-.2,z))},
  // Pfahl; s < 1 macht ihn schlanker und etwas niedriger (Auspfähle: s = .45 → 5,4 cm dick, 0,9 m hoch)
- stake(color,x,y,z,s=1){const h=1.2*(.55+.45*s);mesh(new THREE.CylinderGeometry(.12*s,.12*s,h,6),{white:0xffffff,red:0xd92b2b,yellow:0xf2d21b}[color]??color,x,y+h/2,z)},
+ stake(color,x,y,z,s=1){const h=1.2*(.55+.45*s);mesh(new THREE.CylinderGeometry(.12*s,.12*s,h,6),{white:0xffffff,red:0xc23a32,yellow:0xe3c43a}[color]??color,x,y+h/2,z)},
  // Zielpfosten am Knick eines Doglegs: rot-weiß gestreift, von weitem zu sehen
  post(x,y,z){for(let i=0;i<6;i++)mesh(new THREE.CylinderGeometry(.18,.18,1,8),i%2?0xffffff:0xd92b2b,x,y+.5+i,z)},
  // Wald aus Messdaten: viele Bäume als Instanzen (ein Zeichenaufruf je Teil). t = {x,y,z,h,r,conifer,trunk}
