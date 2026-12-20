@@ -5,6 +5,7 @@ import {course,hole,theme,loadCourse} from '../courses/index.js';
 import {setSuit} from '../golfer.js';
 import {buildTerrain} from './terrain.js';
 import {buildScenery} from './scenery.js';
+import {buildContours} from './contours.js';
 
 let built=[],builtKey=null;
 
@@ -14,6 +15,6 @@ export function buildWorld(id,i=0,force=false){
  loadCourse(id,i);
  applyTheme(theme);setSuit(theme.suit);
  const before=new Set(scene.children),rng=seeded(course.seed+i*101);
- buildTerrain(hole,theme,rng);buildScenery(hole,theme,rng);
+ buildTerrain(hole,theme,rng);buildScenery(hole,theme,rng);buildContours(hole);
  built=scene.children.filter(o=>!before.has(o));builtKey=id+'#'+i;
 }
