@@ -7,7 +7,7 @@ body{display:flex;flex-direction:column;background:var(--panel);color:var(--ink)
 #view{flex:1;min-height:0;position:relative}
 canvas{display:block;position:absolute;inset:0}
 #info{position:absolute;left:12px;top:10px;background:var(--panel);padding:6px 12px;border-radius:4px;font-weight:bold}
-#ui{padding:10px 12px;display:grid;grid-template-columns:64px 1fr 64px;gap:8px}
+#ui{padding:10px 12px;display:grid;grid-template-columns:1fr;gap:8px}
 #msg{grid-column:1/-1;text-align:center;min-height:2.8em}
 #bar{grid-column:1/-1;height:10px;background:#8884}
 #fill{height:100%;width:0;background:var(--hot)}
@@ -84,10 +84,26 @@ html:not(.pad) #padShot{display:none}
 .pad #club{display:none}
 .pad body{overflow:auto}
 .pad body{justify-content:flex-end}
-.pad #swing{min-height:24vh}
+.pad #swing{min-height:22vh}
+/* Zielen: zwei große Tasten unter dem Schlagknopf (mit dem Daumen erreichbar), darunter der Stand zum Ball */
+#aim{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#aim button{min-height:76px;font-size:20px}
+#stance{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:6px;align-items:center}
+#stance span{font-weight:bold;font-size:14px;padding:0 4px}
+#stance button{min-height:48px;font-size:15px;display:grid;line-height:1.1;align-content:center;background:color-mix(in srgb,var(--ink) 75%,var(--panel))}
+#stance button small{font-weight:normal;font-size:12px;opacity:.85}
+#stance button.on{background:var(--hot);color:#fff}
+#optBtn{min-height:40px;font-size:15px}
+#opts{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--panel) 55%,transparent)}
+#opts .box{width:min(380px,100%);background:var(--panel);border-radius:10px;padding:18px;display:grid;gap:10px;box-shadow:0 8px 30px #0005}
+#opts h2{margin:0;font-size:22px;text-align:center}
+#opts .card{min-height:52px;font-size:17px}
+#opts .primary{background:var(--hot);color:#fff;min-height:48px}
+#opts .sub{margin:0;opacity:.75;font-size:14px;text-align:center}
 /* Scorecard: am Bildschirm mittig über dem Platz, am Handy im Bedienfeld */
 #cardBtn{position:absolute;right:12px;bottom:12px;min-height:40px;padding:0 14px;font-size:15px}
 html.pad #cardBtn,html:not(.pad) #padCardBtn{display:none}
+html.lander #opts{display:none!important}
 #scorecard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 24px);max-height:calc(100% - 80px);overflow:auto;box-shadow:0 8px 30px #0006;cursor:pointer}
 #padCard{grid-column:1/-1;overflow-x:auto}
 /* Scorecard als Leaderboard im Augusta-Stil */

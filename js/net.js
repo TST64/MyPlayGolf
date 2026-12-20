@@ -10,6 +10,7 @@
 //   cancel                     Schwung abgebrochen
 //   turn {v}                   Zielen: -1 links, 0 stopp, 1 rechts
 //   club {v}                   Schläger gewählt
+//   stance {v}                 Stand zum Ball: -1 links (flacher), 0 Mitte, 1 rechts (höher)
 // Nachrichten Bildschirm -> Handy
 //   welcome {id,name,color}    Anmeldung bestätigt
 //   lobby {players,course}     Spielerliste [{name,color,on}] und Platzname, solange die Lobby offen ist
@@ -26,7 +27,8 @@
 import {$} from './util.js';
 import {S,send} from './state.js';
 import {say,info} from './hud.js';
-import {press,release,advance,takeTurn,newRound} from './game.js';
+import {press,release,advance,takeTurn,newRound,setStance} from './game.js';
+import {markStance} from './input.js';
 import {setClub,mark} from './clubs.js';
 import {players,current,addPlayer,removePlayer,online,tell,broadcast,css} from './players.js';
 import {course} from './courses/index.js';
@@ -62,6 +64,7 @@ export function host(onCode,onFail){
    if(m.t==='up')release(m.motion,m.p,m.peak,m.raw,m.face);
    if(m.t==='cancel')S.holding=false;
    if(m.t==='turn')S.turn=m.v;
+   if(m.t==='stance')setStance(m.v);
    if(m.t==='club'){if(S.flying)tell(p,{t:'club',v:S.shown});else{setClub(m.v);if(+$('club').value!==+m.v)tell(p,{t:'club',v:+$('club').value})}}
   });
   c.on('close',()=>{
@@ -137,6 +140,7 @@ export function join(code,name){
    if(m.t==='lobby')renderLobby(m.players,m.course);
    if(m.t==='start')enterPad();
    if(m.t==='msg')say(m.v);
+   if(m.t==='stance')markStance(m.v);
    if(m.t==='club'){$('club').value=m.v;mark(m.v)}
    if(m.t==='shot')renderShot($('padShot'),m.lines);
    if(m.t==='card')padCard(m.c,m.show);

@@ -2,7 +2,7 @@
 import {$} from './util.js';
 import {S,send} from './state.js';
 import {say} from './hud.js';
-import {press,release} from './game.js';
+import {press,release,setStance} from './game.js';
 import * as lab from './swinglab.js';
 import {twist,faceAngle,learning,learn,startLearning,stopLearning,learned,forget} from './face.js';
 
@@ -20,10 +20,13 @@ $('cal').onclick=()=>{S.cal=true;say('Kalibrierung: Knopf halten, so kräftig wi
 const TAIL=350;
 let tailTimer=0;
 
+// Schlag abbrechen: Knopf gedrückt, aber das Handy 3 Sekunden lang ruhig (Drehrate unter 40 °/s)
+const ABORT_MS=3000;let downAt=0,lastMove=0;
 addEventListener('devicemotion',e=>{
  const r=e.rotationRate;if(!r||r.alpha==null)return;
  if(S.motion&&(S.holding||S.tail)){
   const m=Math.hypot(r.alpha,r.beta,r.gamma);S.peak=Math.max(S.peak,m); // ungeglättete Spitze
+  if(m>40)lastMove=performance.now();
   lab.sample(e);
   if(S.tail){const dt=performance.now()-S.tail;if(dt>=50&&m<S.peak*.7)done()}
  }
@@ -46,6 +49,7 @@ sw.onpointerdown=e=>{
  if(S.tail)return; // vorheriger Schwung läuft noch nach
  sw.setPointerCapture(e.pointerId);
  lab.begin(); // Sensorwerte dieses Schwungs aufzeichnen
+ downAt=lastMove=performance.now();
  if(!S.pad){S.remote=false;return press()}
  if(!S.myTurn&&!S.cal&&!learning())return; // Handy: nur wer dran ist (Kalibrieren und Einlernen gehen immer)
  $('padShot').hidden=true;
@@ -87,6 +91,25 @@ for(const[id,k]of[['left',-1],['right',1]]){
  $(id).onpointerdown=()=>set(k);
  $(id).onpointerup=$(id).onpointerleave=$(id).onpointercancel=()=>set(0);
 }
+
+setInterval(()=>{
+ const now=performance.now();
+ if(!S.holding||!S.motion||S.tail||S.cal||now-downAt<ABORT_MS||now-lastMove<ABORT_MS)return;
+ S.holding=false;S.peak=0;S.charge=0;lab.begin();
+ if(S.pad)send({t:'cancel'});
+ navigator.vibrate&&navigator.vibrate([80,60,80]);
+ say('Schlag abgebrochen. Zum Schlagen den Knopf neu drücken.');
+},200);
+
+// Optionen (Handy und Alleinspielen): Scorecard, Handyschwung, Kalibrieren, Slice/Draw, Rohwerte, Hauptmenü
+const opts=on=>$('opts').hidden=!on;
+$('optBtn').onclick=()=>opts(true);$('optClose').onclick=()=>opts(false);
+$('opts').onclick=e=>{if(e.target===$('opts'))opts(false)};
+for(const id of['padCardBtn','sens','cal','learn','labBtn'])$(id).addEventListener('click',()=>opts(false));
+
+// Stand zum Ball: links = flacherer Ballflug, rechts = höherer (gilt für den nächsten Schlag)
+export function markStance(v){for(const b of $('stance').querySelectorAll('button'))b.classList.toggle('on',+b.dataset.v===+v)}
+for(const b of $('stance').querySelectorAll('button'))b.onclick=()=>{const v=+b.dataset.v;if(S.pad){if(S.myTurn)send({t:'stance',v})}else setStance(v);markStance(v)};
 
 // Während des Schwungs schickt das Handy laufend die aktuelle Stärke für den Kraftbalken.
 setInterval(()=>{if(S.pad&&S.holding&&S.motion)send({t:'peak',v:norm()})},80);

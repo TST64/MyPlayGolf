@@ -40,7 +40,7 @@ boot();
 //   nur der Kraftbalken läuft mit.
 // - Liegt der Ball still und niemand schwingt oder zielt, reichen 30 Bilder pro Sekunde (auch hinter den Menüs).
 // Kamera und Golfer gleichen sich über dt aus, damit sie bei 30 und 60 Bildern gleich schnell folgen.
-let prev=performance.now(),lastFill=-1;
+let prev=performance.now(),lastFill=-1,lastTurn=0,turnAt=0;
 const IDLE_MS=1000/30-4; // etwas Luft, sonst fällt man bei 60-Hz-Bildschirmen auf 20 Bilder
 function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;$('fill').style.width=w+'%'}}
 (function loop(now=prev){
@@ -52,7 +52,9 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  const dt=Math.min(.05,(now-prev)/1000);prev=now;
  // Spielmodus Mondlandung: eigene Steuerung, Kamera und Anzeige (lander.js)
  if(S.lander){aimLine.visible=false;landerTick(dt,now/1000);meteorTick(now/1000,cam);ren.render(scene,cam);return}
- if(S.flying){if(now-S.swingAt>180){tick(Math.min(.033,dt));info()}}else S.aim+=S.turn*dt*.6;
+ // Zielen: erst langsam (gut 3° pro Sekunde, kurzes Tippen = Feinkorrektur), nach einer halben Sekunde schneller bis 34°/s
+ if(S.turn!==lastTurn){lastTurn=S.turn;turnAt=now}
+ if(S.flying){if(now-S.swingAt>180){tick(Math.min(.033,dt));info()}}else if(S.turn){const t=(now-turnAt)/1000;S.aim+=S.turn*dt*(t<.5?.06:Math.min(.6,.06+(t-.5)*.7))}
  if(S.holding)S.charge=(S.remote||S.motion)?(S.remote?S.remotePeak:norm()):(1-Math.cos((now-S.t0)/450))/2;
  bar();
  const fx=Math.sin(S.aim),fz=-Math.cos(S.aim),b=focus();

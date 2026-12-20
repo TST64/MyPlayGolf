@@ -9,7 +9,7 @@ import {analyse,showShot,hideShot} from './feedback.js';
 import {scene} from './scene.js';
 import {course,hole,holeIndex,theme,target,holeCount} from './courses/index.js';
 import {buildWorld} from './world/index.js';
-import {players,current,setCurrent,whoIsNext,toTee,broadcast,css} from './players.js';
+import {players,current,setCurrent,whoIsNext,toTee,broadcast,css,tell} from './players.js';
 import {wind,newWind} from './wind.js';
 import {noise,tone,ladyTune} from './audio.js';
 import {project,pathLength} from './courses/builder.js';
@@ -47,6 +47,12 @@ export function faceEffect(f){
 
 // swing = {raw, spray} beim Handyschwung (raw = ungekappter Anteil am Vollschwung), sonst null (Knopf)
 let shot=null;
+// Stand zum Ball (-1 links, 0 Mitte, 1 rechts): ändert den wirksamen Loft um 6° (Abflug etwa 3,3° flacher bzw.
+// steiler, mit weniger bzw. mehr Rückdrall). Gilt für den nächsten Schlag, danach wieder Mitte.
+export const STANCE_LOFT=6;
+export function setStance(v){S.stance=Math.max(-1,Math.min(1,v|0));if(current)tell(current,{t:'stance',v:S.stance});
+ for(const b of $('stance').querySelectorAll('button'))b.classList.toggle('on',+b.dataset.v===S.stance);info()}
+
 export function hit(power,swing=null){
  const p=current;if(!p||S.flying||p.done)return;
  if(onGreen()&&+$('club').value!==PUTTER)setClub(PUTTER);
@@ -57,7 +63,9 @@ export function hit(power,swing=null){
  if(fluff){power=.03+Math.random()*.05}
  p.last={x:b.x,y:b.y,z:b.z};
  shot={start:{...p.last},aim:S.aim,spray,face,power,clubIndex,fluff,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
- const l=launch(b,S.aim+spray+faceStart(face),power,fluff?['Driver',CLUBS[0][1],4]:CLUBS[clubIndex]);v.set(l.x,l.y,l.z);v.spin=l.spin;v.side=faceCurve(face);
+ const base=CLUBS[clubIndex],club=fluff?['Driver',CLUBS[0][1],4]:base[2]>0&&S.stance?[base[0],base[1],Math.max(2,base[2]+S.stance*STANCE_LOFT)]:base;
+ shot.club=club;if(S.stance)setStance(0);
+ const l=launch(b,S.aim+spray+faceStart(face),power,club);v.set(l.x,l.y,l.z);v.spin=l.spin;v.side=faceCurve(face);
  p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];dropMark.visible=false;S.swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(fluff?'Driver vom Boden: Schläger in den Rasen gerammt, der Ball hüpft nur ein Stück.':`Kraft ${Math.round(power*100)} %`);if(fluff)noise(160,.25,.8);
  hideShot();updateCard();
  navigator.vibrate&&navigator.vibrate(40);
@@ -185,7 +193,7 @@ export function advance(t=''){
 
 // n ist am Zug: Golfer wechselt Hemdfarbe, schaut zum Ziel, nimmt seinen Schläger.
 export function takeTurn(n){
- setCurrent(n);S.holding=false;S.turn=0;
+ setCurrent(n);S.holding=false;S.turn=0;setStance(0);
  setShirt(n.color);face();setClub(n.club);autoClub();
  broadcast({t:'turn',id:n.id,name:n.name,color:css(n.color)});
  info();updateCard();

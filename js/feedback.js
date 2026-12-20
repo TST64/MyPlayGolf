@@ -24,7 +24,7 @@ function relative(start,goal,pt){
 // Kraft, mit der dieser Schlag (gleicher Schläger, Richtung, Wind) am nächsten ans Ziel gekommen wäre.
 // Wasser und Aus zählen als schlecht, damit trockene Lösungen gewinnen.
 function bestPower(shot){
- const club=CLUBS[shot.clubIndex],g=shot.target,dir=shot.aim+shot.spray,face=shot.face||0;
+ const club=(shot.club||CLUBS[shot.clubIndex]),g=shot.target,dir=shot.aim+shot.spray,face=shot.face||0;
  const score=r=>Math.hypot(g.x-r.x,g.z-r.z)+(r.kind==='water'||r.kind==='out'?1000:0);
  let best={p:1,s:Infinity,r:null};
  const tryP=(p,dt)=>{p=Math.min(1,Math.max(.05,p));const r=simulate(shot.start,dir,p,club,shot.wind,dt,undefined,undefined,face),s=score(r);if(s<best.s)best={p,s,r}};
@@ -71,7 +71,7 @@ export function analyse(shot,kind,at){
  if(Math.abs(a.across)<1)lines.push('Richtung passt.');
  else{
   // Schlagfläche: derselbe Schlag ohne Wind mit und ohne Schlagfläche
-  const s=shot.start,dir=shot.aim+shot.spray,club=CLUBS[shot.clubIndex],face=shot.face||0;
+  const s=shot.start,dir=shot.aim+shot.spray,club=(shot.club||CLUBS[shot.clubIndex]),face=shot.face||0;
   const calmPt=simulate(s,dir,shot.power,club,{x:0,z:0}),calm=relative(s,goal,calmPt);
   const faced=face?relative(s,goal,simulate(s,dir,shot.power,club,{x:0,z:0},1/60,undefined,undefined,face)):calm,byFace=faced.across-calm.across;
   const direct=Math.atan2(goal.x-s.x,-(goal.z-s.z)),ang=a=>Math.atan2(Math.sin(a-direct),Math.cos(a-direct));

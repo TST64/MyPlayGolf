@@ -88,6 +88,14 @@ geneigt ist, und landet steil. Der Driver fliegt gut 200 m und rollt auf dem Fai
 Wedges unter 10 m. Aus dem Rough kommt der Ball etwa 17 % weniger weit, aus dem Sand etwa 36 %; das Rough bremst auch das Ausrollen.
 Auf dem Mond gibt es keine Luft: dort wird eigens kalibriert, in derselben Reihenfolge, etwa 4,5-mal so weit.
 
+## Bedienung am Handy
+
+Unter dem Schlagknopf liegen zwei große Zieltasten (kurz tippen dreht fein, gehalten wird es nach einer halben Sekunde
+schneller) und der Stand zum Ball: links steht der Golfer weiter zum Ziel hin, der Ball fliegt flacher; rechts höher
+(wirksamer Loft ±6°, gilt für den nächsten Schlag). „☰ Optionen“ öffnet Scorecard, Handyschwung, Kalibrieren,
+Slice/Draw einlernen, Sensor-Rohwerte und Hauptmenü. Einen Schlag bricht man ab, indem man den Schlagknopf 3 Sekunden
+ruhig gedrückt hält (das Handy vibriert zur Bestätigung).
+
 ## Schwungmessung
 
 Mit Handyschwung zählt die höchste Drehrate des Schwungs (ungeglättet, in °/s) im Verhältnis zum Kalibrierschwung.

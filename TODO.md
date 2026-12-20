@@ -84,10 +84,10 @@ Legende: **[E]** = zeichnest du im Platz-Editor ein, **[E+C]** = Claude baut ers
 
 ## Bedienung am Handy
 
-- [ ] **Menü am Spieler-Handy** [C] – Vollschwung kalibrieren, Slice/Draw neu einlernen, Sensor-Rohwerte, Hauptmenü in ein Menü statt unter dem Schlagfeld
-- [ ] **Große Zieltasten** [C] – breite Tasten links/rechts direkt unter dem Schlagknopf, mit einer Hand bedienbar, feineres Drehen (erst langsam, dann schneller)
-- [ ] **Schlag abbrechen** [C] – Schlagknopf 3 Sekunden ruhig gedrückt halten = Abbruch (Vibration als Bestätigung)
-- [ ] **Stellung zum Ball** [C] – Tasten „weiter links“, „weiter rechts“, „Mitte“: links = flacherer Ballflug, rechts = steilerer
+- [x] **Menü am Spieler-Handy** [C] – Vollschwung kalibrieren, Slice/Draw neu einlernen, Sensor-Rohwerte, Hauptmenü in ein Menü statt unter dem Schlagfeld
+- [x] **Große Zieltasten** [C] – breite Tasten links/rechts direkt unter dem Schlagknopf, mit einer Hand bedienbar, feineres Drehen (erst langsam, dann schneller)
+- [x] **Schlag abbrechen** [C] – Schlagknopf 3 Sekunden ruhig gedrückt halten = Abbruch (Vibration als Bestätigung)
+- [x] **Stellung zum Ball** [C] – Tasten „weiter links“, „weiter rechts“, „Mitte“: links = flacherer Ballflug, rechts = steilerer
 
 ## Spiel und Physik
 

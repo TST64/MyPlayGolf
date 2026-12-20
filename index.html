@@ -40,13 +40,10 @@
 <div id="bar"><div id="fill"></div></div>
 <div id="clubs"></div>
 <select id="club" aria-label="Schläger"></select>
-<button id="left" aria-label="Nach links zielen">◀</button>
 <button id="swing">Halten und schlagen</button>
-<button id="right" aria-label="Nach rechts zielen">▶</button>
-<button id="cal" class="small">Vollschwung kalibrieren</button>
-<button id="sens" class="small">Handyschwung einschalten</button>
-<button id="learn" class="small" hidden>Slice/Draw einlernen</button>
-<button id="labBtn" class="small" hidden>Sensor-Rohwerte</button>
+<div id="aim"><button id="left" aria-label="Nach links zielen">◀ links</button><button id="right" aria-label="Nach rechts zielen">rechts ▶</button></div>
+<div id="stance" role="group" aria-label="Stand zum Ball"><span>Stand</span><button data-v="-1">◁ links<small>flacher</small></button><button data-v="0" class="on">Mitte</button><button data-v="1">rechts ▷<small>höher</small></button></div>
+<button id="optBtn" class="small">☰ Optionen</button>
 <div id="lab" hidden>
  <p id="labEmpty">Noch kein Schwung aufgezeichnet. Halte den Knopf, schwinge und lass los. Am besten zuerst kalibrieren.</p>
  <div id="labData" hidden>
@@ -59,9 +56,18 @@
  <p id="labNote"></p>
  <textarea id="labText" hidden readonly></textarea>
 </div>
-<button id="padCardBtn" class="small">Scorecard</button>
-<button id="reload" class="small">Hauptmenü</button>
 </div>
+<div id="opts" hidden role="dialog" aria-label="Optionen"><div class="box">
+ <h2>Optionen</h2>
+ <button id="padCardBtn" class="card">Scorecard</button>
+ <button id="sens" class="card">Handyschwung einschalten</button>
+ <button id="cal" class="card">Vollschwung kalibrieren</button>
+ <button id="learn" class="card" hidden>Slice/Draw einlernen</button>
+ <button id="labBtn" class="card" hidden>Sensor-Rohwerte</button>
+ <button id="reload" class="card">Hauptmenü</button>
+ <p class="sub">Schlag abbrechen: den Schlagknopf 3 Sekunden ruhig gedrückt halten.</p>
+ <button id="optClose" class="primary">Schließen</button>
+</div></div>
 
 <div id="lander" hidden>
  <div id="lHud"></div>

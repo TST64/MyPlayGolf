@@ -59,7 +59,7 @@ async function chosen(id){
   return;
  }
  // Bildschirm: keine eigenen Knöpfe, gespielt wird mit den Handys
- for(const i of['reload','cal','club','swing','left','right','sens'])$(i).hidden=true;
+ for(const i of['reload','cal','club','swing','aim','stance','optBtn','sens'])$(i).hidden=true;
  $('lobbyCode').textContent='…';$('lobbyLink').textContent='';$('startRound').disabled=true;
  $('lobbyCourse').textContent=`Platz: ${COURSES.find(c=>c.id===id).name}`;
  show('lobby','Verbindung wird vorbereitet …');

@@ -139,7 +139,9 @@ function warmUp(t,sec){
 let baseY=0,swing=0,lastNow=0;
 // Pro Bild aufrufen: stellt den Golfer an den Ball b und animiert ihn.
 export function updateGolfer(now,sec,b){
- if(!S.flying&&!S.roundOver){golfer.position.set(b.x,b.y-R,b.z);baseY=b.y-R;golfer.rotation.y=-S.aim}
+ if(!S.flying&&!S.roundOver){
+  // Stand zum Ball: links steht der Golfer weiter zum Ziel hin (Ball weiter hinten im Stand), rechts umgekehrt
+  const off=-(S.stance||0)*.25;golfer.position.set(b.x+Math.sin(S.aim)*off,b.y-R,b.z-Math.cos(S.aim)*off);baseY=b.y-R;golfer.rotation.y=-S.aim}
  // Animiertes Modell (golfermodel.js): eigene Steuerung, die gebaute Figur bleibt verborgen
  if(model&&!suited){const dt=Math.min(.1,Math.max(0,(now-lastNow)/1000));lastNow=now;
   animateModel(now,dt,{ready:!S.flying&&!S.roundOver,putt:clubNow===10});golfer.position.y=baseY;return}
