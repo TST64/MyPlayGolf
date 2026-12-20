@@ -76,8 +76,12 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
 #big{position:fixed;inset:0;background:#000c;display:grid;place-items:center;z-index:20;cursor:zoom-out}
 #big[hidden]{display:none}
 #big img{max-width:96vw;max-height:96vh}
-#help{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:15}
-#help[hidden]{display:none}
+#help,#pub{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:15}
+#help[hidden],#pub[hidden]{display:none}
+#pub>div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 20px;width:min(560px,92vw)}
+#pub p{color:var(--mut);margin:8px 0}
+#pubLog{white-space:pre-wrap;font:11px/1.4 ui-monospace,Consolas,monospace;background:#0004;border-radius:6px;padding:8px;max-height:40vh;overflow:auto;margin:8px 0}
+#pubLog:empty{display:none}
 #help>div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 20px;width:min(760px,92vw);max-height:86vh;overflow:auto}
 #help ul{margin:6px 0 0;padding-left:18px;color:var(--mut)}
 #help li{margin-bottom:4px}
@@ -99,7 +103,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <label><input type="checkbox" id="lOther" checked> andere Löcher</label>
   <label><input type="checkbox" id="lFound" checked> erkannte Bäume</label>
  </div></div>
- <button id="undo" title="Strg+Z">↶ Rückgängig</button><button id="open">Öffnen …</button><button id="save" title="Strg+S">Speichern</button>
+ <button id="undo" title="Strg+Z">↶ Rückgängig</button><button id="open">Öffnen …</button><button id="save" title="Strg+S">Speichern</button><button id="pubBtn" title="Platz bauen und ins Spiel übernehmen (braucht python tools/server.py)">Im Spiel veröffentlichen</button>
  <button id="helpBtn" title="Bedienung">?</button>
  <input type="file" id="file" accept=".json,application/json" hidden>
 </header>
@@ -114,6 +118,12 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
 </aside>
 <div id="status"><span id="pos">Lade Daten …</span><span id="note">Änderungen werden zusätzlich automatisch im Browser gesichert.</span></div>
 <div id="birdieBox" hidden><div class="bar">Birdie-Book <span><button id="bbBig" title="Groß zeigen">⤢</button> <button id="bbClose" title="Schließen">✕</button></span></div><img id="birdie" alt="Bahnskizze aus dem Birdie-Book"></div>
+<div id="pub" hidden><div><h2 style="font-size:14px">Im Spiel veröffentlichen</h2>
+ <p>Speichert den Platz in den Projektordner (geodaten/bremer-schweiz/bremer-schweiz-bahnen.json, die alte Datei bleibt als .bak) und baut daraus die Spieldaten. Das dauert ein paar Sekunden.</p>
+ <label><input type="checkbox" id="pubPush"> Danach gleich committen und zu GitHub hochladen (git push), damit das Spiel im Netz den neuen Platz hat</label>
+ <div id="pubLog"></div>
+ <div class="row" style="justify-content:flex-end;gap:8px"><button id="pubClose">Schließen</button><button id="pubGo" class="on">Veröffentlichen</button></div>
+</div></div>
 <div id="help" hidden><div><div class="row" style="justify-content:space-between"><h2 style="font-size:14px">Bedienung</h2><button id="helpClose">Schließen</button></div><ul>
   <li>Verschieben: Karte mit der Maus ziehen (auch mit rechter Taste). Zoomen: Mausrad.</li>
   <li>Bahnlinie: Abschlag (weiß) anklicken, dann jeden Knick, zuletzt die Grünmitte (Fahne). Doppelklick oder Enter beendet.</li>
@@ -425,6 +435,7 @@ cv.addEventListener('wheel',e=>{
 addEventListener('keydown',e=>{
  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
  const k=e.key.toLowerCase();
+ if(!$('pub').hidden){if(e.key==='Escape'&&!publishing)$('pub').hidden=true;return}
  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();return undo()}
  if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();return save()}
  if(e.key==='Enter')return finish();
@@ -736,6 +747,32 @@ $('file').onchange=async()=>{
  $('file').value='';
 };
 $('undo').onclick=undo;
+
+// ---------- Im Spiel veröffentlichen (über tools/server.py) ----------
+let publishing=false;
+$('pubBtn').onclick=()=>{if(!publishing)$('pubLog').textContent='';$('pub').hidden=false};
+$('pubClose').onclick=()=>{if(!publishing)$('pub').hidden=true};
+$('pubGo').onclick=async()=>{
+ if(publishing)return;
+ if(location.protocol==='file:')return $('pubLog').textContent='Der Editor ist als Datei geöffnet. Bitte im Projektordner „python tools/server.py“ starten und http://localhost:8080/tools/platz-editor.html öffnen.';
+ publishing=true;$('pubGo').disabled=$('pubClose').disabled=true;
+ const push=$('pubPush').checked;
+ $('pubLog').textContent=push?'Baue den Platz und lade ihn hoch …':'Baue den Platz …';
+ try{
+  const r=await fetch('/api/veroeffentlichen',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({course:{...course,gespeichert:new Date().toISOString()},push})});
+  if([404,405,501].includes(r.status))throw new Error('server');
+  const j=await r.json();
+  $('pubLog').textContent=j.log;
+  if(j.ok){dirty=false;note(push?'Veröffentlicht und hochgeladen.':'Veröffentlicht. Im Spiel neu laden.')}
+ }catch(e){
+  $('pubLog').textContent=e.message==='server'
+   ?'Dieser Webserver kann nicht veröffentlichen. Bitte den Editor über „python tools/server.py“ starten (nicht „python -m http.server“) und die Seite neu laden.'
+   :'Keine Antwort vom Server: '+e.message;
+ }
+ publishing=false;$('pubGo').disabled=$('pubClose').disabled=false;
+};
+$('pub').onclick=e=>{if(e.target===$('pub')&&!publishing)$('pub').hidden=true};
 addEventListener('beforeunload',e=>{if(dirty){e.preventDefault()}});
 
 resize();panel();

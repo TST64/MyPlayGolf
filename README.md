@@ -250,7 +250,12 @@ des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
    Die Flächenränder werden im Spiel geglättet. „Vorschau zeigen“ (P) baut das Loch in 3D wie im Spiel und rechnet bei
    jeder Änderung neu; mit Umschalt+Klick lässt sich dort ein Putt zur Fahne testen.
    „Speichern“ schreibt `bremer-schweiz-bahnen.json`; die Datei gehört nach `geodaten/bremer-schweiz/`.
-4. `python tools/platz-bauen.py` baut daraus `js/courses/data/bremer-schweiz.json` (Bahnen, Flächen, Bäume) und
+4. „Im Spiel veröffentlichen“ (oben im Editor, nur über `python tools/server.py`) erledigt Schritt 5 ohne Kommandozeile:
+   Der Server speichert die Datei nach `geodaten/bremer-schweiz/bremer-schweiz-bahnen.json` (die vorige bleibt als `.bak`),
+   ruft `platz-bauen.py` auf und zeigt das Protokoll. Ist „committen und hochladen“ angehakt, committet er danach nur
+   die beiden Spieldateien und führt `git push` aus; GitHub Pages hat den Platz dann nach ein bis zwei Minuten.
+   Der Server nimmt das nur vom eigenen Rechner an.
+5. `python tools/platz-bauen.py` baut daraus `js/courses/data/bremer-schweiz.json` (Bahnen, Flächen, Bäume) und
    `bremer-schweiz-hoehen.bin` (Gelände, 2-m-Raster). Übernommen werden alle Löcher mit Bahnlinie. Bäume kommen aus
    dem Laserscan (Oberfläche minus Gelände), Nadelbäume erkennt das Skript am Luftbild aus dem März. Dazu kommen die
    im Editor gesetzten Bäume; an ihren dicken Stämmen prallt der Ball ab.
