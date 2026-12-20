@@ -836,7 +836,7 @@ $('file').onchange=async()=>{const f=$('file').files[0];if(f)load(await f.text()
 $('undo').onclick=undo;
 
 // ---------- Im Spiel veröffentlichen (über tools/server.py) ----------
-let publishing=false;
+let publishing=false,serverOk=null; // serverOk: kennt der laufende Server die Editor-Schnittstelle (tools/server.py in aktueller Fassung)?
 $('pubOut').textContent=`js/courses/data/${PLATZ}.json, ${PLATZ}-hoehen.bin`;$('pubSrc').textContent=`geodaten/${PLATZ}/${PLATZ}-bahnen.json`;
 $('pubBtn').onclick=()=>{if(!publishing)$('pubLog').textContent='';$('pub').hidden=false};
 const G=geo(meta,dgm,found);
@@ -844,6 +844,7 @@ function base64(u8){let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromChar
 $('pubClose').onclick=()=>{if(!publishing)$('pub').hidden=true};
 $('pubGo').onclick=async()=>{
  if(publishing)return;
+ if(serverOk===false)return $('pubLog').textContent='Der laufende Server ist veraltet oder kein Editor-Server (z. B. noch vom letzten Mal geöffnet). Bitte das schwarze Server-Fenster schließen, Platz-Editor.cmd per Doppelklick neu starten und diese Seite neu laden. Deine Bahnen bleiben dabei im Browser erhalten.';
  if(location.protocol==='file:')return $('pubLog').textContent='Der Editor ist als Datei geöffnet. Bitte den Editor mit einem Doppelklick auf „Platz-Editor.cmd“ im Projektordner starten.';
  publishing=true;$('pubGo').disabled=$('pubClose').disabled=true;
  $('pubLog').textContent='Baue den Platz …';
@@ -872,7 +873,7 @@ addEventListener('beforeunload',e=>{if(dirty){e.preventDefault()}});
  const ps=$('platzSel'),opt=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o};
  ps.replaceChildren(opt(PLATZ,course.name||PLATZ));
  // Die Liste der Plätze (Ordner unter geodaten/ mit aufbereiteten Daten) kennt nur tools/server.py
- fetch('/api/plaetze').then(r=>r.ok?r.json():[]).then(list=>{
+ fetch('/api/plaetze').then(r=>{serverOk=r.ok;if(!r.ok&&location.protocol!=='file:')toast('Der Server ist veraltet: schwarzes Fenster schließen und Platz-Editor.cmd neu starten.',true);return r.ok?r.json():[]}).then(list=>{
   if(!list.some(p=>p.ordner===PLATZ))list.push({ordner:PLATZ,name:course.name||PLATZ});
   ps.replaceChildren(...list.map(p=>opt(p.ordner,p.ordner===PLATZ?course.name||p.name:p.name)));ps.value=PLATZ;
  }).catch(()=>{});
