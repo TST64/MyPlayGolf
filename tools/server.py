@@ -36,7 +36,7 @@ LOCK = threading.Lock()
 def write(path, data, mode='w'):
     """Erst in eine Nebendatei, dann umbenennen: eine halb geschriebene Datei gibt es so nie."""
     tmp = path + '.neu'
-    with open(tmp, mode, **({} if 'b' in mode else {'encoding': 'utf-8'})) as f:
+    with open(tmp, mode, **({} if 'b' in mode else {'encoding': 'utf-8', 'newline': '\n'})) as f:  # Zeilenenden wie im Repo (LF)
         f.write(data)
     os.replace(tmp, path)
 
