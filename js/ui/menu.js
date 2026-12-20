@@ -21,6 +21,7 @@ export function openMenu(on=true){
  $('menu').hidden=!on;arm('');
  $('menuRestart').disabled=S.flying||S.lobby;
  if($('setFace'))$('setFace').value=String(settings.face);
+ if($('setMax'))$('setMax').value=String(settings.maxScore);
  if($('setFps'))$('setFps').checked=fps.on;
  if($('setFly'))$('setFly').checked=fly.auto;
  if($('menuFly'))$('menuFly').disabled=S.flying||S.lobby;
@@ -54,6 +55,7 @@ if($('view'))$('view').addEventListener('pointerdown',e=>{if(fly.on&&e.target.id
 addEventListener('keydown',()=>{if(fly.on)stopFly()});
 // Wirkung der Schlagfläche (Slice/Draw)
 if($('setFace'))$('setFace').onchange=()=>save({face:$('setFace').value});
+if($('setMax'))$('setMax').onchange=()=>save({maxScore:$('setMax').value});
 // Schlagweiten einstellen (gespeichert auf diesem Gerät)
 if($('setSave')){
  const done=()=>{$('setDriver').value=settings.driver;$('setPutter').value=settings.putter;$('setSave').textContent='Gespeichert ✓';info()};

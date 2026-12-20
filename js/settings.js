@@ -14,6 +14,10 @@ export const settings={...DEFAULTS};
 // v3: Driver-Standard von 220 auf 192 m (alle Schläger gut 13 % kürzer, näher an der Wirklichkeit)
 try{const s=JSON.parse(localStorage[KEY]||'{}');if(!s.v&&s.putter===20)s.putter=30;if((s.v??0)<3&&s.driver===220)s.driver=192;Object.assign(settings,s,{v:3})}catch(e){}
 if(!FACE_LEVELS.includes(settings.face))settings.face=1;
+// Max-Score: höchstens so viele Schläge über Par je Bahn (0 = aus, 99 = Doppel-Par). Wer ihn erreicht, nimmt auf.
+export const MAX_SCORES=[0,2,3,4,99];
+if(!MAX_SCORES.includes(settings.maxScore))settings.maxScore=3;
+export const maxScoreFor=par=>!settings.maxScore?0:settings.maxScore===99?2*par:par+settings.maxScore;
 
 const clamp=(k,v)=>Math.min(LIMITS[k][1],Math.max(LIMITS[k][0],+v||DEFAULTS[k]));
 export const RATIO={'Driver':1,'Eisen 4':.84,'Holz 5':.81,'Eisen 5':.77,'Eisen 6':.72,'Eisen 7':.67,'Eisen 8':.62,'Eisen 9':.57,'Pitching Wedge':.51,'Sand Wedge':.4};
@@ -21,6 +25,7 @@ export function apply(){calibrate(CLUBS.map(c=>[c,c===CLUBS[PUTTER]?settings.put
 export function save(next){
  for(const k in DEFAULTS)if(k in next)settings[k]=clamp(k,next[k]);
  if('face' in next&&FACE_LEVELS.includes(+next.face))settings.face=+next.face;
+ if('maxScore' in next&&MAX_SCORES.includes(+next.maxScore))settings.maxScore=+next.maxScore;
  try{localStorage[KEY]=JSON.stringify(settings)}catch(e){}
  apply();
 }

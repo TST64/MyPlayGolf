@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {$} from './util.js';
 import {S,R} from './state.js';
 import {launch,advanceBall,final,faceStart,faceCurve} from './physics.js';
-import {settings} from './settings.js';
+import {settings,maxScoreFor} from './settings.js';
 import {analyse,showShot,hideShot} from './feedback.js';
 import {scene} from './scene.js';
 import {course,hole,holeIndex,theme,target,holeCount} from './courses/index.js';
@@ -190,10 +190,15 @@ function stop(kind,t,at){
    fireworks({x:hole.pin.x,y:hole.height(hole.pin.x,hole.pin.z),z:hole.pin.z},diff===-1?3:8,{x:d.x,z:d.z},cam.position)}}
  S.flying=false;v.set(0,0,0);
  if(shot){showShot(current,analyse(shot,kind,at));shot=null}
+ // Max-Score: Wer mit dem nächsten Schlag nicht mehr unter der Grenze bleiben kann, nimmt auf (zählt die Grenze)
+ const cap=maxScoreFor(hole.par),capped=kind!=='holed'&&cap&&!current.done&&current.strokes>=cap-1;
+ if(capped){current.done=true;current.scores[holeIndex]=cap;
+  const {x,z}=hole.pin;current.ball.position.set(x,hole.height(x,z)-.5,z);
+  t=`${kind==='rest'?'':t+' '}Max-Score erreicht: Ball aufgenommen, die Bahn zählt ${cap} Schläge (${toPar(cap-hole.par)}).`}
  // Damenabschlag nicht erreicht: kleine Melodie und „Lady!“ im Bild
  if(kind==='rest'&&current.strokes===1&&!theme.space&&shortOfLadies(current.ball.position)){lady();t=`Lady! ${t}`}
- if(many()&&kind!=='rest')t=`${current.name}: ${t}`;
- advance(kind==='rest'&&many()?'':t);
+ if(many()&&(kind!=='rest'||capped))t=`${current.name}: ${t}`;
+ advance(kind==='rest'&&many()&&!capped?'':t);
 }
 
 const last=()=>holeIndex>=holeCount()-1;
