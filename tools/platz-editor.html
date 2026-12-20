@@ -160,7 +160,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Morast (9): moorige Senke mit Schilf, kein sichtbares Wasser, aber wie Wasser mit roten (oder gelben) Pfählen begrenzt: ein Ball darin kostet einen Strafschlag.</li>
   <li>Vegetation (7): Fläche umfahren, darin wachsen zufällig Bäume und Büsche; Mindest- und Höchsthöhe und Blickdichte einstellbar.</li>
   <li>Parkplatz (8): ebene Asphaltfläche mit Stellplätzen und geparkten Autos (Belegung einstellbar, Ball daran prallt ab, darauf standardmäßig im Aus).</li>
-  <li>Bauwerke: Gebäude (O), Terrasse (R), Brücke (Q). Aus-Fläche (N): alles hinter der Ausgrenze; am Rand stehen weiße Pfähle. Sie gilt nur für die Bahn, in der sie gezeichnet ist.</li>
+  <li>Bauwerke: Gebäude (O), Terrasse (R), Brücke (Q). Spielfläche (N): die ganze Bahn mit Abschlag und Grün entlang der Ausgrenze umfahren; außerhalb ist Aus, an der Linie stehen weiße Pfähle. Die Karte graut alles außerhalb leicht ab. Gilt nur für die Bahn, in der sie gezeichnet ist. (Umfährt man stattdessen nur Gelände hinter der Ausgrenze, ohne den Abschlag, ist dieses Gelände Aus.)</li>
   <li>3D-Vorschau (P): zeigt das gewählte Loch wie im Spiel; im eigenen Fenster lässt sie sich daneben offen halten.</li>
  </ul></div></div>
 
@@ -188,7 +188,7 @@ const TYPES={
  plateau:{label:'Plateau',key:'e',stroke:'#c58cff',fill:'rgba(190,130,255,.16)',dh:0},
  gebaeude:{label:'Gebäude',key:'o',stroke:'#c8503a',fill:'rgba(245,240,230,.75)'},
  terrasse:{label:'Terrasse',key:'r',stroke:'#8a5a32',fill:'rgba(170,120,75,.6)'},
- aus:{label:'Aus-Fläche',key:'n',stroke:'#ffffff',fill:'rgba(255,255,255,.22)'},
+ aus:{label:'Spielfläche',key:'n',stroke:'#ffffff',fill:'rgba(255,255,255,.22)'},
  hochrough:{label:'Hohes Rough',key:'0',stroke:'#a4c24a',fill:'rgba(70,100,30,.45)'},
  morast:{label:'Morast',key:'9',stroke:'#c98a4a',fill:'rgba(90,80,40,.5)'},
  weide:{label:'Pferdeweide',key:'c',stroke:'#e0c070',fill:'rgba(200,180,90,.22)'},
@@ -281,6 +281,7 @@ function render(){
  // andere Löcher gedämpft, aktuelles Loch kräftig
  drawFound();
  course.holes.forEach((h,i)=>{if(i!==cur&&$('lOther').checked)drawHole(h,false)});
+ shadeOut(H());
  drawHole(H(),true);
  course.holes.forEach((h,i)=>{if(h.path.length&&(i===cur||$('lOther').checked))badge(h,i===cur)});
  if(draft.length)drawDraft();
@@ -289,11 +290,18 @@ function poly(pts,close){g.beginPath();pts.forEach((p,i)=>{const [x,y]=toS(p[0],
 // erzeugte Pflanzen je Vegetationsfläche merken (neu, sobald sich Punkte oder Werte ändern)
 const vegMemo=new Map();
 function vegCache(s){const k=JSON.stringify([s.pts,s.hmin,s.hmax,s.dichte]);let v=vegMemo.get(k);if(!v){if(vegMemo.size>50)vegMemo.clear();v=vegetation(s.pts,s);vegMemo.set(k,v)}return v}
+// Spielfläche der gewählten Bahn: alles außerhalb leicht abgrauen (dort ist Aus)
+const isField=(h,s)=>s.type==='aus'&&h.path.length>0&&inside(h.path[0],s.pts);
+function shadeOut(h){
+ const f=h.shapes.filter(s=>isField(h,s));if(!f.length)return;
+ g.save();g.beginPath();g.rect(-10,-10,W+20,Hh+20);for(const s of f){s.pts.forEach((p,i)=>{const [x,y]=toS(p[0],p[1]);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath()}
+ g.fillStyle='rgba(20,20,20,.35)';g.fill('evenodd');g.restore();
+}
 function drawHole(h,active){
  g.globalAlpha=active?1:.45;
  const order=['weide','hochrough','morast','fairway','abschlag','green','wasser','bunker','plateau','huegel','tal','terrasse','gebaeude','aus'];
  [...h.shapes.entries()].filter(([,s])=>active||s.type!=='aus').sort((a,b)=>order.indexOf(a[1].type)-order.indexOf(b[1].type)).forEach(([i,s])=>{
-  const t=s.type==='abschlag'&&TEE[s.farbe]?{...TYPES.abschlag,stroke:TEE[s.farbe][1]}:TYPES[s.type],rel=RELIEF.includes(s.type);poly(OBJ.includes(s.type)?s.pts:smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);g.fillStyle=t.fill;g.fill();
+  const t=s.type==='abschlag'&&TEE[s.farbe]?{...TYPES.abschlag,stroke:TEE[s.farbe][1]}:TYPES[s.type],rel=RELIEF.includes(s.type);poly(OBJ.includes(s.type)?s.pts:smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);if(!isField(h,s)){g.fillStyle=t.fill;g.fill()}
   if(rel)g.setLineDash([6,4]);g.lineWidth=active&&sel?.kind==='shape'&&sel.i===i?3:1.5;g.strokeStyle=t.stroke;g.stroke();g.setLineDash([]);
   if(s.type==='wald'&&view.s>.25){for(const v of vegCache(s)){const [x,y]=toS(v.x,v.z),r=Math.max(1.5,(v.t==='baum'?v.r:v.d/2)*view.s);g.beginPath();g.arc(x,y,r,0,7);
    g.fillStyle=v.t==='baum'?(v.nadel?'rgba(30,90,50,.55)':'rgba(60,150,50,.5)'):'rgba(30,80,30,.6)';g.fill()}}
@@ -646,7 +654,7 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  bunkerauto:'Klick mitten in einen Bunker auf dem Luftbild: sein Umriss wird erkannt und als Bunker eingetragen. Am besten nah heranzoomen.',
  gebaeude:'Gebäude: Ecken des Grundrisses anklicken, Klick auf den ersten Punkt oder Enter schließt. Danach Geschosse wählen.',
  terrasse:'Terrasse: Umriss umfahren; Tische mit Stühlen und Sonnenschirmen werden darauf verteilt.',
- aus:'Aus-Fläche: entweder die Grenze um die ganze Bahn umfahren (Abschlag und Grün liegen darin, außerhalb ist Aus) oder nur das Gelände hinter der Ausgrenze (darin ist Aus). Der Editor erkennt die Art am Abschlag. An der Linie stehen im Spiel weiße Pfähle. Tipp: Birdie-Book rechts groß öffnen und die Ausgrenze von dort übernehmen.',
+ aus:'Spielfläche: die ganze Bahn mit Abschlag und Grün entlang der Ausgrenze umfahren. Außerhalb ist Aus, an der Linie stehen im Spiel weiße Pfähle; die Karte graut das Aus leicht ab. Tipp: Birdie-Book rechts groß öffnen und die Ausgrenze von dort übernehmen. (Ohne den Abschlag darin gilt die Fläche umgekehrt als Aus-Gelände.)',
  bruecke:'Steinbrücke entlang einer Linie: Anfang klicken, Knicke (werden gerundet), Ende mit Doppelklick oder Enter. Danach Breite und Bogen einstellen.',
  busch:'Klick setzt einen dichten Busch (5 m hoch, 4 m breit), durch den der Ball nicht kommt. Danach Höhe und Breite einstellen.',
  hecke:'Hecke entlang einer Linie: Anfang klicken, jeden Knick, Ende mit Doppelklick oder Enter. Danach Höhe und Breite einstellen.',
@@ -678,6 +686,7 @@ function panel(){
  $('info').innerHTML=`<b>Loch ${h.nr}</b>`+(SC?`<span>Par ${h.par} · ${SC.weiss[cur]} m weiß, ${SC.rot[cur]} m rot</span>`
    :`<span>Par <select id="hpar">${[3,4,5,6].map(p=>`<option${p===h.par?' selected':''}>${p}</option>`).join('')}</select></span>`)+
   (hasL?`<span>Linie ${Math.round(L)} m`+(SC?` <span class="diff">(${L>=SC.weiss[cur]?'+':'−'}${Math.abs(Math.round(L-SC.weiss[cur]))})</span>`:'')+'</span>':'<span class="diff">keine Bahnlinie</span>')+
+  (hasL&&!h.shapes.some(s=>s.type==='aus')?'<span class="diff" title="Ohne Spielfläche gilt nur der Rand des Geländes als Aus">keine Spielfläche</span>':'')+
   `<span>Bodenwellen ${levelSelect('wellen',h.wellen??DEFAULTS.wellen,'hw')}</span>`;
  $('hw').onfocus=snapshot;$('hw').onchange=()=>{H().wellen=+$('hw').value;changed()};
  if($('hpar')){$('hpar').onfocus=snapshot;$('hpar').onchange=()=>{H().par=+$('hpar').value;changed()}}
@@ -735,7 +744,7 @@ function props(){
   // Hügel und Tal: eine Höhe von -10 bis +10 m; das Vorzeichen bestimmt, ob es ein Hügel oder ein Tal ist
   if(s.type==='gebaeude'){head('Gebäude');p.append(slider('Geschosse',s.geschosse??1,1,8,1,v=>String(v),v=>s.geschosse=v));
    const x=document.createElement('small');x.textContent='Weiße Wände (3 m je Geschoss), rotes Walmdach. Ecken mit Auswählen verschieben. Ein Ball im Gebäude ist im Aus.';p.append(x)}
-  if(s.type==='aus'){head('Aus-Fläche');const x=document.createElement('small');const around=h.path.length&&inside(h.path[0],s.pts);x.textContent=(around?'Als Grenze um die Bahn gezeichnet (der Abschlag liegt darin): Ein Ball, der außerhalb liegen bleibt, ist im Aus.':'Um das Gelände hinter der Ausgrenze gezeichnet: Ein Ball, der hier liegen bleibt, ist im Aus.')+' Schlag und Distanz. Am Rand stehen im Spiel weiße Pfähle etwa alle 10 m. Gilt nur für diese Bahn.';p.append(x)}
+  if(s.type==='aus'){head(h.path.length&&inside(h.path[0],s.pts)?'Spielfläche':'Aus-Gelände');const x=document.createElement('small');const around=h.path.length&&inside(h.path[0],s.pts);x.textContent=(around?'Die Bahn mit Abschlag: Ein Ball, der außerhalb liegen bleibt, ist im Aus.':'Der Abschlag liegt nicht darin, darum gilt die Fläche als Aus-Gelände: Ein Ball, der hier liegen bleibt, ist im Aus.')+' Schlag und Distanz. Am Rand stehen im Spiel weiße Pfähle etwa alle 10 m. Gilt nur für diese Bahn.';p.append(x)}
   if(s.type==='morast'){head('Morast');p.append(slider('Tiefe',s.tiefe??.6,.1,1.5,.05,m,v=>s.tiefe=v));const d=document.createElement('div');d.className='row';
    d.innerHTML=`Pfähle <select id="mp"><option value="rot"${s.pfahl!=='gelb'?' selected':''}>rot (seitlich droppen)</option><option value="gelb"${s.pfahl==='gelb'?' selected':''}>gelb (dahinter droppen)</option></select>`;p.append(d);
    $('mp').onfocus=snapshot;$('mp').onchange=()=>{if($('mp').value==='gelb')s.pfahl='gelb';else delete s.pfahl;changed()}}
