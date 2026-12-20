@@ -46,3 +46,11 @@ export function ladyTune(){
  const seq=[['C5',.0],['E5',.18],['G5',.36],['C6',.6],['B5',.84],['A5',1.02],['G5',1.26],['E5',1.5],['F5',1.68],['D6',1.86],['C6',2.2]];
  for(const [n,t] of seq)tone(N[n],N[n]*.995,.32,.16,t);
 }
+
+// Applaus: viele kurze Klatscher (gefiltertes Rauschen), erst dicht, dann abebbend. k = Stärke (1 = Par)
+export function applause(k=1){
+ if(!ac||S.pad)return;
+ const n=Math.round(70*k),len=2.2+k;
+ for(let i=0;i<n;i++){const t=Math.pow(Math.random(),1.6)*len;noise(1100+Math.random()*1800,.05+Math.random()*.04,(.12+Math.random()*.12)*Math.min(1,k)*(1-t/len*.7),t+.25)}
+ noise(600,len,.04*k,.2);
+}

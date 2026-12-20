@@ -10,6 +10,8 @@ import {trees,fades,clouds,bird,wings,flag,pin,wave,SWAY,meteorTick} from './wor
 import {updateGolfer} from './golfer.js';
 import {updateDeer} from './world/deer.js';
 import {updateHorses} from './world/horses.js';
+import {updateShark} from './world/shark.js';
+import {updateFireworks,fireworksActive} from './world/fireworks.js';
 import {tick,trace} from './game.js';
 import {focus,current} from './players.js';
 import {mark} from './clubs.js';
@@ -47,7 +49,7 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  requestAnimationFrame(loop);
  const menus=!$('screens').hidden;
  if(S.pad&&!menus){prev=now;if(S.holding)S.charge=S.motion?norm():(1-Math.cos((now-S.t0)/450))/2;bar();return}
- const busy=S.lander||S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
+ const busy=S.lander||fireworksActive()||S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
  if(!busy&&now-prev<IDLE_MS)return;
  const dt=Math.min(.05,(now-prev)/1000);prev=now;
  // Spielmodus Mondlandung: eigene Steuerung, Kamera und Anzeige (lander.js)
@@ -85,6 +87,8 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  updateDeer(sec,dt,b,S.aim,S.flying?b:null);
  meteorTick(sec,cam);
  updateHorses(sec,dt);
+ updateShark(sec,dt,b);
+ updateFireworks(dt);
  windSound(sec);
  // Bäume zwischen Kamera und Ball durchsichtig machen
  const ax=cam.position.x,az=cam.position.z,dx=b.x-ax,dz=b.z-az,len=dx*dx+dz*dz||1;

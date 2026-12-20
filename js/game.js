@@ -11,7 +11,9 @@ import {course,hole,holeIndex,theme,target,holeCount} from './courses/index.js';
 import {buildWorld} from './world/index.js';
 import {players,current,setCurrent,whoIsNext,toTee,broadcast,css,tell} from './players.js';
 import {wind,newWind} from './wind.js';
-import {noise,tone,ladyTune} from './audio.js';
+import {noise,tone,ladyTune,applause} from './audio.js';
+import {fireworks} from './world/fireworks.js';
+import {cam} from './scene.js';
 import {project,pathLength} from './courses/builder.js';
 import {setShirt} from './golfer.js';
 import {CLUBS,PUTTER,PUTT_GAIN,PUTT_AMP,setClub,autoClub,onGreen,teeShot} from './clubs.js';
@@ -160,7 +162,12 @@ export function toPar(n){return n===0?'Par':n===-1?'Birdie':n===-2?'Eagle':n<-2?
 // Ball liegt still: Geräusch, Auswertung, dann ist der Nächste dran.
 function stop(kind,t,at){
  if(kind==='water'){noise(700,.7,.8);noise(2000,.4,.4,.1)}
- if(kind==='holed'){tone(500,200,.15,.4);[523,659,784,1047].forEach((f,i)=>tone(f,f,.35,.25,.3+i*.14))}
+ if(kind==='holed'){tone(500,200,.15,.4);[523,659,784,1047].forEach((f,i)=>tone(f,f,.35,.25,.3+i*.14));
+  // Par: Applaus. Birdie: dazu ein kleines Feuerwerk hinter dem Grün, Eagle oder besser: ein großes
+  const diff=current.strokes-hole.par;
+  if(diff<=0)applause(diff===0?1:diff===-1?1.3:1.7);
+  if(diff<0){const d=new THREE.Vector3();cam.getWorldDirection(d);d.y=0;d.normalize();
+   fireworks({x:hole.pin.x,y:hole.height(hole.pin.x,hole.pin.z),z:hole.pin.z},diff===-1?3:8,{x:d.x,z:d.z},cam.position)}}
  S.flying=false;v.set(0,0,0);
  if(shot){showShot(current,analyse(shot,kind,at));shot=null}
  // Damenabschlag nicht erreicht: kleine Melodie und „Lady!“ im Bild
