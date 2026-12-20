@@ -90,6 +90,28 @@ function makeCloth(){cg=new THREE.PlaneGeometry(2.4,1.4,24,8);cg.translate(1.2,0
 
 let obstacles=[],theme=null;
 const flat=m=>{m.castShadow=false;return m};
+// Gleiche Kleinteile (Pfähle, Zielpfosten, Abschlagmarken) sammeln und nach decorate() als je eine Instanz-Gruppe
+// zeichnen: ein Zeichenaufruf je Form und Farbe statt einer je Teil (wichtig für Handys).
+const BATCH=new Map(),UNIT_CYL=new THREE.CylinderGeometry(1,1,1,6).translate(0,.5,0),UNIT_CYL8=new THREE.CylinderGeometry(1,1,1,8).translate(0,.5,0),UNIT_BALL=new THREE.SphereGeometry(1,10,7);
+function batch(geo,color,x,y,z,sx,sy,sz,shadow=true){
+ const k=geo.uuid+'/'+color+'/'+shadow;let b=BATCH.get(k);if(!b)BATCH.set(k,b={geo,color,shadow,list:[]});b.list.push([x,y,z,sx,sy,sz]);
+}
+function flushBatch(){
+ const o=new THREE.Object3D();
+ for(const b of BATCH.values()){
+  const m=new THREE.InstancedMesh(b.geo,new THREE.MeshLambertMaterial({color:b.color}),b.list.length);m.castShadow=b.shadow;m.receiveShadow=true;
+  b.list.forEach(([x,y,z,sx,sy,sz],i)=>{o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.updateMatrix();m.setMatrixAt(i,o.matrix)});
+  m.computeBoundingSphere();scene.add(m);
+ }
+ BATCH.clear();
+}
+// Mehrere nicht indizierte Formen (mit Lage) zu einer zusammenfassen, z. B. die Kugeln einer Wolke
+function merged(parts){
+ const pos=[],nor=[],v=new THREE.Vector3(),n=new THREE.Vector3(),nm=new THREE.Matrix3();
+ for(const [g,mat] of parts){const p=g.attributes.position,q=g.attributes.normal;nm.getNormalMatrix(mat);
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(mat);n.fromBufferAttribute(q,i).applyMatrix3(nm).normalize();pos.push(v.x,v.y,v.z);nor.push(n.x,n.y,n.z)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));return g;
+}
 
 // Bausteine für hole.decorate(kit). y ist jeweils die Bodenhöhe am Fußpunkt.
 const kit={
@@ -120,9 +142,9 @@ const kit={
  reed(x,z,h,y=0){mesh(new THREE.ConeGeometry(.09,h,5),0x5d7d2a,x,y+.1,z)},
  lily(x,z,y=0){flat(mesh(new THREE.CylinderGeometry(.6,.6,.05,9),0x3f8f3a,x,y-.2,z))},
  // Pfahl; s < 1 macht ihn schlanker und etwas niedriger (Auspfähle: s = .45 → 5,4 cm dick, 0,9 m hoch)
- stake(color,x,y,z,s=1){const h=1.2*(.55+.45*s);mesh(new THREE.CylinderGeometry(.12*s,.12*s,h,6),{white:0xffffff,red:0xc23a32,yellow:0xe3c43a}[color]??color,x,y+h/2,z)},
+ stake(color,x,y,z,s=1){const h=1.2*(.55+.45*s);batch(UNIT_CYL,{white:0xffffff,red:0xc23a32,yellow:0xe3c43a}[color]??color,x,y,z,.12*s,h,.12*s)},
  // Zielpfosten am Knick eines Doglegs: rot-weiß gestreift, von weitem zu sehen
- post(x,y,z){for(let i=0;i<6;i++)mesh(new THREE.CylinderGeometry(.18,.18,1,8),i%2?0xffffff:0xd92b2b,x,y+.5+i,z)},
+ post(x,y,z){for(let i=0;i<6;i++)batch(UNIT_CYL8,i%2?0xffffff:0xd92b2b,x,y+i,z,.18,1,.18)},
  // Wald aus Messdaten: viele Bäume als Instanzen (ein Zeichenaufruf je Teil). t = {x,y,z,h,r,conifer,trunk}
  // trunk: Anteil der Höhe, ab dem die Krone beginnt (große alte Laubbäume); ohne Angabe eine rundere Krone.
  forest(list){
@@ -294,7 +316,7 @@ function water(g,x,z,y=0){const m=flat(mesh(g,0x2f8fc4,x,y-.25,z));m.rotation.x=
 function teeMarkers(hole){
  const {x,z}=hole.tee,a=hole.teeDir,rx=Math.cos(a),rz=Math.sin(a);
  for(const s of[-1,1]){const px=x+rx*s*3.2,pz=z+rz*s*3.2,y=hole.height(px,pz);
-  mesh(new THREE.SphereGeometry(.12,12,8),0xd92b2b,px,y+.12,pz);mesh(new THREE.CylinderGeometry(.03,.03,.08,6),0xffffff,px,y+.04,pz)}
+  batch(UNIT_BALL,0xd92b2b,px,y+.12,pz,.12,.12,.12);batch(UNIT_CYL,0xffffff,px,y,pz,.03,.08,.03)}
 }
 
 // Sternschnuppe (Meteor) auf dem Mond: alle 10 bis 35 Sekunden ein heller Strich, der vor der Kamera
@@ -353,14 +375,16 @@ export function buildScenery(hole,th,rng){
  trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();pin.clear();meteor=null;resetHorses();resetPonds();
  obstacles=hole.obstacles;theme=th;
  hole.decorate.call(hole,{...kit,rng});
- teeMarkers(hole);
+ teeMarkers(hole);flushBatch();
 
  const {x:gx,z:gz,depth}=hole.ground;
  if(th.space)space(hole,rng);
  else{
   for(let i=0;i<12;i++){
    const g=new THREE.Group();g.position.set(gx+rng()*300-150,42+rng()*25,gz-rng()*depth*.6);scene.add(g);clouds.push(g);
-   for(let k=0;k<9;k++){const r=2.5+rng()*3.5*(1-Math.abs(k-4)/6),m=flat(mesh(new THREE.IcosahedronGeometry(r,2),0xffffff,(k-4)*2.6+rng()*2,r*.35,rng()*5-2.5));m.scale.y=.65;m.material.emissive.setHex(0x555f66);g.add(m)}
+   // neun abgeflachte Kugeln, zu einer Form zusammengefasst (ein Zeichenaufruf je Wolke)
+   const parts=[];for(let k=0;k<9;k++){const r=2.5+rng()*3.5*(1-Math.abs(k-4)/6);parts.push([new THREE.IcosahedronGeometry(r,2),new THREE.Matrix4().compose(new THREE.Vector3((k-4)*2.6+rng()*2,r*.35,rng()*5-2.5),new THREE.Quaternion(),new THREE.Vector3(1,.65,1))])}
+   const m=flat(mesh(merged(parts),0xffffff,0,0,0));m.material.emissive.setHex(0x555f66);scene.remove(m);g.add(m);
   }
   scene.add(bird);
   bird.add(mesh(new THREE.ConeGeometry(.25,1.2,6),0x222222,0,0,0));bird.children[0].rotation.z=-Math.PI/2;

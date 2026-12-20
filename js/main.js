@@ -19,6 +19,7 @@ import {info} from './hud.js';
 import {norm} from './input.js';
 import './swinglab.js';
 import {windSound} from './audio.js';
+import {fps,frameDone} from './fps.js';
 import {landerTick} from './lander.js';
 import {boot} from './ui/screens.js';
 import './ui/menu.js';
@@ -49,11 +50,11 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  requestAnimationFrame(loop);
  const menus=!$('screens').hidden;
  if(S.pad&&!menus){prev=now;if(S.holding)S.charge=S.motion?norm():(1-Math.cos((now-S.t0)/450))/2;bar();return}
- const busy=S.lander||fireworksActive()||S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
+ const busy=fps.on||S.lander||fireworksActive()||S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
  if(!busy&&now-prev<IDLE_MS)return;
  const dt=Math.min(.05,(now-prev)/1000);prev=now;
  // Spielmodus Mondlandung: eigene Steuerung, Kamera und Anzeige (lander.js)
- if(S.lander){aimLine.visible=false;landerTick(dt,now/1000);meteorTick(now/1000,cam);ren.render(scene,cam);return}
+ if(S.lander){aimLine.visible=false;landerTick(dt,now/1000);meteorTick(now/1000,cam);ren.render(scene,cam);frameDone(ren,now);return}
  // Zielen: erst langsam (gut 3° pro Sekunde, kurzes Tippen = Feinkorrektur), nach einer halben Sekunde schneller bis 34°/s
  if(S.turn!==lastTurn){lastTurn=S.turn;turnAt=now}
  if(S.flying){if(now-S.swingAt>180){tick(Math.min(.033,dt));info()}}else if(S.turn){const t=(now-turnAt)/1000;S.aim+=S.turn*dt*(t<.5?.06:Math.min(.6,.06+(t-.5)*.7))}
@@ -97,5 +98,5 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  for(const f of fades){const u=Math.max(0,Math.min(1,((f.x-ax)*dx+(f.z-az)*dz)/len)),hide=Math.hypot(f.x-ax-u*dx,f.z-az-u*dz)<f.r+.8;if(hide!==f.hidden)f.set(hide)}
  cam.position.y=Math.max(cam.position.y,hole.height(cam.position.x,cam.position.z)+2.5);
  followSun(b);
- ren.render(scene,cam);
+ ren.render(scene,cam);frameDone(ren,now);
 })();

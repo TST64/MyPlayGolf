@@ -97,7 +97,8 @@ export function terrace(pts,height,rng=Math.random){
  // Sitzgruppen in einem Raster, mit Abstand zum Rand
  const xs=P.map(p=>p[0]),zs=P.map(p=>p[1]),edge=(px,pz)=>{let m=Infinity;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((px-a[0])*dx+(pz-a[1])*dz)/L));m=Math.min(m,Math.hypot(a[0]+t*dx-px,a[1]+t*dz-pz))}return m};
  const wood=mat(0xffffff),metal=mat(0x3a3f44),cloth=mat(0xf2efe6);
- const add=(g,m,px,py,pz,ry=0)=>{const o=new THREE.Mesh(g,m);o.position.set(px,py,pz);o.rotation.y=ry;o.castShadow=true;scene.add(o)};
+ // Tische, Stühle und Schirme: je Teil eine Instanz-Gruppe (ein Zeichenaufruf statt einem je Teil)
+ const groups=new Map(),add=(g,m,px,py,pz,ry=0)=>{const k=g.uuid+m.uuid;(groups.get(k)||groups.set(k,{g,m,l:[]}).get(k)).l.push([px,py,pz,ry])};
  const top=new THREE.CylinderGeometry(.45,.45,.05,12),leg=new THREE.CylinderGeometry(.04,.04,.72,6),seat=new THREE.BoxGeometry(.45,.05,.45),back=new THREE.BoxGeometry(.45,.45,.05),
   cleg=new THREE.BoxGeometry(.04,.45,.04),pole=new THREE.CylinderGeometry(.03,.03,2.3,6),shade=new THREE.ConeGeometry(1.3,.45,8);
  for(let gx=Math.min(...xs)+1.8;gx<Math.max(...xs)-1;gx+=3.6)for(let gz=Math.min(...zs)+1.8;gz<Math.max(...zs)-1;gz+=3.6){
@@ -107,6 +108,9 @@ export function terrace(pts,height,rng=Math.random){
   for(let k=0;k<4;k++){const a=r0+k*Math.PI/2,cx=gx+Math.sin(a)*.8,cz=gz+Math.cos(a)*.8;
    add(seat,wood,cx,y+.45,cz,a);add(back,wood,cx+Math.sin(a)*.22,y+.7,cz+Math.cos(a)*.22,a);add(cleg,metal,cx,y+.22,cz,a)}
  }
+ const o=new THREE.Object3D();
+ for(const {g,m,l} of groups.values()){const im=new THREE.InstancedMesh(g,m,l.length);im.castShadow=true;
+  l.forEach(([px,py,pz,ry],i)=>{o.position.set(px,py,pz);o.rotation.set(0,ry,0);o.updateMatrix();im.setMatrixAt(i,o.matrix)});im.computeBoundingSphere();scene.add(im)}
 }
 
 // Steinbrücke: Linie pts (beliebig viele Knicke, weich gerundet), Breite w, Bogenhöhe arch über der Verbindung
