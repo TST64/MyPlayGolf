@@ -97,9 +97,12 @@ export function animateModel(now,dt,{ready,putt}){
   else if(now-model.prepAt>=30000+model.acts['02_Idle_2'].getClip().duration*1000){model.prepAt=now;model.mode='prep'}
   else{const a=play('10_DriverSwing',{manual:true});a.time=T.addr*.5;model.hold=T.addr;model.mode='addr'}
  }else{
-  // zuschauen: Idle-Animationen im Wechsel, alle 8 bis 14 Sekunden eine andere
-  if(model.mode!=='idle'||now>model.idleAt){const n=['02_Idle_1','02_Idle_3','02_Idle_4','02_Idle_1'][Math.floor(Math.random()*4)];model.idleName=n;model.idleAt=now+8000+Math.random()*6000}
-  play(model.idleName);model.mode='idle';
+  // zuschauen: ruhig stehen (02_Idle_1); alle 15 bis 25 Sekunden einmal eine kleine Bewegung (02_Idle_3 oder 02_Idle_2),
+  // danach wieder ruhig. 02_Idle_4 (Arme weit ausbreiten, sah wie eine T-Pose aus) wird nicht mehr gezeigt.
+  if(model.mode!=='idle'){model.idleName='02_Idle_1';model.idleAt=now+15000+Math.random()*10000}
+  else if(model.idleName!=='02_Idle_1'&&now>model.idleEnd){model.idleName='02_Idle_1';model.idleAt=now+15000+Math.random()*10000}
+  else if(model.idleName==='02_Idle_1'&&now>model.idleAt){model.idleName=Math.random()<.6?'02_Idle_3':'02_Idle_2';model.idleEnd=now+model.acts[model.idleName].getClip().duration*1000-300}
+  play(model.idleName,{loop:model.idleName==='02_Idle_1'});model.mode='idle';
  }
  model.mixer.update(dt);
 }

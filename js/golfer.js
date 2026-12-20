@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {scene,mesh} from './scene.js';
 import {S,R} from './state.js';
+import {hole} from './courses/index.js';
 import {loadModel,animateModel,setClub as modelClub,modelColor,model} from './golfermodel.js';
 
 // Die Figur ist in eigenen Einheiten gebaut (gut 3,6 m hoch) und wird auf echte Größe gebracht (etwa 1,80 m).
@@ -141,7 +142,13 @@ let baseY=0,swing=0,lastNow=0;
 export function updateGolfer(now,sec,b){
  if(!S.flying&&!S.roundOver){
   // Stand zum Ball: links steht der Golfer weiter zum Ziel hin (Ball weiter hinten im Stand), rechts umgekehrt
-  const off=-(S.stance||0)*.25;golfer.position.set(b.x+Math.sin(S.aim)*off,b.y-R,b.z-Math.cos(S.aim)*off);baseY=b.y-R;golfer.rotation.y=-S.aim}
+  const off=-(S.stance||0)*.25,gx=b.x+Math.sin(S.aim)*off,gz=b.z-Math.cos(S.aim)*off;golfer.position.set(gx,b.y-R,gz);golfer.rotation.y=-S.aim;
+  // Füße auf den Boden: Der Golfer steht gut 1,5 m neben dem Ball. Höchste Stelle unter den Füßen nehmen, sonst
+  // versinkt er an Hängen und in Mulden bis zu den Knöcheln (lieber schwebt ein Fuß ein paar Zentimeter).
+  baseY=b.y-R;if(hole?.height){const c=Math.cos(S.aim),s=Math.sin(S.aim);let top=-Infinity;
+   for(const lx of[-1.35,-1.6,-1.85])for(const lz of[-.35,0,.35]){const x=gx+lx*c-lz*s,z=gz+lx*s+lz*c;top=Math.max(top,hole.height(x,z))}
+   if(top>-Infinity)baseY=top}
+ }
  // Animiertes Modell (golfermodel.js): eigene Steuerung, die gebaute Figur bleibt verborgen
  if(model&&!suited){const dt=Math.min(.1,Math.max(0,(now-lastNow)/1000));lastNow=now;
   animateModel(now,dt,{ready:!S.flying&&!S.roundOver,putt:clubNow===10});golfer.position.y=baseY;return}

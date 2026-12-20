@@ -1,17 +1,18 @@
 // Einstellungen, die auf diesem Gerät gespeichert bleiben (localStorage): Weite des Drivers und des Putters
 // bei voller Kraft auf der Erde. Gilt dort, wo gerechnet wird, also am Bildschirm bzw. beim Alleinspielen.
-// Die übrigen Schläger folgen dem Driver mit festen Abständen (bei 220 m: Eisen 4 185 m, Holz 5 178 m … Sand Wedge 88 m).
+// Die übrigen Schläger folgen dem Driver mit festen Abständen (bei 192 m: Eisen 4 161 m, Eisen 7 129 m … Sand Wedge 77 m).
 import {CLUBS,PUTTER} from './clubs.js';
 import {calibrate} from './physics.js';
 
 const KEY='golfSettings';
-export const DEFAULTS={driver:220,putter:30};
+export const DEFAULTS={driver:192,putter:30};
 // Wirkung der Schlagfläche (Slice/Draw): 0 aus, .5 leicht, 1 normal, 1.5 stark
 export const FACE_LEVELS=[0,.5,1,1.5];
 export const LIMITS={driver:[100,350],putter:[3,60]};
 export const settings={...DEFAULTS};
 // v2: Putter-Standard von 20 auf 30 m; wer den alten Standard gespeichert hatte, bekommt den neuen
-try{const s=JSON.parse(localStorage[KEY]||'{}');if(!s.v&&s.putter===20)s.putter=30;Object.assign(settings,s,{v:2})}catch(e){}
+// v3: Driver-Standard von 220 auf 192 m (alle Schläger gut 13 % kürzer, näher an der Wirklichkeit)
+try{const s=JSON.parse(localStorage[KEY]||'{}');if(!s.v&&s.putter===20)s.putter=30;if((s.v??0)<3&&s.driver===220)s.driver=192;Object.assign(settings,s,{v:3})}catch(e){}
 if(!FACE_LEVELS.includes(settings.face))settings.face=1;
 
 const clamp=(k,v)=>Math.min(LIMITS[k][1],Math.max(LIMITS[k][0],+v||DEFAULTS[k]));
