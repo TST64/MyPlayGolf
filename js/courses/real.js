@@ -38,6 +38,10 @@ const RELIEF=['huegel','tal','plateau'];
 const OBJ=['gebaeude','terrasse','aus','weide'];                             // Bauwerke: nur Schmuck (und Aus im Gebäude)                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
 const GREEN_R=11;                                              // Ersatzgrün um die Fahne, wenn kein Grün gezeichnet ist
 export const DEFAULTS={wellen:.15,gruen:.04,tiefe:.7};
+// Grüns: Das gemessene Gelände ist oft steiler als ein bespielbares Grün. Die Grundneigung (Ebene durch das Grün)
+// wird auf höchstens GREEN_TILT begrenzt, kleine Unebenheiten des Geländes bleiben zu 35 % erhalten; am Rand
+// geht es über GREEN_EDGE Meter weich ins Gelände über (wie eine leichte Böschung am Vorgrün).
+const GREEN_TILT=.025,GREEN_EDGE=4;
 // Stufen für den Editor (Stärke in m; Gefälle meist unter 2 bis 3 %, an einzelnen Stellen bis etwa das Doppelte)
 export const LEVELS={wellen:[["keine",0],["leicht",.15],["mittel",.3],["stark",.5]],gruen:[["flach",0],["sanft",.04],["mittel",.08],["stark",.13]]};
 
@@ -116,6 +120,12 @@ export function buildHoles(d,terrain){
  const inPasture=(x,z,outOnly)=>pastures.some(s=>(!outOnly||s.aus!==false)&&inBox(s.bb,x,z)&&inside(s.pts,x,z));
  // Damenabschläge (rot)
  const redTees=d.shapes.filter(s=>s.type==='abschlag'&&s.farbe==='rot').map(s=>({x:s.pts.reduce((a,p)=>a+p[0],0)/s.pts.length,z:s.pts.reduce((a,p)=>a+p[1],0)/s.pts.length}));
+ // Ebene je Grün: kleinste Quadrate über das Gelände im Grün (1-m-Raster)
+ for(const s of shapes)if(s.type==='green'){let n=0,sx=0,sz=0,sh=0,sxx=0,szz=0,sxz=0,sxh=0,szh=0;
+  for(let x=Math.floor(s.bb[0]);x<=s.bb[1];x++)for(let z=Math.floor(s.bb[2]);z<=s.bb[3];z++)if(inside(s.pts,x,z)){const h=terrain(x,z);n++;sx+=x;sz+=z;sh+=h;sxx+=x*x;szz+=z*z;sxz+=x*z;sxh+=x*h;szh+=z*h}
+  if(n<3)continue;const cx=sx/n,cz=sz/n,ch=sh/n,a=sxx/n-cx*cx,b=sxz/n-cx*cz,c=szz/n-cz*cz,p=sxh/n-cx*ch,q=szh/n-cz*ch,det=a*c-b*b||1;
+  let gx=(p*c-q*b)/det,gz=(a*q-b*p)/det;const gl=Math.hypot(gx,gz),k=gl>GREEN_TILT?GREEN_TILT/gl:1;
+  s.plane={cx,cz,ch,gx,gz,k}}
  const at=(x,z)=>{let best=null;for(const s of shapes)if(x>=s.bb[0]&&x<=s.bb[1]&&z>=s.bb[2]&&z<=s.bb[3]&&(!best||s.rank<best.rank)&&inside(s.pts,x,z))best=s;return best};
  const bumps=(x,z)=>{let v=0;for(const [fx,fz,r,dh] of formen){const q=Math.hypot(x-fx,z-fz);if(q<r)v+=dh*.5*(1+Math.cos(Math.PI*q/r))}return v};
 
@@ -129,7 +139,9 @@ export function buildHoles(d,terrain){
    switch(s.type){
     case'wasser':return Math.min(t+b,s.level-.6);
     case'bunker':return t+u+b-(s.tiefe??DEFAULTS.tiefe)*ease(edgeDist(s.pts,x,z)/1.4);
-    case'green':{const m=ease(edgeDist(s.pts,x,z)/3);return t+b+u*(1-m)+(s.wellen??DEFAULTS.gruen)*s.wave(x,z)*m}
+    case'green':{const m=ease(edgeDist(s.pts,x,z)/3);let tg=t;
+     if(s.plane){const P=s.plane,full=P.ch+P.gx*(x-P.cx)+P.gz*(z-P.cz),flat=P.ch+(P.gx*(x-P.cx)+P.gz*(z-P.cz))*P.k,w=ease(edgeDist(s.pts,x,z)/GREEN_EDGE);tg=t+(flat+(t-full)*.35-t)*w}
+     return tg+b+u*(1-m)+(s.wellen??DEFAULTS.gruen)*s.wave(x,z)*m}
     case'abschlag':return t+b+u*(1-ease(edgeDist(s.pts,x,z)/2));
     default:return t+u+b;
    }
