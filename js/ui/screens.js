@@ -1,6 +1,7 @@
 // Bildschirme vor dem Spiel: Start (Rolle wählen), Platzwahl, Lobby (Bildschirm), Beitreten und Warten (Handy).
 import {$} from '../util.js';
 import {COURSES} from '../courses/index.js';
+import {startOverview} from '../overview.js';
 import {buildWorld} from '../world/index.js';
 import {addPlayer} from '../players.js';
 import {takeTurn} from '../game.js';
@@ -35,6 +36,9 @@ function courses(){
   const h=document.createElement('b'),p=document.createElement('small');h.textContent=c.name;p.textContent=c.description||'';
   if(c.theme?.space)b.classList.add('moon');
   b.append(h,p);
+  // echte Plätze: vorher überfliegen
+  if(c.overview){const f=document.createElement('span');f.className='flyBtn';f.setAttribute('role','button');f.textContent='✈ Überfliegen';
+   f.onclick=e=>{e.stopPropagation();startOverview(c)};b.append(f)}
   // Bestleistung auf diesem Gerät
   const top=bestOf(c.id)[0];if(top){const r=document.createElement('small');r.className='rec';const d=top.toPar;r.textContent=`Platzrekord: ${top.name}, ${top.total} (${d===0?'Par':d>0?'+'+d:'−'+(-d)})`;b.append(r)}
   b.onclick=()=>chosen(c.id);return b;

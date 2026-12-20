@@ -23,11 +23,12 @@ export function gridTerrain(hg,{x0,z0,step,nx,nz}){
 // Platz aus einem Eintrag der Platzliste: {id, datei, name, seed, description}
 export function echterPlatz({id,datei,name,seed=18,description=''}){
  let ready=null;
- const course={id,name,seed,description,holes:[],prepare:()=>ready??=load().catch(e=>{ready=null;throw e})};
+ const course={id,name,seed,description,holes:[],overview:true,prepare:()=>ready??=load().catch(e=>{ready=null;throw e})};
  async function load(){
   const d=await (await fetch(url(datei+'.json'))).json();
   const hg=new Uint16Array(await (await fetch(url(d.hoehen.datei))).arrayBuffer());
-  course.holes=buildHoles(d,gridTerrain(hg,d.hoehen));
+  // data und terrain braucht der Platzüberflug (overview.js)
+  course.data=d;course.terrain=gridTerrain(hg,d.hoehen);course.holes=buildHoles(d,course.terrain);
  }
  return course;
 }

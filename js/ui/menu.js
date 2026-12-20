@@ -10,6 +10,8 @@ import {settings,save,DEFAULTS} from '../settings.js';
 import {info} from '../hud.js';
 import {fps,setFps} from '../fps.js';
 import {fly,setFlyAuto,startFly,stopFly} from '../flyover.js';
+import {startOverview} from '../overview.js';
+import {course} from '../courses/index.js';
 
 const LABELS={menuRestart:'Runde neu starten',menuEnd:'Spiel beenden'};
 let armed='';
@@ -22,6 +24,7 @@ export function openMenu(on=true){
  if($('setFps'))$('setFps').checked=fps.on;
  if($('setFly'))$('setFly').checked=fly.auto;
  if($('menuFly'))$('menuFly').disabled=S.flying||S.lobby;
+ if($('menuOv'))$('menuOv').hidden=!course?.overview;
  if($('setDriver')){$('setDriver').value=settings.driver;$('setPutter').value=settings.putter;$('setSave').textContent='Übernehmen'}
 }
 
@@ -45,6 +48,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('menu').hidden)openMenu(f
 if($('setFps'))$('setFps').onchange=()=>setFps($('setFps').checked);
 if($('setFly'))$('setFly').onchange=()=>setFlyAuto($('setFly').checked);
 if($('menuFly'))$('menuFly').onclick=()=>{openMenu(false);startFly()};
+if($('menuOv'))$('menuOv').onclick=()=>{openMenu(false);startOverview(course)};
 // Tippen ins Bild oder eine Taste beendet den Überflug
 if($('view'))$('view').addEventListener('pointerdown',e=>{if(fly.on&&e.target.id!=='menuBtn'&&e.target.id!=='cardBtn')stopFly()});
 addEventListener('keydown',()=>{if(fly.on)stopFly()});
