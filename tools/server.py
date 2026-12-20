@@ -1,16 +1,17 @@
 """Lokaler Webserver für Spiel, Platz-Editor und 3D-Vorschau, ohne Browser-Cache.
 
+Am einfachsten startet man ihn mit einem Doppelklick auf "Platz-Editor.cmd" im Projektordner.
 Wie "python -m http.server 8080", sagt dem Browser aber, dass er nichts zwischenspeichern soll.
 Sonst mischt er nach Änderungen alte und neue Dateien (die Vorschau zeigt dann zum Beispiel
 ausgefranste statt geglättete Flächen).
 
-Aufruf im Projektordner:  python tools/server.py [port]
-Dann http://localhost:8080/ (Spiel) bzw. http://localhost:8080/tools/platz-editor.html öffnen.
-
 Zusätzlich nimmt der Server vom Platz-Editor den Knopf "Im Spiel veröffentlichen" an
 (POST /api/veroeffentlichen, nur vom eigenen Rechner): Er speichert die Platzdatei nach
-geodaten/bremer-schweiz/bremer-schweiz-bahnen.json (die alte bleibt als .bak), führt
-tools/platz-bauen.py aus und kann die gebauten Spieldaten auf Wunsch committen und pushen.
+geodaten/bremer-schweiz/bremer-schweiz-bahnen.json (die alte bleibt als .bak) und führt
+tools/platz-bauen.py aus. Committen und pushen bleibt Handarbeit.
+
+Aufruf im Projektordner:  python tools/server.py [port] [--editor]
+  --editor  öffnet den Platz-Editor im Browser (läuft der Server schon, nur das)
 """
 import http.server
 import json
@@ -19,24 +20,17 @@ import shutil
 import subprocess
 import sys
 import threading
+import webbrowser
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 BAHNEN = os.path.join('geodaten', 'bremer-schweiz', 'bremer-schweiz-bahnen.json')
-DATEN = ['js/courses/data/bremer-schweiz.json', 'js/courses/data/bremer-schweiz-hoehen.bin']
 LOCK = threading.Lock()
 
 
-def run(cmd, timeout):
-    env = dict(os.environ, PYTHONIOENCODING='utf-8')
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, env=env)
-    return r.returncode, (r.stdout + r.stderr).strip()
-
-
-def veroeffentlichen(course, push):
-    """Speichert, baut und committet/pusht auf Wunsch. Gibt (ok, Protokoll) zurück."""
+def veroeffentlichen(course):
+    """Speichert die Platzdatei und baut daraus die Spieldaten. Gibt (ok, Protokoll) zurück."""
     if not isinstance(course, dict) or course.get('format') != 'schwungloch-platz-1' or len(course.get('holes') or []) != 18:
         return False, 'Das ist keine Platzdatei des Editors (Format schwungloch-platz-1 mit 18 Bahnen).'
-    log = []
     os.makedirs(os.path.dirname(BAHNEN), exist_ok=True)
     if os.path.exists(BAHNEN):
         shutil.copyfile(BAHNEN, BAHNEN + '.bak')
@@ -44,28 +38,13 @@ def veroeffentlichen(course, push):
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(course, f, ensure_ascii=False, indent=1)
     os.replace(tmp, BAHNEN)
-    log.append(f'Gespeichert: {BAHNEN}')
-    code, out = run([sys.executable, os.path.join('tools', 'platz-bauen.py'), BAHNEN], 900)
-    log.append(out)
-    if code:
-        return False, '\n'.join(log + ['Bauen fehlgeschlagen, die Spieldaten sind unverändert.'])
-    if not push:
-        return True, '\n'.join(log + ['Gebaut. Im Spiel neu laden, dann ist der Platz da.'])
-    code, out = run(['git', 'status', '--porcelain', '--'] + DATEN, 30)
-    if code:
-        return False, '\n'.join(log + ['git nicht gefunden: ' + out])
-    if out:
-        code, out = run(['git', 'commit', '-m', 'Platz Bremer Schweiz aus dem Editor veröffentlicht', '--'] + DATEN, 60)
-        log.append(out)
-        if code:
-            return False, '\n'.join(log + ['Commit fehlgeschlagen.'])
-    else:
-        log.append('Spieldaten unverändert, nichts zu committen.')
-    code, out = run(['git', 'push'], 120)
-    log.append(out)
-    if code:
-        return False, '\n'.join(log + ['Gebaut und committet, aber git push hat nicht geklappt. Bitte selbst pushen.'])
-    return True, '\n'.join(log + ['Hochgeladen. GitHub Pages zeigt den Platz nach ein bis zwei Minuten.'])
+    r = subprocess.run([sys.executable, os.path.join('tools', 'platz-bauen.py'), BAHNEN],
+                       capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900,
+                       env=dict(os.environ, PYTHONIOENCODING='utf-8'))
+    log = f'Gespeichert: {BAHNEN}\n' + (r.stdout + r.stderr).strip()
+    if r.returncode:
+        return False, log + '\nBauen fehlgeschlagen, die Spieldaten sind unverändert.'
+    return True, log
 
 
 class NoCache(http.server.SimpleHTTPRequestHandler):
@@ -85,7 +64,7 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
         if not LOCK.acquire(blocking=False):
             return self.answer(False, 'Es wird gerade schon veröffentlicht.', 409)
         try:
-            ok, log = veroeffentlichen(body.get('course'), bool(body.get('push')))
+            ok, log = veroeffentlichen(body.get('course'))
         except Exception as e:  # Protokoll an den Editor statt stillem Abbruch
             ok, log = False, f'Fehler: {e}'
         finally:
@@ -103,7 +82,24 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    port = int(args[0]) if args else 8080
+    editor = f'http://localhost:{port}/tools/platz-editor.html'
     os.chdir(ROOT)
-    print(f'http://localhost:{port}/tools/platz-editor.html   (Strg+C beendet)')
-    http.server.ThreadingHTTPServer(('', port), NoCache).serve_forever()
+    try:
+        server = http.server.ThreadingHTTPServer(('', port), NoCache)
+    except OSError:
+        # Port belegt: meist läuft der Server schon (zweiter Doppelklick)
+        print(f'Port {port} ist belegt, vermutlich läuft der Server schon. Öffne {editor}')
+        if '--editor' in sys.argv:
+            webbrowser.open(editor)
+        sys.exit(0)
+    print(f'Spiel:        http://localhost:{port}/')
+    print(f'Platz-Editor: {editor}')
+    print('Dieses Fenster offen lassen, solange der Editor läuft. Strg+C oder Fenster schließen beendet.')
+    if '--editor' in sys.argv:
+        threading.Timer(.5, webbrowser.open, [editor]).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass

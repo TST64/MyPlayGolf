@@ -81,7 +81,7 @@ Legende: **[E]** = zeichnest du im Platz-Editor ein, **[E+C]** = Claude baut ers
 - [x] **Schotterwege** [E+C] – Werkzeug Schotterweg (S); jetzt einzeichnen [E]
 - [x] **Damenabschläge** [E+C] – Werkzeug Damenabschlag (D) bzw. Farbe je Abschlag; „Lady!“ mit Melodie im Spiel; jetzt einzeichnen [E]
 - [x] **Morast** [E+C] – Werkzeug Morast (Taste 9): Senke mit Schilf, rote/gelbe Pfähle, zählt wie Wasser; jetzt einzeichnen [E]
-- [x] **Im Spiel veröffentlichen** [C] – Knopf im Editor: speichert, baut den Platz und auf Wunsch Commit + Push (braucht `python tools/server.py`)
+- [x] **Im Spiel veröffentlichen** [C] – Knopf im Editor: speichert und baut den Platz; Start per Doppelklick auf `Platz-Editor.cmd` (Commit/Push bleibt manuell)
 - [x] **Hohes Rough** [E+C] – Werkzeug Hohes Rough (Taste 0); jetzt einzeichnen [E]
 - [x] **Editor übersichtlicher** [C] – Werkzeuge links in Gruppen, Loch und Datei oben, Eigenschaften rechts, Birdie-Book schwebend, Hilfe als Fenster
 

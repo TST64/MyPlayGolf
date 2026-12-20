@@ -218,6 +218,10 @@ Gelände, Bäume und Luftbild kommen aus OpenGeoData.NI (LGLN, Datenlizenz Deuts
 die Spielbahnen werden mit dem Platz-Editor auf dem Luftbild eingezeichnet. Die Rohdaten und die Unterlagen
 des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
 
+Am einfachsten: Doppelklick auf **`Platz-Editor.cmd`** im Projektordner. Das prüft Python und die Pakete (installiert
+numpy und Pillow bei Bedarf), lädt beim ersten Start die Geodaten und bereitet sie auf (Schritte 1 und 2), startet den
+Server und öffnet den Editor im Browser. Das Fenster bleibt offen, solange der Editor läuft. Von Hand:
+
 1. `powershell -ExecutionPolicy Bypass -File tools\geodaten-bremer-schweiz.ps1` lädt DGM1, DOM1 und Luftbild
    (18 Kacheln, etwa 80 MB) nach `geodaten/bremer-schweiz/`.
 2. `python tools/platz-vorbereiten.py` (Pillow, numpy; für das Birdie-Book zusätzlich pymupdf) erzeugt daraus
@@ -250,10 +254,10 @@ des Clubs stehen in `.gitignore` und werden nicht veröffentlicht.
    Die Flächenränder werden im Spiel geglättet. „Vorschau zeigen“ (P) baut das Loch in 3D wie im Spiel und rechnet bei
    jeder Änderung neu; mit Umschalt+Klick lässt sich dort ein Putt zur Fahne testen.
    „Speichern“ schreibt `bremer-schweiz-bahnen.json`; die Datei gehört nach `geodaten/bremer-schweiz/`.
-4. „Im Spiel veröffentlichen“ (oben im Editor, nur über `python tools/server.py`) erledigt Schritt 5 ohne Kommandozeile:
-   Der Server speichert die Datei nach `geodaten/bremer-schweiz/bremer-schweiz-bahnen.json` (die vorige bleibt als `.bak`),
-   ruft `platz-bauen.py` auf und zeigt das Protokoll. Ist „committen und hochladen“ angehakt, committet er danach nur
-   die beiden Spieldateien und führt `git push` aus; GitHub Pages hat den Platz dann nach ein bis zwei Minuten.
+4. „Im Spiel veröffentlichen“ (oben im Editor, nur über `Platz-Editor.cmd` bzw. `tools/server.py`) erledigt Schritt 5
+   ohne Kommandozeile: Der Server speichert die Datei nach `geodaten/bremer-schweiz/bremer-schweiz-bahnen.json` (die
+   vorige bleibt als `.bak`), ruft `platz-bauen.py` auf und zeigt das Protokoll. Das Spiel unter http://localhost:8080/
+   hat den Platz nach dem Neuladen; für GitHub Pages die Dateien in `js/courses/data/` selbst committen und pushen.
    Der Server nimmt das nur vom eigenen Rechner an.
 5. `python tools/platz-bauen.py` baut daraus `js/courses/data/bremer-schweiz.json` (Bahnen, Flächen, Bäume) und
    `bremer-schweiz-hoehen.bin` (Gelände, 2-m-Raster). Übernommen werden alle Löcher mit Bahnlinie. Bäume kommen aus

@@ -103,7 +103,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <label><input type="checkbox" id="lOther" checked> andere Löcher</label>
   <label><input type="checkbox" id="lFound" checked> erkannte Bäume</label>
  </div></div>
- <button id="undo" title="Strg+Z">↶ Rückgängig</button><button id="open">Öffnen …</button><button id="save" title="Strg+S">Speichern</button><button id="pubBtn" title="Platz bauen und ins Spiel übernehmen (braucht python tools/server.py)">Im Spiel veröffentlichen</button>
+ <button id="undo" title="Strg+Z">↶ Rückgängig</button><button id="open">Öffnen …</button><button id="save" title="Strg+S">Speichern</button><button id="pubBtn" title="Platz bauen und ins Spiel übernehmen (Editor über Platz-Editor.cmd starten)">Im Spiel veröffentlichen</button>
  <button id="helpBtn" title="Bedienung">?</button>
  <input type="file" id="file" accept=".json,application/json" hidden>
 </header>
@@ -120,7 +120,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
 <div id="birdieBox" hidden><div class="bar">Birdie-Book <span><button id="bbBig" title="Groß zeigen">⤢</button> <button id="bbClose" title="Schließen">✕</button></span></div><img id="birdie" alt="Bahnskizze aus dem Birdie-Book"></div>
 <div id="pub" hidden><div><h2 style="font-size:14px">Im Spiel veröffentlichen</h2>
  <p>Speichert den Platz in den Projektordner (geodaten/bremer-schweiz/bremer-schweiz-bahnen.json, die alte Datei bleibt als .bak) und baut daraus die Spieldaten. Das dauert ein paar Sekunden.</p>
- <label><input type="checkbox" id="pubPush"> Danach gleich committen und zu GitHub hochladen (git push), damit das Spiel im Netz den neuen Platz hat</label>
+ <p>Danach zeigt das Spiel hier auf dem Rechner (http://localhost:8080/) nach dem Neuladen den neuen Platz. Damit er auch auf GitHub Pages erscheint, die geänderten Dateien in <code>js/courses/data/</code> committen und pushen.</p>
  <div id="pubLog"></div>
  <div class="row" style="justify-content:flex-end;gap:8px"><button id="pubClose">Schließen</button><button id="pubGo" class="on">Veröffentlichen</button></div>
 </div></div>
@@ -185,7 +185,7 @@ try{
  dgm=new Uint16Array(await (await fetch(BASE+'dgm.bin')).arrayBuffer());
 }catch(e){
  $('err').hidden=false;
- $('err').innerHTML='<div><h1>Keine aufbereiteten Daten gefunden</h1><p>Im Projektordner nacheinander ausführen:</p><pre>powershell -ExecutionPolicy Bypass -File tools\\geodaten-bremer-schweiz.ps1\npython tools\\platz-vorbereiten.py\npython tools\\server.py</pre><p>Dann <b>http://localhost:8080/tools/platz-editor.html</b> öffnen.</p></div>';
+ $('err').innerHTML='<div><h1>Keine aufbereiteten Daten gefunden</h1><p>Bitte den Editor mit einem Doppelklick auf <b>Platz-Editor.cmd</b> im Projektordner starten. Beim ersten Mal lädt er die Geodaten herunter und bereitet sie auf (einige Minuten), danach öffnet sich der Editor von selbst.</p></div>';
  throw e;
 }
 // erkannte Baumkronen [ost,nord,höhe,radius,nadelbaum] (von platz-vorbereiten.py; fehlen sie, bleibt die Ebene leer)
@@ -754,20 +754,19 @@ $('pubBtn').onclick=()=>{if(!publishing)$('pubLog').textContent='';$('pub').hidd
 $('pubClose').onclick=()=>{if(!publishing)$('pub').hidden=true};
 $('pubGo').onclick=async()=>{
  if(publishing)return;
- if(location.protocol==='file:')return $('pubLog').textContent='Der Editor ist als Datei geöffnet. Bitte im Projektordner „python tools/server.py“ starten und http://localhost:8080/tools/platz-editor.html öffnen.';
+ if(location.protocol==='file:')return $('pubLog').textContent='Der Editor ist als Datei geöffnet. Bitte den Editor mit einem Doppelklick auf „Platz-Editor.cmd“ im Projektordner starten.';
  publishing=true;$('pubGo').disabled=$('pubClose').disabled=true;
- const push=$('pubPush').checked;
- $('pubLog').textContent=push?'Baue den Platz und lade ihn hoch …':'Baue den Platz …';
+ $('pubLog').textContent='Baue den Platz …';
  try{
   const r=await fetch('/api/veroeffentlichen',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({course:{...course,gespeichert:new Date().toISOString()},push})});
+   body:JSON.stringify({course:{...course,gespeichert:new Date().toISOString()}})});
   if([404,405,501].includes(r.status))throw new Error('server');
   const j=await r.json();
-  $('pubLog').textContent=j.log;
-  if(j.ok){dirty=false;note(push?'Veröffentlicht und hochgeladen.':'Veröffentlicht. Im Spiel neu laden.')}
+  $('pubLog').textContent=j.log+(j.ok?'\n\nFertig. Im Spiel neu laden. Für GitHub Pages noch js/courses/data/ committen und pushen.':'');
+  if(j.ok){dirty=false;note('Veröffentlicht. Für GitHub noch committen und pushen.')}
  }catch(e){
   $('pubLog').textContent=e.message==='server'
-   ?'Dieser Webserver kann nicht veröffentlichen. Bitte den Editor über „python tools/server.py“ starten (nicht „python -m http.server“) und die Seite neu laden.'
+   ?'Dieser Webserver kann nicht veröffentlichen. Bitte den Editor mit einem Doppelklick auf „Platz-Editor.cmd“ im Projektordner starten.'
    :'Keine Antwort vom Server: '+e.message;
  }
  publishing=false;$('pubGo').disabled=$('pubClose').disabled=false;
