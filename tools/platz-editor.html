@@ -143,6 +143,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Flächen (Grün, Fairway, Bunker, Wasser, Abschlag, Weide …): Eckpunkte anklicken; Klick auf den ersten Punkt, Doppelklick oder Enter schließt.</li>
   <li>Linien (Hecke, Wall, Zaun, Schotterweg, Brücke): Anfang, Knicke, Ende mit Doppelklick oder Enter.</li>
   <li>Beim Zeichnen: Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.</li>
+  <li>Was rechts bei den Eigenschaften eingestellt wird (Höhe, Breite, Größe, Tiefe, Pfähle …), gilt auch für die nächsten Elemente derselben Art: einen Busch setzen, Höhe und Breite einstellen, dann weitere Büsche einfach anklicken.</li>
   <li>Auswählen (V): Element anklicken, Punkte ziehen; die kleinen Kreise zwischen zwei Punkten fügen einen Punkt ein; Rechtsklick auf einen Punkt löscht ihn; Entf löscht das ganze Element. Eigenschaften stehen rechts.</li>
   <li>Damenabschlag (D): rote Abschlagfläche. Bleibt der erste Schlag davor liegen, gibt es im Spiel „Lady!“. Jede Abschlagfläche kann rechts eine Farbe bekommen.</li>
   <li>Pferdeweide (C): Fläche umfahren; im Spiel grasen dort Pferde (Anzahl einstellbar), ein Holzzaun steht am Rand (Höhe oder kein Zaun), der Ball ist darin im Aus (abschaltbar).</li>
@@ -370,6 +371,24 @@ const isLine=m=>m==='path'||!!LINES[m];
 function ptsOf(s){return s.kind==='path'?H().path:LN[s.kind]?H()[LN[s.kind]][s.i]?.pts:H().shapes[s.i]?.pts}
 function selPts(){if(!sel||PT[sel.kind])return null;return ptsOf(sel)}
 const PT={tree:'baeume',weg:'weg',form:'formen',bush:'buesche'}; // Punkt-Elemente: Art -> Liste im Loch
+// Zuletzt eingestellte Werte je Elementart: Wer z. B. Höhe und Breite eines Buschs ändert, bekommt die nächsten
+// Büsche gleich so. Gemerkt wird nur, was rechts bei den Eigenschaften eingestellt wird (nicht beim Verschieben).
+const LAST_KEY='platzEditor.zuletzt',LAST=(()=>{try{return JSON.parse(localStorage[LAST_KEY])||{}}catch(e){return{}}})();
+const FIELDS=['h','d','w','bogen','size','r','dh','tiefe','wellen','geschosse','pfahl','pferde','zaun','aus','plateau','rand'];
+function elementOf(s){const h=H();return s.kind==='shape'?h.shapes[s.i]:LN[s.kind]?h[LN[s.kind]][s.i]:PT[s.kind]&&s.kind!=='weg'?h[PT[s.kind]][s.i]:null}
+function lastKey(s,o){
+ if(s.kind==='shape')return o.type==='abschlag'?null:o.type==='tal'?'huegel':o.type; // Hügel und Tal teilen sich die Werte
+ if(s.kind==='form')return o.dh>=0?'kuppe':'mulde';
+ if(s.kind==='tree')return TREES[mode]?.size?mode:null; // je Baum-Werkzeug (5 bis 30 m)
+ return s.kind;
+}
+function remember(){
+ const o=sel&&elementOf(sel),k=o&&lastKey(sel,o);if(!k)return;
+ LAST[k]=Object.fromEntries(FIELDS.filter(f=>o[f]!==undefined).map(f=>[f,o[f]]));
+ try{localStorage[LAST_KEY]=JSON.stringify(LAST)}catch(e){}
+}
+// neues Element mit den zuletzt eingestellten Werten; sign: Vorzeichen der Höhe, das das Werkzeug vorgibt
+function fresh(k,o,sign){Object.assign(o,LAST[k]);if(sign&&o.dh!=null)o.dh=sign*Math.abs(o.dh);return o}
 function hitBush(x,y){const w=toW(x,y);return H().buesche.findIndex(b=>Math.hypot(b.e-w[0],b.n-w[1])<Math.max(b.d/2,6/view.s))}
 // Kuppe/Mulde: Treffer im ganzen Kreis (bei mehreren die mit dem nächsten Mittelpunkt)
 function hitForm(x,y){const w=toW(x,y);let k=-1,bd=Infinity;H().formen.forEach((f,i)=>{const d=Math.hypot(f.e-w[0],f.n-w[1]);if(d<Math.max(f.r,10/view.s)&&d<bd){bd=d;k=i}});return k}
@@ -432,8 +451,8 @@ cv.addEventListener('pointerup',e=>{
  if(mode==='bunkerauto'&&d.btn===0&&!d.moved){const [we,wn]=toW(e.offsetX,e.offsetY);note('Suche Bunker …');
   detectBunker(we,wn).then(r=>{if(r.err)return note(r.err);snapshot();H().shapes.push({type:'bunker',pts:r.pts});sel={kind:'shape',i:H().shapes.length-1};
    note(`Bunker erkannt: ${Math.round(area(r.pts))} m², ${r.pts.length} Punkte. Punkte lassen sich wie gewohnt nachziehen.`);changed()});return}
- if(mode==='busch'&&d.btn===0&&!d.moved){const [we,wn]=toW(e.offsetX,e.offsetY);snapshot();H().buesche.push({e:r1(we),n:r1(wn),h:5,d:4});sel={kind:'bush',i:H().buesche.length-1};return changed()}
- if(FORMS[mode]&&d.btn===0&&!d.moved){const [we,wn]=toW(e.offsetX,e.offsetY);snapshot();H().formen.push({e:r1(we),n:r1(wn),r:8,dh:FORMS[mode].dh});sel={kind:'form',i:H().formen.length-1};return changed()}
+ if(mode==='busch'&&d.btn===0&&!d.moved){const [we,wn]=toW(e.offsetX,e.offsetY);snapshot();H().buesche.push(fresh('bush',{e:r1(we),n:r1(wn),h:5,d:4}));sel={kind:'bush',i:H().buesche.length-1};return changed()}
+ if(FORMS[mode]&&d.btn===0&&!d.moved){const [we,wn]=toW(e.offsetX,e.offsetY);snapshot();H().formen.push(fresh(mode,{e:r1(we),n:r1(wn),r:8,dh:FORMS[mode].dh},Math.sign(FORMS[mode].dh)));sel={kind:'form',i:H().formen.length-1};return changed()}
  if(mode!=='select'&&d.btn===0&&!d.moved){
   const w=toW(e.offsetX,e.offsetY),p=[r1(w[0]),r1(w[1])];mouseW=w;
   if(!isLine(mode)&&draft.length>=3&&near(e.offsetX,e.offsetY,draft[0],9))return finish();
@@ -482,19 +501,20 @@ function finish(){
  }else if(LINES[mode]){
   const [kind,list,start,name]=LINES[mode];
   if(draft.length<2)return note(`${name}: mindestens Anfang und Ende anklicken.`);
-  snapshot();h[list].push({pts:draft,...start});sel={kind,i:h[list].length-1};
+  snapshot();h[list].push(fresh(kind,{pts:draft,...start}));sel={kind,i:h[list].length-1};
  }else if(mode==='damen'){
   if(draft.length<3)return note('Eine Fläche braucht mindestens drei Punkte.');
   snapshot();h.shapes.push({type:'abschlag',pts:draft,farbe:'rot'});sel={kind:'shape',i:h.shapes.length-1};
  }else{
   if(draft.length<3)return note('Eine Fläche braucht mindestens drei Punkte.');
-  snapshot();h.shapes.push(mode==='gebaeude'?{type:mode,pts:draft,geschosse:1}:mode==='weide'?{type:mode,pts:draft,pferde:3,zaun:1.5,aus:true}:mode==='plateau'?{type:mode,pts:draft,dh:0,rand:5}:RELIEF.includes(mode)?{type:mode,pts:draft,dh:TYPES[mode].dh,plateau:0}:{type:mode,pts:draft});sel={kind:'shape',i:h.shapes.length-1};
+  snapshot();h.shapes.push(fresh(mode==='tal'?'huegel':mode,mode==='gebaeude'?{type:mode,pts:draft,geschosse:1}:mode==='weide'?{type:mode,pts:draft,pferde:3,zaun:1.5,aus:true}:mode==='plateau'?{type:mode,pts:draft,dh:0,rand:5}:RELIEF.includes(mode)?{type:mode,pts:draft,dh:TYPES[mode].dh,plateau:0}:{type:mode,pts:draft},
+   mode==='huegel'?1:mode==='tal'?-1:0));sel={kind:'shape',i:h.shapes.length-1};
  }
  draft=[];changed();
 }
 function treeClick([we,wn]){
  const h=H(),t=TREES[mode];
- if(t.size){snapshot();h.baeume.push({e:r1(we),n:r1(wn),size:t.size});sel={kind:'tree',i:h.baeume.length-1};return changed()}
+ if(t.size){snapshot();h.baeume.push(fresh(mode,{e:r1(we),n:r1(wn),size:t.size}));sel={kind:'tree',i:h.baeume.length-1};return changed()}
  // Baum weg: gesetzten Baum löschen, Markierung zurücknehmen oder den nächsten erkannten Baum herausnehmen
  const ti=hitTree(...toS(we,wn));if(ti>=0){snapshot();h.baeume.splice(ti,1);sel=null;return changed()}
  for(const hh of course.holes){const i=hh.weg.findIndex(w=>Math.hypot(w[0]-we,w[1]-wn)<Math.max(w[2],4/view.s));if(i>=0){snapshot();hh.weg.splice(i,1);sel=null;return changed()}}
@@ -684,6 +704,7 @@ function slider(label,v,min,max,step,fmt,set){
  const l=document.createElement('label'),i=Object.assign(document.createElement('input'),{type:'range',min,max,step,value:v}),o=document.createElement('output');
  o.textContent=fmt(v);l.append(label,i,o);i.onpointerdown=i.onkeydown=snapshot;i.oninput=()=>{set(+i.value);o.textContent=fmt(+i.value);touched()};i.onchange=()=>panel();return l;
 }
+$('props').addEventListener('input',remember);$('props').addEventListener('change',remember);
 function props(){
  const p=$('props');p.replaceChildren();
  if(!sel){const x=document.createElement('small');x.style.color='var(--mut)';x.textContent='Eigenschaften: ein Element auf der Karte (mit „Auswählen“, V) oder in der Liste unten anklicken, dann erscheinen hier Größe, Höhe, Farbe usw.';p.append(x);return}const h=H(),m=v=>v.toFixed(2).replace('.',',')+' m';
