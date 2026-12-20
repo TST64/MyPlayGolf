@@ -37,9 +37,33 @@ const lineBox=(pts,m)=>{const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);return[Mat
 const inBox=(b,x,z)=>x>=b[0]&&x<=b[1]&&z>=b[2]&&z<=b[3];
 const ORDER=['wasser','morast','bunker','green','abschlag','hochrough','fairway']; // was zuerst zählt, wenn Flächen sich überlappen
 const RELIEF=['huegel','tal','plateau'];
-const OBJ=['gebaeude','terrasse','aus','weide','parkplatz'];                             // Bauwerke: nur Schmuck (und Aus im Gebäude)                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
+const OBJ=['gebaeude','terrasse','aus','weide','parkplatz','wald'];                             // Bauwerke: nur Schmuck (und Aus im Gebäude)                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
 const GREEN_R=11;                                              // Ersatzgrün um die Fahne, wenn kein Grün gezeichnet ist
-export const DEFAULTS={wellen:.15,gruen:.04,tiefe:.7,gras:.5,belegung:.6};
+export const DEFAULTS={wellen:.15,gruen:.04,tiefe:.7,gras:.5,belegung:.6,hmin:2,hmax:12,dichte:.5};
+
+// Vegetation (Fläche "wald"): zufällige Bäume und Büsche in einem Polygon, immer gleich für dieselbe Fläche
+// (Startwert aus den Eckpunkten). hmin/hmax = Höhenbereich in m, dichte 0 … 1 = Blickdichte.
+// Unter 4 m wird es ein Busch, darüber ein Baum (gut ein Viertel Nadelbäume). Je dichter, desto mehr Pflanzen und
+// desto enger stehen sie; ab dichte .4 wächst unter hohen Bäumen zusätzlich Unterholz.
+// Liefert [{t:'baum',x,z,h,r,nadel} | {t:'busch',x,z,h,d}] in den Koordinaten der Eckpunkte.
+export function vegetation(pts,o={}){
+ const lo=Math.max(.3,Math.min(o.hmin??DEFAULTS.hmin,o.hmax??DEFAULTS.hmax)),hi=Math.max(lo,o.hmin??DEFAULTS.hmin,o.hmax??DEFAULTS.hmax),d=Math.max(0,Math.min(1,o.dichte??DEFAULTS.dichte));
+ let q=Math.abs(Math.round(pts.reduce((s,p,i)=>s+p[0]*(31+i)+p[1]*(17+i),0)))%2147483646+1;const rnd=()=>(q=(q*16807)%2147483647)/2147483647;
+ const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+ const area=Math.abs(pts.reduce((s,p,i)=>{const n=pts[(i+1)%pts.length];return s+p[0]*n[1]-n[0]*p[1]},0))/2;
+ const radius=h=>h<4?h*.45:h*.28,rAvg=radius((lo+hi)/2),n=Math.min(2500,Math.round(area*(.15+1.25*d)/(Math.PI*rAvg*rAvg)));
+ const minD=rAvg*(1.3-.9*d),grid=new Map(),cell=Math.max(.5,minD),key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell),out=[];
+ const free=(x,z)=>{for(let i=-1;i<=1;i++)for(let k=-1;k<=1;k++)for(const p of grid.get((Math.floor(x/cell)+i)+','+(Math.floor(z/cell)+k))||[])if(Math.hypot(p[0]-x,p[1]-z)<minD)return false;return true};
+ for(let a=0;a<n*8&&out.length<n;a++){
+  const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);if(!inside(pts,x,z)||!free(x,z))continue;
+  (grid.get(key(x,z))||grid.set(key(x,z),[]).get(key(x,z))).push([x,z]);
+  const h=Math.round((lo+(hi-lo)*rnd())*10)/10;
+  out.push(h<4?{t:'busch',x,z,h,d:Math.round(h*(.8+.5*rnd())*10)/10}:{t:'baum',x,z,h,r:Math.round(h*(.22+.12*rnd())*10)/10,nadel:rnd()<.27});
+ }
+ // Unterholz: Büsche zwischen hohen Bäumen, damit man bei großer Dichte nicht durchsieht
+ if(d>.4&&lo>=3){const m=Math.round(out.length*(d-.4)*2);for(let a=0,k=0;a<m*6&&k<m;a++){const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);if(!inside(pts,x,z))continue;k++;const h=Math.round((1+1.5*rnd())*10)/10;out.push({t:'busch',x,z,h,d:Math.round(h*(1+.6*rnd())*10)/10})}}
+ return out;
+}
 
 // Stellplätze eines Parkplatzes: Reihen parallel zur längsten Kante, je zwei Reihen an einer Fahrgasse
 // (Reihe 5 m, Gasse 6,5 m, Reihe 5 m), die nächste Doppelreihe Rücken an Rücken. Ein Stellplatz zählt, wenn er ganz
@@ -230,6 +254,8 @@ export function buildHoles(d,terrain){
    c.fillStyle=css(col.rough);c.fillRect(x0,z0,g.width,g.depth);
    // Pferdeweiden: hellere, etwas gelbliche Wiese
    for(const s of pastures){poly(s.pts);c.fillStyle='#6a9a3e';c.fill()}
+   // Vegetation: Boden etwas dunkler (Schatten, Laub)
+   for(const s of d.shapes)if(s.type==='wald'){poly(s.pts);c.fillStyle=`rgba(25,45,15,${.15+.3*(s.dichte??DEFAULTS.dichte)})`;c.fill()}
    // Parkplätze: Asphalt mit weißen Stellplatzlinien (über allem anderen gemalt, siehe unten)
    const drawLots=()=>{for(const s of lots){if(!inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,300))continue;poly(s.pts);c.fillStyle='#55575b';c.fill();c.lineWidth=.5;c.strokeStyle='#8a8a86';c.stroke();
     c.save();poly(s.pts);c.clip();for(let i=0;i<(s.bb[1]-s.bb[0])*(s.bb[3]-s.bb[2])*.3;i++){c.fillStyle=rnd()<.5?'rgba(0,0,0,.12)':'rgba(255,255,255,.06)';c.fillRect(s.bb[0]+rnd()*(s.bb[1]-s.bb[0]),s.bb[2]+rnd()*(s.bb[3]-s.bb[2]),.4,.4)}c.restore();

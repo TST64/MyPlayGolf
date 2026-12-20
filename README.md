@@ -236,6 +236,8 @@ Server und öffnet den Editor im Browser. Das Fenster bleibt offen, solange der 
    bekommt eigene, feinere Wellen, ein gewählter Bunker eine Tiefe; Kuppe und Mulde heben oder senken runde Stellen;
    Hügel und Tal sind umfahrene Flächen, die das Gelände um bis zu 10 m heben oder senken (mit wählbarem Plateau).
    Ein Plateau macht eine umfahrene Fläche eben (mittlere Geländehöhe ±10 m) mit weichem Rand.
+   Vegetation (7, Fläche mit zufällig verteilten Bäumen und Büschen; Mindest- und Höchsthöhe und Blickdichte einstellbar,
+   unter 4 m Büsche, darüber Bäume, bei großer Dichte mit Unterholz; dieselbe Fläche sieht immer gleich aus),
    Parkplatz (8, ebene Asphaltfläche mit Stellplätzen 2,5 x 5 m längs der längsten Kante und geparkten Autos, Belegung
    einstellbar; der Ball prallt an Autos ab und ist auf dem Parkplatz standardmäßig im Aus).
    Bauwerke: Gebäude (O, Ecken anklicken, Geschosse wählbar; weiße Wände, rotes Walmdach; ein Ball im Gebäude ist im Aus),

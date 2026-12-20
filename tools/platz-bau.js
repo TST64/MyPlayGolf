@@ -8,12 +8,12 @@
 //   <platz>-hoehen.bin (Geländehöhen, Uint16 in cm über "base", 2-m-Raster).
 //
 // Spielkoordinaten: x = Ost - origin[0], z = origin[1] - Nord (Meter), Spielrichtung ist -z (Norden).
-import {hedgeBushes} from '../js/courses/real.js';
+import {hedgeBushes,vegetation} from '../js/courses/real.js';
 
 export const STEP=2;      // Raster der Geländehöhen im Spiel (m)
 export const MARGIN=70;   // Rand um eine Bahn für Bodennetz, Wald und Hänge (m)
 export const OAK=.35;     // eigene Bäume (große Laubbäume): Krone beginnt bei 35 % der Höhe
-const PROPS=['tiefe','wellen','dh','plateau','rand','geschosse','pfahl','farbe','aus','pferde','zaun','hoehe','belegung'];
+const PROPS=['tiefe','wellen','dh','plateau','rand','geschosse','pfahl','farbe','aus','pferde','zaun','hoehe','belegung','hmin','hmax','dichte'];
 const KEEP=['green','bunker','abschlag','wasser','gebaeude','terrasse','parkplatz'];
 
 // Geodaten eines Platzes: Höhen im 1-m-Raster und Umrechnung in Spielkoordinaten
@@ -101,11 +101,15 @@ export function toGame(ed,G,only=null,base=G.baseH){
   if(own.some(t=>Math.hypot(e-t.e,n-t.n)<t.size/2)||gone.some(w=>Math.hypot(e-w[0],n-w[1])<w[2]))continue;
   trees.push([...local([e,n]),ht,r,c]);
  }
+ // Vegetation-Flächen: zufällige Bäume und Büsche (siehe vegetation in real.js)
+ const veg=all.filter(s=>s.type==='wald').flatMap(s=>vegetation(s.pts,s)).filter(p=>inbox(p.x,p.z));
+ for(const p of veg)if(p.t==='baum')trees.push([...local([p.x,p.z]),p.h,p.r,p.nadel?1:0]);
  const lines=(k,f)=>ed.holes.flatMap(h=>(h[k]||[]).map(f));
  return{holes,boxes,shapes,trees,
   // Büsche und Hecken (als Büsche): [x, z, Höhe, Durchmesser]
   bushes:[...ed.holes.flatMap(h=>(h.buesche||[]).map(b=>[b.e,b.n,b.h,b.d])),...ed.holes.flatMap(h=>(h.hecken||[]).flatMap(k=>hedgeBushes(k.pts,k.h,k.w)))]
-   .filter(([e,n])=>inbox(e,n)).map(([e,n,hh,d])=>[...local([e,n]),hh,d]),
+   .filter(([e,n])=>inbox(e,n)).map(([e,n,hh,d])=>[...local([e,n]),hh,d])
+   .concat(veg.filter(p=>p.t==='busch').map(p=>[...local([p.x,p.z]),p.h,p.d])),
   // Steinbrücken (Breite, Bogenhöhe), Erdwälle (Höhe, Breite am Fuß), Holzzäune (Höhe), Schotterwege (Breite)
   bridges:lines('bruecken',b=>({pts:b.pts.map(local),w:b.w??3,bogen:b.bogen??1.5})),
   walls:lines('waelle',k=>({pts:k.pts.map(local),h:k.h??1.5,w:k.w??6})),
