@@ -7,6 +7,7 @@ import {wind} from '../wind.js';
 import {building,terrace,bridge} from './buildings.js';
 import {makeHorses,resetHorses} from './horses.js';
 import {addPond,resetPonds} from './shark.js';
+import {resetDucks} from './ducks.js';
 
 export const trees=[],clouds=[],wings=[];
 
@@ -372,7 +373,7 @@ function space(hole,rng){
 export function buildScenery(hole,th,rng){
  // Reste eines vorher gebauten Lochs vergessen (world/index.js entfernt sie aus der Szene)
  for(const f of fades)if(f.hidden)f.set(false);
- trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();pin.clear();meteor=null;resetHorses();resetPonds();
+ trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();pin.clear();meteor=null;resetHorses();resetPonds();resetDucks();
  obstacles=hole.obstacles;theme=th;
  hole.decorate.call(hole,{...kit,rng});
  teeMarkers(hole);flushBatch();

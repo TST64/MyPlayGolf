@@ -23,7 +23,7 @@ function audio(){
 
 // Aufgenommene Geräusche aus sounds/ (siehe sounds/LIESMICH.md). Fehlt eine Datei, bleibt das erzeugte Geräusch.
 // Varianten name-1.mp3, name-2.mp3 … werden zufällig gewählt.
-const FILES={'treffer-driver':1,'treffer-eisen':1,'treffer-wedge':1,'treffer-putter':1,loch:1,'applaus-klein':1,pferd:1,natur:1};
+const FILES={enten:1,'treffer-driver':1,'treffer-eisen':1,'treffer-wedge':1,'treffer-putter':1,loch:1,'applaus-klein':1,pferd:1,natur:1};
 const buf={};let ambience=null;
 async function loadSounds(){
  for(const [name,n] of Object.entries(FILES))for(let i=0;i<n;i++){
@@ -68,6 +68,15 @@ function chirp(){
  for(let i=0;i<n;i++){const d=i*.16+Math.random()*.04;tone(f*(1+Math.random()*.15),f*(.75+Math.random()*.2),.09,.035,d)}
 }
 
+// Enten schnattern: Aufnahme sounds/enten.mp3, sonst erzeugt (näselnde „Quak“-Laute, durcheinander)
+export function quack(n=6){
+ if(!ac||S.pad)return;
+ if(sound('enten',.7))return;
+ const cnt=Math.min(14,4+n);
+ for(let i=0;i<cnt;i++){const t=ac.currentTime+i*.12+Math.random()*.08,o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain(),p=420+Math.random()*160;
+  o.type='sawtooth';o.frequency.setValueAtTime(p,t);o.frequency.exponentialRampToValueAtTime(p*.7,t+.13);f.type='bandpass';f.frequency.value=1100;f.Q.value=3;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(f).connect(g).connect(ac.destination);o.start(t);o.stop(t+.16)}
+}
 // „Damenhafte“ Melodie für den nicht erreichten Damenabschlag: ein kleines Spieluhr-Walzerchen
 export function ladyTune(){
  if(!ac||S.pad)return;

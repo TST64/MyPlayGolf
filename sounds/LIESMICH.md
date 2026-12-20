@@ -40,4 +40,5 @@ eintragen.
 | `feuerwerk-knall` | Rakete platzt | 1,5 s |
 | `wind` | Schleife: Wind, leise, die Lautstärke regelt das Spiel nach Windstärke | 30–60 s |
 | `natur` | Schleife: Vögel, Wiese, ganz leise im Hintergrund | 30–60 s |
+| `enten` | Entenfamilie schnattert und flattert auf (wenn der Hai kommt) | 1,5–2 s |
 | `pferd` | ab und zu ein Wiehern oder Schnauben von der Weide | 1–2 s |

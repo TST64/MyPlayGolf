@@ -11,6 +11,7 @@ import {updateGolfer} from './golfer.js';
 import {updateDeer} from './world/deer.js';
 import {updateHorses} from './world/horses.js';
 import {updateShark} from './world/shark.js';
+import {updateDucks} from './world/ducks.js';
 import {updateFireworks,fireworksActive} from './world/fireworks.js';
 import {tick,trace} from './game.js';
 import {focus,current} from './players.js';
@@ -94,6 +95,7 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  meteorTick(sec,cam);
  updateHorses(sec,dt,b);
  updateShark(sec,dt,b);
+ updateDucks(sec,dt,b);
  updateFireworks(dt);
  windSound(sec);
  // Bäume zwischen Kamera und Ball durchsichtig machen
