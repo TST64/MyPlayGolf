@@ -18,6 +18,9 @@ body{display:grid;grid-template-columns:250px 1fr 290px;grid-template-rows:auto 
 #top{grid-row:1;grid-column:1/4;display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
 #top h1{font-size:14px;margin:0;white-space:nowrap}
 #platzSel{font-weight:600;max-width:200px}
+#toast{position:fixed;left:50%;top:64px;transform:translate(-50%,-8px);background:#1f7a3a;color:#fff;padding:8px 16px;border-radius:6px;box-shadow:0 6px 20px #0008;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;font-size:13px}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.warn{background:#a8432f}
 #platz{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:15}
 #platz[hidden]{display:none}
 #platz>div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 20px;width:min(520px,92vw)}
@@ -110,9 +113,10 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <label><input type="checkbox" id="lOther" checked> andere Löcher</label>
   <label><input type="checkbox" id="lFound" checked> erkannte Bäume</label>
  </div></div>
- <button id="undo" title="Strg+Z">↶ Rückgängig</button><button id="open">Öffnen …</button><button id="save" title="Strg+S">Speichern</button><button id="pubBtn" title="Platz bauen und ins Spiel übernehmen (Editor über Platz-Editor.cmd starten)">Im Spiel veröffentlichen</button>
+ <button id="undo" title="Strg+Z">↶ Rückgängig</button><button id="open">Öffnen …</button><button id="save" title="Strg+S">Speichern</button><button id="saveAs" title="Speichern unter … (Strg+Umschalt+S)">…</button><button id="pubBtn" title="Platz bauen und ins Spiel übernehmen (Editor über Platz-Editor.cmd starten)">Im Spiel veröffentlichen</button>
  <button id="helpBtn" title="Bedienung">?</button>
  <input type="file" id="file" accept=".json,application/json" hidden>
+<div id="toast" role="status" aria-live="polite"></div>
 </header>
 <nav id="toolbar" aria-label="Werkzeuge"><div id="tools"></div></nav>
 <canvas id="map"></canvas>
@@ -143,6 +147,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Flächen (Grün, Fairway, Bunker, Wasser, Abschlag, Weide …): Eckpunkte anklicken; Klick auf den ersten Punkt, Doppelklick oder Enter schließt.</li>
   <li>Linien (Hecke, Wall, Zaun, Schotterweg, Brücke): Anfang, Knicke, Ende mit Doppelklick oder Enter.</li>
   <li>Beim Zeichnen: Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.</li>
+  <li>Speichern (Strg+S) schreibt in die zuletzt geöffnete oder gespeicherte Datei dieses Platzes, auch nach dem Neuladen; „…“ (Strg+Umschalt+S) speichert unter einem anderen Namen.</li>
   <li>Was rechts bei den Eigenschaften eingestellt wird (Höhe, Breite, Größe, Tiefe, Pfähle …), gilt auch für die nächsten Elemente derselben Art: einen Busch setzen, Höhe und Breite einstellen, dann weitere Büsche einfach anklicken.</li>
   <li>Auswählen (V): Element anklicken, Punkte ziehen; die kleinen Kreise zwischen zwei Punkten fügen einen Punkt ein; Rechtsklick auf einen Punkt löscht ihn; Entf löscht das ganze Element. Eigenschaften stehen rechts.</li>
   <li>Damenabschlag (D): rote Abschlagfläche. Bleibt der erste Schlag davor liegen, gibt es im Spiel „Lady!“. Jede Abschlagfläche kann rechts eine Farbe bekommen.</li>
@@ -473,7 +478,7 @@ addEventListener('keydown',e=>{
  if(!$('pub').hidden){if(e.key==='Escape'&&!publishing)$('pub').hidden=true;return}
  if(!$('platz').hidden){if(e.key==='Escape')$('pClose').click();return}
  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();return undo()}
- if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();return save()}
+ if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();return save(e.shiftKey)}
  if(e.key==='Enter')return finish();
  if(e.key==='Escape'&&!$('help').hidden){$('help').hidden=true;return}
  if(e.key==='Escape'){if(draft.length){draft=[];draw()}else if(sel){sel=null;panel();draw()}else setMode('select');return}
@@ -766,26 +771,44 @@ $('big').onclick=()=>$('big').hidden=true;
 for(const id of['lRelief','lTrees','lOther','lFound'])$(id).onchange=draw;
 
 // ---------- Speichern und Öffnen ----------
+// Speichern schreibt in die zuletzt geöffnete oder gespeicherte Datei dieses Platzes; der Browser merkt sie sich
+// (IndexedDB), auch nach dem Neuladen. Ohne Dateizugriff (z. B. Firefox) wird die Datei heruntergeladen.
+let toastT=0;
+function toast(t,warn=false){const el=$('toast');el.textContent=t;el.classList.toggle('warn',warn);el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),2600)}
+const FS=!!window.showSaveFilePicker,PICK={types:[{description:'Platzdaten',accept:{'application/json':['.json']}}]};
+const idb=(op,val)=>new Promise(ok=>{
+ const r=indexedDB.open('platzEditor',1);r.onupgradeneeded=()=>r.result.createObjectStore('dateien');r.onerror=()=>ok(null);
+ r.onsuccess=()=>{try{const tx=r.result.transaction('dateien',op==='get'?'readonly':'readwrite'),st=tx.objectStore('dateien');
+  const q=op==='get'?st.get(PLATZ):st.put(val,PLATZ);q.onsuccess=()=>ok(q.result??null);q.onerror=()=>ok(null)}catch(e){ok(null)}};
+});
 let handle=null;
-async function save(){
+function setHandle(h){handle=h;$('save').title=h?`Speichern in ${h.name} (Strg+S)`:'Speichern (Strg+S)';if(h)idb('put',h)}
+if(FS)idb('get').then(h=>{if(h&&!handle)setHandle(h)});
+async function save(as=false){
  const text=JSON.stringify({...course,gespeichert:new Date().toISOString()},null,1);
- try{
-  if(window.showSaveFilePicker){
-   handle??=await showSaveFilePicker({suggestedName:PLATZ+'-bahnen.json',types:[{description:'Platzdaten',accept:{'application/json':['.json']}}]});
-   const w=await handle.createWritable();await w.write(text);await w.close();dirty=false;return note(`Gespeichert in ${handle.name}. Strg+S speichert erneut dorthin.`);
-  }
- }catch(e){if(e.name==='AbortError')return;handle=null}
+ if(FS){
+  try{
+   if(as||!handle)setHandle(await showSaveFilePicker({...PICK,suggestedName:handle?.name||PLATZ+'-bahnen.json'}));
+   if(await handle.queryPermission?.({mode:'readwrite'})!=='granted'&&await handle.requestPermission?.({mode:'readwrite'})!=='granted')
+    return toast('Keine Schreiberlaubnis für die Datei. Mit „…“ neu wählen.',true);
+   const w=await handle.createWritable();await w.write(text);await w.close();
+   dirty=false;return toast(`Gespeichert in ${handle.name}`);
+  }catch(e){if(e.name==='AbortError')return;console.error(e);return toast('Speichern fehlgeschlagen: '+e.message,true)}
+ }
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=PLATZ+'-bahnen.json';a.click();
- dirty=false;note(`Als Download gespeichert: ${PLATZ}-bahnen.json`);
+ dirty=false;toast(`Als Download gespeichert: ${PLATZ}-bahnen.json`);
 }
-$('save').onclick=save;
-$('open').onclick=()=>$('file').click();
-$('file').onchange=async()=>{
- const f=$('file').files[0];if(!f)return;
- try{const c=JSON.parse(await f.text());if(c?.holes?.length!==18)throw new Error();snapshot();course=norm(c);sel=null;draft=[];changed();fitHole();note(`Geöffnet: ${f.name}`)}
- catch(e){note('Die Datei ist keine Platzdatei dieses Editors.')}
- $('file').value='';
+function load(text,name){
+ try{const c=JSON.parse(text);if(c?.holes?.length!==18)throw new Error();snapshot();course=norm(c);sel=null;draft=[];changed();fitHole();dirty=false;toast(`Geöffnet: ${name}`);return true}
+ catch(e){toast('Die Datei ist keine Platzdatei dieses Editors.',true);return false}
+}
+$('save').onclick=()=>save();$('saveAs').onclick=()=>save(true);
+$('open').onclick=async()=>{
+ if(!window.showOpenFilePicker)return $('file').click();
+ try{const [h]=await showOpenFilePicker(PICK);const f=await h.getFile();if(load(await f.text(),f.name))setHandle(h)}
+ catch(e){if(e.name!=='AbortError')toast('Öffnen fehlgeschlagen: '+e.message,true)}
 };
+$('file').onchange=async()=>{const f=$('file').files[0];if(f)load(await f.text(),f.name);$('file').value=''};
 $('undo').onclick=undo;
 
 // ---------- Im Spiel veröffentlichen (über tools/server.py) ----------
@@ -809,7 +832,7 @@ $('pubGo').onclick=async()=>{
   if([404,405,501].includes(r.status))throw new Error('server');
   const j=await r.json();
   $('pubLog').textContent=log+'\n'+j.log+(j.ok?'\n\nFertig. Im Spiel neu laden. Für GitHub Pages noch js/courses/data/ committen und pushen.':'');
-  if(j.ok){dirty=false;note('Veröffentlicht. Für GitHub noch committen und pushen.')}
+  if(j.ok)toast('Im Spiel veröffentlicht. Für GitHub noch committen und pushen.');else toast('Veröffentlichen fehlgeschlagen',true);
  }catch(e){
   $('pubLog').textContent=e.message==='server'
    ?'Dieser Webserver kann nicht veröffentlichen. Bitte den Editor mit einem Doppelklick auf „Platz-Editor.cmd“ im Projektordner starten.'
