@@ -34,6 +34,16 @@ function swaying(mat,a=.6,b=.4,size=1){
  mat.customProgramCacheKey=()=>`sway${a}/${b}/${size}`;
  return mat;
 }
+// Maschenweite des Netzes: 16 cm bei 2 m Zaunhöhe, enger je höher, 4,5 cm bei 10 m
+export const meshSize=h=>Math.max(.045,Math.min(.16,.16-(h-2)*.0145));
+let netTex=null;
+function netTexture(){
+ if(netTex)return netTex;
+ const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');
+ x.strokeStyle='rgba(55,65,55,.95)';x.lineWidth=3;x.beginPath();x.moveTo(0,0);x.lineTo(32,32);x.moveTo(32,0);x.lineTo(0,32);x.stroke(); // Rauten wie beim Maschendraht
+ netTex=new THREE.CanvasTexture(c);netTex.wrapS=netTex.wrapT=THREE.RepeatWrapping;netTex.anisotropy=4;netTex.colorSpace=THREE.SRGBColorSpace;
+ return netTex;
+}
 // Grasbüschel fürs hohe Rough: je 14 schmale, leicht nach außen geneigte Halme, unten dunkel, oben hell.
 // Höhe 1 (die Instanz skaliert auf die Grashöhe). Drei Varianten, einmal gebaut.
 let clumpCache=null;
@@ -158,6 +168,27 @@ const kit={
   const m=flat(mesh(g,0x2f8fc4,0,y-.05,0));m.material.transparent=true;m.material.opacity=.85;m.material.side=THREE.DoubleSide;return m},
  // Holzzaun entlang einer Linie (closed: Umriss einer Weide), Höhe h: Pfosten alle 2,5 m, drei bzw. zwei Latten.
  // Pfosten und Latten als Instanzen; der Ball prallt an Pfosten und Latten ab.
+ // Hoher Zaun (über 2 m, z. B. Ballfangzaun): Stahlpfosten etwa alle 4 m und ein Maschendrahtnetz; je höher,
+ // desto enger die Maschen (siehe meshSize). Ein Ball, der hineinfliegt, verliert fast alle Fahrt und fällt herunter.
+ netFence(pts,h,height){
+  const posts=[];
+  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(L/4));
+   for(let k=i===1?0:1;k<=n;k++){const t=k/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;posts.push([x,height(x,z),z])}}
+  const steel=new THREE.MeshLambertMaterial({color:0x4b5a4c}),r=.04+h*.006,o=new THREE.Object3D();
+  const pm=new THREE.InstancedMesh(new THREE.CylinderGeometry(r,r*1.15,1,6).translate(0,.5,0),steel,posts.length);pm.castShadow=true;scene.add(pm);
+  posts.forEach(([x,y,z],i)=>{o.position.set(x,y-.05,z);o.scale.set(1,h+.1,1);o.updateMatrix();pm.setMatrixAt(i,o.matrix)});
+  // Netz: ein Band aus Vierecken zwischen den Pfosten, Maschen als Kacheltextur (u, v in Maschen gezählt)
+  const m=meshSize(h),pos=[],uv=[],idx=[];let u=0;
+  posts.forEach(([x,y,z],i)=>{if(i)u+=Math.hypot(x-posts[i-1][0],z-posts[i-1][2])/m;pos.push(x,y,z,x,y+h,z);uv.push(u,0,u,h/m);
+   if(i){const q=i*2;idx.push(q-2,q,q-1,q,q+1,q-1)}});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+  const net=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:netTexture(),transparent:true,side:THREE.DoubleSide,depthWrite:false}));scene.add(net);
+  // oben ein Spanndraht als dünnes Rohr
+  const top=new THREE.InstancedMesh(new THREE.CylinderGeometry(.015,.015,1,4).rotateZ(Math.PI/2),steel,Math.max(1,posts.length-1));scene.add(top);
+  for(let i=1;i<posts.length;i++){const [ax,ay,az]=posts[i-1],[bx,by,bz]=posts[i],L=Math.hypot(bx-ax,bz-az);
+   o.position.set((ax+bx)/2,(ay+by)/2+h,(az+bz)/2);o.rotation.set(0,-Math.atan2(bz-az,bx-ax),Math.atan2(by-ay,L));o.scale.set(L,1,1);o.updateMatrix();top.setMatrixAt(i-1,o.matrix);o.rotation.set(0,0,0);
+   for(let t=0;t<L;t+=.45){const x=ax+(bx-ax)*t/L,z=az+(bz-az)*t/L,y=ay+(by-ay)*t/L;obstacles.push({x,z,r:.4,y0:y-.5,y1:y+h,kind:'net'})}}
+ },
  woodFence(pts,h,height,closed){
   const P=closed?[...pts,pts[0]]:pts,posts=[];
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(L/2.5));

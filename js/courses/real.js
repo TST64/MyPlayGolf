@@ -7,7 +7,7 @@
 //      bushes:[[x,z,h,d],…],   (Büsche und die zu Büschen aufgeteilten Hecken)
 //      bridges:[{pts:[[x,z],…],w,bogen}],   Steinbrücken (Breite, Bogenhöhe in m)
 //      walls:[{pts,h,w}],   Erdwälle (Höhe, Breite am Fuß in m): heben das Gelände entlang der Linie
-//      fences:[{pts,h}],    Holzzäune (Höhe in m), der Ball prallt ab
+//      fences:[{pts,h}],    Zäune (Höhe 1 … 10 m): bis 2 m Holz, der Ball prallt ab; höher Maschendrahtnetz, das den Ball fängt
 //      paths:[{pts,w}]}     Schotterwege (Breite in m): eigener Untergrund 'path', Ball rollt weit und springt
 // Flächen "weide" (Pferdeweide): Wiese mit Pferden; aus (Standard true) = Ball darin im Aus, zaun = Zaunhöhe
 // (0 = keiner, Standard 1,5 m), pferde = Anzahl (Standard 3). Abschläge haben farbe 'weiss'|'gelb'|'rot' (sonst alle);
@@ -193,7 +193,7 @@ export function buildHoles(d,terrain){
    for(const s of houses)if(near(s.pts))k.building(s.pts,s.geschosse??1,height);
    for(const s of decks)if(near(s.pts))k.terrace(s.pts,height);
    for(const b of d.bridges||[])if(near(b.pts))k.bridge(b.pts,b.w??3,b.bogen??1.5,height);
-   for(const f of d.fences||[])if(near(f.pts))k.woodFence(f.pts,f.h??1.6,height,false);
+   for(const f of d.fences||[])if(near(f.pts)){const fh=f.h??1.6;if(fh>2)k.netFence(f.pts,fh,height);else k.woodFence(f.pts,fh,height,false)} // über 2 m: Netz
    // Hohes Rough: Grasbüschel, etwa drei je m² (höchstens 12000 je Loch), dazwischen Stauden
    const tufts=[];for(const s of shapes)if(s.type==='hochrough'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,60)){
     const n=Math.min(12000-tufts.length,Math.round((s.bb[1]-s.bb[0])*(s.bb[3]-s.bb[2])*3));

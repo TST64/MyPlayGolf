@@ -69,6 +69,8 @@ function obstacle(H,b,v,dt){
   if(entered){const nx=b.x-o.x,nz=b.z-o.z,n=Math.hypot(nx,nz)||1,dot=(v.x*nx+v.z*nz)/n;if(dot<0){v.x-=1.6*dot*nx/n;v.z-=1.6*dot*nz/n}v.x*=.6;v.z*=.6}
   return entered?(o.kind==='trunk'?'tree':'rock'):null;
  }
+ // Netz (hoher Zaun): fängt den Ball, er fällt fast senkrecht herunter
+ if(o.kind==='net'){if(entered){v.x*=-.08;v.z*=-.08;if(v.y>0)v.y*=.2}return entered?'tree':null}
  // Büsche sind so dicht, dass der Ball darin stecken bleibt; Kronen bremsen nur
  const k=Math.exp((o.kind==='bush'?-60:-11)*dt);v.x*=k;v.z*=k;if(v.y>0)v.y*=k;
  return entered?'tree':null;

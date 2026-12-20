@@ -152,7 +152,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Auswählen (V): Element anklicken, Punkte ziehen; die kleinen Kreise zwischen zwei Punkten fügen einen Punkt ein; Rechtsklick auf einen Punkt löscht ihn; Entf löscht das ganze Element. Eigenschaften stehen rechts.</li>
   <li>Damenabschlag (D): rote Abschlagfläche. Bleibt der erste Schlag davor liegen, gibt es im Spiel „Lady!“. Jede Abschlagfläche kann rechts eine Farbe bekommen.</li>
   <li>Pferdeweide (C): Fläche umfahren; im Spiel grasen dort Pferde (Anzahl einstellbar), ein Holzzaun steht am Rand (Höhe oder kein Zaun), der Ball ist darin im Aus (abschaltbar).</li>
-  <li>Wall (J): Erdwall entlang einer Linie, Höhe und Breite am Fuß einstellbar. Zaun (Y): Holzzaun 1,50, 1,60 oder 1,80 m, der Ball prallt ab. Schotterweg (S): heller Weg, Breite einstellbar; der Ball springt darauf hoch und rollt weit.</li>
+  <li>Wall (J): Erdwall entlang einer Linie, Höhe und Breite am Fuß einstellbar. Zaun (Y): 1 bis 10 m hoch; bis 2 m Holzzaun (der Ball prallt ab), höher ein Ballfangzaun aus Maschendraht, je höher desto enger die Maschen (fängt den Ball). Schotterweg (S): heller Weg, Breite einstellbar; der Ball springt darauf hoch und rollt weit.</li>
   <li>Bäume: 1 bis 6 setzen einen Baum mit 5 bis 30 m Höhe. Baum weg (X): erkannten Baum herausnehmen, nochmal klicken holt ihn zurück.</li>
   <li>Bunker erkennen (Z): mitten in einen Bunker auf dem Luftbild klicken; der Umriss wird erkannt.</li>
   <li>Gelände: Bodenwellen (oben beim Loch), Grünwellen und Bunkertiefe (rechts beim gewählten Element), Kuppe (K) und Mulde (M), Hügel (I), Tal (T), Plateau (E).</li>
@@ -649,7 +649,7 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  wasser:'Teich oder Graben umfahren. Gehört er zu mehreren Löchern, reicht es bei einem. Pfahlfarbe rechts einstellen.',abschlag:'Abschlagflächen umfahren (alle Farben in einer oder getrennt). Die Farbe stellst du rechts ein.',
  damen:'Roten Damenabschlag umfahren. Bleibt der erste Schlag davor liegen, erscheint im Spiel „Lady!“ mit Melodie.',
  wall:'Erdwall entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Danach Höhe und Breite am Fuß einstellen.',
- zaun:'Holzzaun entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Höhe 1,50, 1,60 oder 1,80 m; der Ball prallt ab.',
+ zaun:'Holzzaun entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Höhe 1 bis 10 m: bis 2 m Holz (der Ball prallt ab), höher Ballfangzaun aus Maschendraht (fängt den Ball).',
  schotter:'Schotterweg entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Breite danach einstellen. Der Ball springt darauf hoch und rollt weit.',
  morast:'Morast umfahren: moorige, leicht abgesenkte Fläche mit Schilf, ohne sichtbares Wasser. Zählt wie Wasser: rote Pfähle am Rand, ein Ball darin kostet einen Strafschlag (Drop nach Regel 17). Tiefe und Pfahlfarbe rechts einstellen.',
  hochrough:'Hohes Rough umfahren: dichtes, hohes Gras. Der Ball bleibt beim Aufkommen fast liegen; ein Schlag daraus kommt nur gut halb so weit, springt zur Seite und bleibt manchmal ganz hängen. Grashöhe rechts einstellbar; ab 20 cm wölbt sich der Boden leicht.',
@@ -764,9 +764,10 @@ function props(){
   p.append(slider('Breite',k.w,1.5,8,.5,v=>v+' m',v=>k.w=v),slider('Bogen',k.bogen,0,5,.25,v=>v.toFixed(2).replace('.',',')+' m',v=>k.bogen=v))}
  if(sel.kind==='wall'){const k=h.waelle[sel.i];if(!k)return;head('Wall');
   p.append(slider('Höhe',k.h,.3,5,.1,m,v=>k.h=v),slider('Breite am Fuß',k.w,2,20,.5,v=>v+' m',v=>k.w=v))}
- if(sel.kind==='fence'){const k=h.zaeune[sel.i];if(!k)return;head('Zaun');const d=document.createElement('div');d.className='row';
-  d.innerHTML=`Höhe <select id="fh">${[1.5,1.6,1.8].map(v=>`<option value="${v}"${k.h===v?' selected':''}>${String(v.toFixed(2)).replace('.',',')} m</option>`).join('')}</select>`;p.append(d);
-  $('fh').onfocus=snapshot;$('fh').onchange=()=>{k.h=+$('fh').value;changed()}}
+ if(sel.kind==='fence'){const k=h.zaeune[sel.i];if(!k)return;head('Zaun');
+  const mesh=v=>Math.round(Math.max(.045,Math.min(.16,.16-(v-2)*.0145))*100);
+  p.append(slider('Höhe',k.h,1,10,.1,v=>v.toFixed(1).replace('.',',')+' m'+(v>2?` · Netz, Maschen ${mesh(v)} cm`:' · Holz'),v=>k.h=Math.round(v*10)/10));
+  const x=document.createElement('small');x.textContent='Bis 2 m ein Holzzaun, an dem der Ball abprallt. Höher wird es ein Ballfangzaun aus Maschendraht (je höher, desto enger die Maschen), der den Ball auffängt.';p.append(x)}
  if(sel.kind==='trail'){const k=h.wege[sel.i];if(!k)return;head('Schotterweg');p.append(slider('Breite',k.w,1,6,.5,v=>v+' m',v=>k.w=v))}
  if(sel.kind==='hedge'){const k=h.hecken[sel.i];if(!k)return;head('Hecke');
   p.append(slider('Höhe',k.h,1,8,.5,v=>v+' m',v=>k.h=v),slider('Breite',k.w,1,8,.5,v=>v+' m',v=>k.w=v))}

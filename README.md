@@ -245,7 +245,8 @@ Server und öffnet den Editor im Browser. Das Fenster bleibt offen, solange der 
    Wasser einen Strafschlag mit Drop nach Regel 17; Tiefe einstellbar),
    Hohes Rough (0, dichtes hohes Gras mit Grasbüscheln, Grashöhe 10 bis 120 cm, ab 20 cm mit leicht gewölbtem Boden: der Ball bleibt beim Aufkommen fast liegen, ein Schlag daraus kommt
    nur gut halb so weit, springt zur Seite und bleibt in jedem dritten Fall im Gras hängen),
-   Wall (J, Erdwall mit Höhe und Breite), Zaun (Y, Holzzaun 1,50/1,60/1,80 m, der Ball prallt ab), Schotterweg (S, Breite;
+   Wall (J, Erdwall mit Höhe und Breite), Zaun (Y, 1 bis 10 m: bis 2 m Holzzaun, an dem der Ball abprallt, höher Ballfangzaun aus Maschendraht mit
+   umso engeren Maschen, je höher er ist; das Netz fängt den Ball), Schotterweg (S, Breite;
    der Ball springt darauf hoch und rollt weit), Pferdeweide (C, Fläche mit grasenden Pferden, Zaun am Rand, Ball darin im Aus)
    und Damenabschlag (D, roter Abschlag; bleibt der erste Schlag davor liegen, gibt es „Lady!“). Jede Abschlagfläche kann
    eine Farbe bekommen. Aufbau des Editors: oben Loch, Ansicht und Datei, links die Werkzeuge in Gruppen, rechts Hinweis,
