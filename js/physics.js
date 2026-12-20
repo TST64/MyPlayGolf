@@ -21,9 +21,10 @@ export const tune={};
 //   start  Abflugwinkel = Loft · start[0] + start[1] Grad (der Ball startet flacher, als der Schläger geneigt ist)
 // Abgestimmt auf: Driver Scheitel 30 m, Landung 39°, 13 m Rollen; Eisen 7 Landung 43°, 7 m; Sand Wedge 3 m.
 export const AIR={cd:.0047,lift:[.0042,.00008],grip:65,start:[.55,5]}; // grip 65: Wedges bremsen beim Aufkommen, rollen aber noch einige Meter aus
-// Loch: Becher mit 18 cm Radius (maßstäblich zum vergrößerten Ball). Der Ball fällt, wenn sein Mittelpunkt über dem
-// Loch ist und er langsamer als CAPTURE rollt; schneller läuft er darüber und wird abgelenkt (lippt aus).
-export const CUP=.18,CAPTURE=1.7;
+// Loch: Becher mit 18 cm Radius (maßstäblich zum vergrößerten Ball). Rollt der Mittelpunkt des Balls übers Loch,
+// fällt er, wenn er langsam genug ist: genau über die Mitte bis CAPTURE m/s, je weiter am Rand (kürzere Sehne über
+// dem Loch), desto langsamer muss er sein (am Rand gut halb so schnell). Schneller läuft er darüber und wird abgelenkt (lippt aus).
+export const CUP=.18,CAPTURE=2.0;
 // Hangabtrieb eines rollenden Balls: 5/7 der Erdbeschleunigung mal Gefälle (Rollen statt Gleiten)
 const ROLL_G=5/7;
 // Ein gelandeter Ball mit Rückdrall rutscht auf dem Grün noch: zusätzliche Bremse je m/s über 2 m/s.
@@ -105,11 +106,12 @@ export function advanceBall(b,v,dt,w,H=hole,T=theme){
  b.x+=v.x*dt;b.z+=v.z*dt;b.y=G(b.x,b.z)+R;
  const dp=d(H.pin,b.x,b.z);
  if(dp<CUP){
-  if(!b.lip&&n<CAPTURE)return'holed';
+  if(!b.lip){const ux=v.x/(n||1),uz=v.z/(n||1),off=Math.abs((H.pin.x-b.x)*uz-(H.pin.z-b.z)*ux)/CUP; // Abstand der Laufbahn zur Mitte, 0 … 1
+   if(n<Math.max(.6,CAPTURE*(.55+.45*Math.sqrt(Math.max(0,1-off*off)))))return'holed'} // Mitte bis CAPTURE, am Rand gut die Hälfte; langsam fällt er immer
   // zu schnell: über den Rand, Richtung um bis zu 35° verdreht, etwas langsamer (einmal je Überqueren)
   if(!b.lip){b.lip=true;const a=(Math.random()-.5)*1.2*(1-dp/CUP),c=Math.cos(a),s2=Math.sin(a),x=v.x*c-v.z*s2,z=v.x*s2+v.z*c;v.x=x*.8;v.z=z*.8}
  }else b.lip=false;
- if(n<.1)return'rest';
+ if(n<.1)return dp<CUP?'holed':'rest'; // bleibt er über dem Loch liegen (nach einem Lip-out), fällt er hinein
  return null;
 }
 

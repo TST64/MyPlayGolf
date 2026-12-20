@@ -185,10 +185,13 @@ export function buildHoles(d,terrain){
 
  return d.holes.map(h=>{
   const path=h.path.map(([x,z])=>({x,z})),tee=path[0],pin=path[path.length-1],g=h.ground;
-  const outs=outsAll.filter(o=>o.loch==null||o.loch===h.nr);
+  // Eine Aus-Fläche kann auf zwei Arten gezeichnet sein: um das Gelände hinter der Ausgrenze (Ball darin im Aus)
+  // oder als Grenze um die ganze Bahn (Abschlag liegt darin, Ball außerhalb im Aus). Das erkennt der Abschlag.
+  const outs=outsAll.filter(o=>o.loch==null||o.loch===h.nr),inner=outs.filter(o=>o.loch!=null&&inside(o.pts,tee.x,tee.z)),outer=outs.filter(o=>!inner.includes(o));
+  const offCourse=(x,z)=>inOut(outer,x,z)||(inner.length>0&&!inOut(inner,x,z));
   const hasGreen=shapes.some(s=>s.type==='green'&&inside(s.pts,pin.x,pin.z));
   const amp=h.wellen??DEFAULTS.wellen,fw=waves(h.nr*1.7+.3,25);
-  const height=(x,z)=>{
+  const ground=(x,z)=>{
    const t=terrain(x,z),s=at(x,z),u=amp*fw(x,z),b=bumps(x,z);
    if(!s)return t+u+b;
    switch(s.type){
@@ -203,12 +206,18 @@ export function buildHoles(d,terrain){
     default:return t+u+b;
    }
   };
+  // Rund ums Loch ist ein Grün fast eben (Fahnenpositionen liegen in echt auf höchstens 2 bis 3 % Gefälle):
+  // bis 1 m vom Loch höchstens 2,5 % in Richtung des Geländes, bis 2,5 m weich in die gezeichneten Wellen übergehend.
+  const PIN_FLAT=1,PIN_EDGE=2.5,PIN_TILT=.025;
+  const pz0=ground(pin.x,pin.z),pgx=(ground(pin.x+.5,pin.z)-ground(pin.x-.5,pin.z)),pgz=(ground(pin.x,pin.z+.5)-ground(pin.x,pin.z-.5)),pg=Math.hypot(pgx,pgz),pk=pg>PIN_TILT?PIN_TILT/pg:1;
+  const height=(x,z)=>{const h0=ground(x,z),q=Math.hypot(x-pin.x,z-pin.z);if(q>=PIN_EDGE)return h0;
+   const w=ease(1-(q-PIN_FLAT)/(PIN_EDGE-PIN_FLAT)),plane=pz0+(pgx*(x-pin.x)+pgz*(z-pin.z))*pk;return h0+(plane-h0)*w};
   const surface=(x,z)=>{if(lots.length&&inLot(x,z))return'path';const s=at(x,z);if(s&&s.type!=='fairway')return KIND[s.type];if(paths.length&&onPath(x,z))return'path';if(s)return'fairway';return!hasGreen&&Math.hypot(x-pin.x,z-pin.z)<GREEN_R?'green':'rough'};
   // Damenabschlag dieses Lochs: der rote Abschlag nahe beim Abschlag (bis 150 m), weiter Richtung Fahne
   const lady=redTees.filter(t=>Math.hypot(t.x-tee.x,t.z-tee.z)<150&&Math.hypot(t.x-pin.x,t.z-pin.z)<Math.hypot(tee.x-pin.x,tee.z-pin.z)+5).sort((a,b)=>Math.hypot(a.x-tee.x,a.z-tee.z)-Math.hypot(b.x-tee.x,b.z-tee.z))[0]||null;
   // Pfahlfarbe am Wasser: rot, außer eine Wasserfläche hat im Editor pfahl:'gelb'
   const penalty=(x,z)=>{const s=at(x,z);return s&&s.pfahl==='gelb'?'yellow':'red'};
-  const isOut=(x,z)=>Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6||houses.some(s=>inside(s.pts,x,z))||inOut(outs,x,z)||(pastures.length>0&&inPasture(x,z,true))||(lots.length>0&&inLot(x,z,true));
+  const isOut=(x,z)=>Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6||houses.some(s=>inside(s.pts,x,z))||offCourse(x,z)||(pastures.length>0&&inPasture(x,z,true))||(lots.length>0&&inLot(x,z,true));
   const inG=(x,z,m=0)=>Math.abs(x-g.x)<g.width/2+m&&Math.abs(z-g.z)<g.depth/2+m;
   function decorate(k){
    // Bäume weg vom Abschlag und von der Fahne, sonst wie gemessen bzw. gesetzt
