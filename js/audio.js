@@ -56,7 +56,7 @@ export function windSound(sec){
  if(!ac)return;if(S.pad){if(ac.state==='running')ac.suspend();return}
  const g=gust(sec),v=Math.min(1,wind.v/7),t=ac.currentTime,set=(p,x)=>p.setTargetAtTime(x,t,.25);
  // Mit Naturgeräuschen im Hintergrund ist der erzeugte Wind leiser (er klang zu künstlich)
- const wk=ambience?.45:1;
+ const wk=(ambience?.45:1)*.6; // insgesamt 40 % leiser als ursprünglich
  if(ambience)set(ambience.gain,theme.space?0:.32);
  set(layers.rumble.g.gain,wk*v*(.25+.35*g));
  set(layers.whistle.g.gain,wk*v*v*.05*g);set(layers.whistle.f.frequency,450+900*g*v);

@@ -44,10 +44,14 @@ export function makeHorses(pts,n,height){
 function place(h){h.g.position.set(h.x,h.height(h.x,h.z),h.z);h.g.rotation.y=-h.dir}
 
 // Pro Bild
-let nextNeigh=20;
-export function updateHorses(sec,dt){
- // ab und zu ein Wiehern oder Schnauben von der Weide (alle 25 bis 70 Sekunden, leise)
- if(horses.length&&sec>nextNeigh){if(nextNeigh>20)sound('pferd',.22,0,.92+Math.random()*.16);nextNeigh=sec+25+Math.random()*45}
+// Wiehern nur, wenn ein Pferd in der Nähe ist (bis 80 m vom Ball bzw. Spieler), selten (alle 60 bis 175 Sekunden)
+// und leiser je weiter weg. near = Position des Spielers (aus main.js), ohne sie kein Wiehern (z. B. in der Vorschau).
+const NEIGH_RANGE=80;let nextNeigh=30;
+export function updateHorses(sec,dt,near){
+ if(horses.length&&near&&sec>nextNeigh){
+  let dmin=Infinity;for(const h of horses)dmin=Math.min(dmin,Math.hypot(h.x-near.x,h.z-near.z));
+  if(dmin<NEIGH_RANGE)sound('pferd',.22*(1-.7*dmin/NEIGH_RANGE),0,.92+Math.random()*.16);
+  nextNeigh=sec+60+Math.random()*115}
  for(const h of horses){
   let speed=0;
   if(h.graze>0){h.graze-=dt;if(h.graze<=0)h.goal=h.spot()}

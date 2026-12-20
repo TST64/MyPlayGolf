@@ -92,7 +92,7 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  updateGolfer(now,sec,b);
  updateDeer(sec,dt,b,S.aim,S.flying?b:null);
  meteorTick(sec,cam);
- updateHorses(sec,dt);
+ updateHorses(sec,dt,b);
  updateShark(sec,dt,b);
  updateFireworks(dt);
  windSound(sec);
