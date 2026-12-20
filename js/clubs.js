@@ -13,6 +13,8 @@ export const CLUBS=[['Driver',72,11],['Eisen 4',46,22],['Holz 5',55,17],['Eisen 
 // Ein Putt ist ein kurzer, sanfter Schwung: beim Putter zählt der gemessene Schwung doppelt
 // (ein halber Vollschwung ist volle Putterkraft).
 export const PUTTER=CLUBS.length-1,PUTT_GAIN=2;
+// Putten mit Handyschwung: so viel Grad Ausholen ergeben volle Putterkraft (siehe release in game.js)
+export const PUTT_AMP=40;
 CLUBS.forEach((c,i)=>$('club').add(new Option(c[0],i)));$('club').value=4;
 const wear=i=>dress(i,CLUBS[i][2]);
 wear(4);

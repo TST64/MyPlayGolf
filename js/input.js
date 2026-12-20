@@ -4,7 +4,7 @@ import {S,send} from './state.js';
 import {say} from './hud.js';
 import {press,release,setStance} from './game.js';
 import * as lab from './swinglab.js';
-import {twist,faceAngle,learning,learn,startLearning,stopLearning,learned,forget} from './face.js';
+import {twist,faceAngle,learning,learn,startLearning,stopLearning,learned,forget,backswing} from './face.js';
 
 // Kalibrierter Vollschwung als ungeglättete Spitze in °/s. Ältere Werte (golfRef) waren geglättet
 // und lagen etwa 20 % tiefer; sie werden umgerechnet, bis neu kalibriert wird.
@@ -70,9 +70,9 @@ function done(){
  const rec=S.holding?lab.finish({raw:S.peak/S.ref}):null,tw=S.motion?twist(rec?.samples):null;
  // Einlernen der Schlagfläche: der Schwung schlägt nicht
  if(learning()&&S.holding){S.holding=false;if(S.pad)send({t:'cancel'});say(learn(S.peak<60?null:tw));return learnLabel()}
- const face=faceAngle(tw);
- if(!S.pad)return release(S.motion,norm(),S.peak,S.peak/S.ref,face);
- if(S.holding){S.holding=false;send({t:'up',motion:S.motion,p:norm(),peak:S.peak,raw:S.peak/S.ref,face})}
+ const face=faceAngle(tw),amp=S.motion?backswing(rec?.samples):null;
+ if(!S.pad)return release(S.motion,norm(),S.peak,S.peak/S.ref,face,amp);
+ if(S.holding){S.holding=false;send({t:'up',motion:S.motion,p:norm(),peak:S.peak,raw:S.peak/S.ref,face,amp})}
 }
 
 // Slice/Draw einlernen (Handy bzw. Alleinspielen). Ein zweites Tippen während des Einlernens bricht ab,

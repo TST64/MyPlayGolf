@@ -34,6 +34,22 @@ export function twist(samples){
  return wrap(2*Math.atan2(q[2],q[0])/r);
 }
 
+// Ausholweite (Putten): größte Drehung des Handys gegenüber der Ansprechposition vor dem schnellsten Moment,
+// in Grad. Beim Putten bestimmt sie die Länge viel verlässlicher als das Tempo allein.
+export function backswing(samples){
+ if(!samples||samples.length<5)return null;
+ let pk=0,best=0;samples.forEach((s,i)=>{const m=Math.hypot(s[1],s[2],s[3]);if(m>best){best=m;pk=i}});
+ let q=[1,0,0,0],amp=0;const r=Math.PI/180;
+ for(let i=1;i<=pk;i++){
+  const a=samples[i-1],b=samples[i],dt=(b[0]-a[0])/1000;
+  const wx=(a[2]+b[2])/2*r,wy=(a[3]+b[3])/2*r,wz=(a[1]+b[1])/2*r,w=Math.hypot(wx,wy,wz),th=w*dt;
+  if(th<1e-9)continue;
+  const s=Math.sin(th/2)/w;q=qmul(q,[Math.cos(th/2),wx*s,wy*s,wz*s]);
+  const n=Math.hypot(...q);q=q.map(c=>c/n);amp=Math.max(amp,2*Math.acos(Math.min(1,Math.abs(q[0])))/r);
+ }
+ return amp;
+}
+
 // Schlagfläche in Grad, positiv = offen (Ball startet rechts und dreht nach rechts: Slice),
 // negativ = geschlossen (Draw). null, solange nicht eingelernt. dz = Totzone (Streuung gerader Schwünge).
 export function faceAngle(tw){

@@ -4,7 +4,7 @@
 import {$} from './util.js';
 import {S} from './state.js';
 import {hole} from './courses/index.js';
-import {CLUBS,PUTT_GAIN} from './clubs.js';
+import {CLUBS,PUTT_GAIN,PUTT_AMP} from './clubs.js';
 import {simulate} from './physics.js';
 import {players,tell} from './players.js';
 
@@ -37,7 +37,9 @@ function bestPower(shot){
 export function analyse(shot,kind,at){
  const lines=[],goal=shot.target,pin=goal.x===hole.pin.x&&goal.z===hole.pin.z;
  if(shot.swing?.putt){const r=shot.swing.raw;
-  lines.push(`Putt: Schwung ${pct(r)} deines Vollschwungs, zählt doppelt – Kraft ${pct(shot.power)}${shot.power>=1?' (mehr geht mit dem Putter nicht)':''}.`)}
+  const a=shot.swing.amp;
+  lines.push(a!=null?`Putt: ausgeholt ${Math.round(a)}°, Tempo ${pct(Math.min(1,r*PUTT_GAIN))} – Kraft ${pct(shot.power)}${shot.power>=1?' (mehr geht mit dem Putter nicht)':''}.`
+   :`Putt: Schwung ${pct(r)} deines Vollschwungs, zählt doppelt – Kraft ${pct(shot.power)}${shot.power>=1?' (mehr geht mit dem Putter nicht)':''}.`)}
  else if(shot.swing){const r=shot.swing.raw;
   lines.push(r>1.02?`Schwung ${pct(r)} deines Vollschwungs – zu kräftig: wirkt wie ${pct(shot.power)}, und der Ball ist ${deg(shot.spray)} nach ${side(shot.spray)} verzogen.`:`Schwung ${pct(r)} deines Vollschwungs.`);
   const f=shot.face||0;
@@ -62,7 +64,8 @@ export function analyse(shot,kind,at){
  else{
   len=`${m(Math.abs(a.along))} zu ${a.along<0?'kurz':'lang'}`;
   if(b.along>tol)len+=' – mit diesem Schläger ist schon wenig Kraft zu viel. Nimm einen kürzeren.';
-  else if(Math.abs(best.p-shot.power)>=.03)len+=` – richtig wären etwa ${pct(shot.swing?.putt?best.p/PUTT_GAIN:best.p)}${shot.swing?' deines Vollschwungs':''} gewesen.`;
+  else if(Math.abs(best.p-shot.power)>=.03)len+=shot.swing?.putt&&shot.swing.amp!=null?` – richtig wären etwa ${Math.round(best.p*PUTT_AMP)}° Ausholen gewesen.`
+   :` – richtig wären etwa ${pct(shot.swing?.putt?best.p/PUTT_GAIN:best.p)}${shot.swing?' deines Vollschwungs':''} gewesen.`;
   else len+='.';
  }
  lines.push(len);

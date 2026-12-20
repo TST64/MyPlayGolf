@@ -14,7 +14,7 @@ import {wind,newWind} from './wind.js';
 import {noise,tone,ladyTune} from './audio.js';
 import {project,pathLength} from './courses/builder.js';
 import {setShirt} from './golfer.js';
-import {CLUBS,PUTTER,PUTT_GAIN,setClub,autoClub,onGreen,teeShot} from './clubs.js';
+import {CLUBS,PUTTER,PUTT_GAIN,PUTT_AMP,setClub,autoClub,onGreen,teeShot} from './clubs.js';
 import {info,say} from './hud.js';
 import {updateCard,showCard,recordBest} from './scorecard.js';
 
@@ -226,13 +226,17 @@ export function press(){
 }
 // Knopf losgelassen: mit Knopfkraft (charge) oder mit gemessenem Schwung p schlagen.
 // raw = Schwung geteilt durch kalibrierten Vollschwung, ungekappt (kann über 1 liegen).
-export function release(isMotion,p,pk,raw,f=null){
+// Putten: Länge zu 70 % aus der Ausholweite (PUTT_AMP Grad = volle Putterkraft), zu 30 % aus dem Tempo
+export function release(isMotion,p,pk,raw,f=null,amp=null){
  if(!S.holding)return;S.holding=false;
  if(!isMotion)return hit(Math.max(.05,S.charge));
  if(pk<60)return say('Zu wenig Schwung. Versuch es nochmal.');
  const r=raw??p;
  // Putter: Schwung zählt doppelt (PUTT_GAIN), ohne Überschwung (ein zu fester Putt rollt einfach weiter)
- if(+$('club').value===PUTTER)return hit(Math.min(1,Math.max(.03,r*PUTT_GAIN)),{raw:r,spray:0,putt:true});
+ if(+$('club').value===PUTTER){
+  const byRate=Math.min(1,r*PUTT_GAIN),pw=amp!=null?.7*Math.min(1.2,amp/PUTT_AMP)+.3*byRate:byRate;
+  return hit(Math.min(1,Math.max(.03,pw)),{raw:r,spray:0,putt:true,amp});
+ }
  const face=faceEffect(f),o=overswing(r,Math.sign(face));
  hit(o.power,{raw:r,spray:o.spray,face,measured:!!f&&!!settings.face});
 }

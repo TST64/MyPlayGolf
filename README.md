@@ -88,6 +88,16 @@ geneigt ist, und landet steil. Der Driver fliegt gut 200 m und rollt auf dem Fai
 Wedges unter 10 m. Aus dem Rough kommt der Ball etwa 17 % weniger weit, aus dem Sand etwa 36 %; das Rough bremst auch das Ausrollen.
 Auf dem Mond gibt es keine Luft: dort wird eigens kalibriert, in derselben Reihenfolge, etwa 4,5-mal so weit.
 
+## Grün und Putten
+
+Auf dem Grün bremst der rollende Ball wie auf einem echten Grün (gut 0,6 m/s²), das Gefälle wirkt mit 5/7 der
+Schwerkraft: Putts brechen sichtbar und laufen bergab länger. Ein gelandeter Ball mit Rückdrall rutscht noch ein Stück
+(PW rollt etwa 9 m, SW etwa 7 m aus). Gestrichelte Höhenlinien auf dem Grün zeigen die Neigung (eng = steil). Das Loch
+ist ein Becher mit 18 cm Radius (passend zum vergrößerten Ball): der Ball fällt nur, wenn sein Mittelpunkt über dem Loch
+ist und er langsamer als 1,7 m/s rollt, sonst läuft er darüber und wird abgelenkt. Mit Handyschwung zählt beim Putten
+vor allem die Ausholweite (40° = volle Kraft) und zu 30 % das Tempo. Bei echten Plätzen ist die Grundneigung eines
+Grüns auf 2,5 % begrenzt; Wellen, Kuppen und Mulden aus dem Editor kommen dazu.
+
 ## Bedienung am Handy
 
 Unter dem Schlagknopf liegen zwei große Zieltasten (kurz tippen dreht fein, gehalten wird es nach einer halben Sekunde

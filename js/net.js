@@ -6,7 +6,8 @@
 //   down {motion}              Schlagknopf gedrückt
 //   peak {v}                   laufende Schwungstärke 0..1 für den Kraftbalken
 //   up {motion,p,peak,raw,face} Schlagknopf losgelassen; p = Kraft 0..1, raw = Schwung/Vollschwung ungekappt,
-//                              face = Schlagfläche {deg,dz} (positiv offen) oder null, solange nicht eingelernt (face.js)
+//                              face = Schlagfläche {deg,dz} (positiv offen) oder null, solange nicht eingelernt (face.js),
+//                              amp = Ausholweite in Grad (für Putts)
 //   cancel                     Schwung abgebrochen
 //   turn {v}                   Zielen: -1 links, 0 stopp, 1 rechts
 //   club {v}                   Schläger gewählt
@@ -61,7 +62,7 @@ export function host(onCode,onFail){
    if(p!==current&&!(S.roundOver&&m.t==='down'))return;
    if(m.t==='down'){S.remote=m.motion;press()}
    if(m.t==='peak')S.remotePeak=m.v;
-   if(m.t==='up')release(m.motion,m.p,m.peak,m.raw,m.face);
+   if(m.t==='up')release(m.motion,m.p,m.peak,m.raw,m.face,m.amp);
    if(m.t==='cancel')S.holding=false;
    if(m.t==='turn')S.turn=m.v;
    if(m.t==='stance')setStance(m.v);

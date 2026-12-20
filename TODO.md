@@ -92,11 +92,11 @@ Legende: **[E]** = zeichnest du im Platz-Editor ein, **[E+C]** = Claude baut ers
 
 ## Spiel und Physik
 
-- [ ] **Rollen auf dem Grün folgt der Topologie** [C] – Hangabtrieb auf Grüns stärker und feiner abtasten, damit Putts sichtbar brechen
-- [ ] **Topologie auf dem Grün anzeigen** [C] – feine gestrichelte Höhenlinien (oder Pfeile fürs Gefälle) auf dem Grün
-- [ ] **Wedges rollen weiter** [C] – Pitching und Sand Wedge mit weniger Rückdrall, mehr Ausrollen auf dem Grün
-- [ ] **Putten: Gefühl für die Länge** [C] – Länge aus Ausholweite und Tempo statt nur aus der Spitzen-Drehrate (Idee siehe Chat), weicher Verlauf bei kurzen Putts
-- [ ] **Echtes Loch** [C] – sichtbares 3D-Loch im Grün (Becher); Ball fällt nur, wenn sein Mittelpunkt über dem Loch ist und er nicht zu schnell ist, sonst läuft er vorbei oder lippt aus
+- [x] **Rollen auf dem Grün folgt der Topologie** [C] – Hangabtrieb auf Grüns stärker und feiner abtasten, damit Putts sichtbar brechen
+- [x] **Topologie auf dem Grün anzeigen** [C] – feine gestrichelte Höhenlinien (oder Pfeile fürs Gefälle) auf dem Grün
+- [x] **Wedges rollen weiter** [C] – Pitching und Sand Wedge mit weniger Rückdrall, mehr Ausrollen auf dem Grün
+- [x] **Putten: Gefühl für die Länge** [C] – Länge aus Ausholweite und Tempo statt nur aus der Spitzen-Drehrate (Idee siehe Chat), weicher Verlauf bei kurzen Putts
+- [x] **Echtes Loch** [C] – sichtbares 3D-Loch im Grün (Becher); Ball fällt nur, wenn sein Mittelpunkt über dem Loch ist und er nicht zu schnell ist, sonst läuft er vorbei oder lippt aus
 - [x] **Kein Driver-Vorschlag auf dem Fairway** [C] – Vorschlag nur am Abschlag; wählt der Spieler ihn trotzdem vom Boden: 75 % Fehlschlag (Schläger in den Boden, kleiner Hüpfer)
 - [x] **Eisen 4 sieht aus wie ein Holz** [C] – Fehler: Schlägerkopf hängt noch an der alten Reihenfolge der Schläger
 - [x] **Fahne** [C] – etwa so hoch wie der Spieler (gut 2 m) und das Fahnentuch zuverlässig sichtbar (verschwindet bisher oft, vermutlich weil es beim Lochwechsel mit aufgeräumt wird)
