@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {scene,mesh} from './scene.js';
 import {S,R} from './state.js';
+import {loadModel,animateModel,setClub as modelClub,modelColor,model} from './golfermodel.js';
 
 // Die Figur ist in eigenen Einheiten gebaut (gut 3,6 m hoch) und wird auf echte Größe gebracht (etwa 1,80 m).
 // Proportionen eines Erwachsenen: Kopf etwa ein Siebtel der Größe, Beine knapp die Hälfte, breite Schultern.
@@ -87,16 +88,26 @@ suit.add(mesh(box(.34,.9,.72),0xdfe2e6,-.62,.55,0));
 const stripe=mesh(box(.36,.14,.74),SHIRT,-.62,.8,0),band=mesh(new THREE.CylinderGeometry(.5,.5,.13,22),SHIRT,.03,.72,0);
 band.rotation.z=-.1;suit.add(stripe,band);
 let color=SHIRT,suited=false;
-export function setShirt(c){color=c;for(const m of shirt)m.color.setHex(suited?0xeef0f3:c);stripe.material.color.setHex(c);band.material.color.setHex(c)}
+export function setShirt(c){color=c;modelColor(c);for(const m of shirt)m.color.setHex(suited?0xeef0f3:c);stripe.material.color.setHex(c);band.material.color.setHex(c)}
 export function setSuit(on){
+ suited=!!on;look();
  suited=!!on;suit.visible=helmet.visible=suited;cap.visible=brim.visible=!suited;
  for(const m of pants)m.color.setHex(suited?0xd3d6db:PANTS);
  for(const m of skin)m.color.setHex(suited?0xf2f3f5:SKIN);
  setShirt(color);
 }
 
+// Modell oder gebaute Figur zeigen: das Modell auf der Erde, sobald es geladen ist; im Raumanzug die gebaute Figur
+function look(){
+ const useModel=!!model&&!suited;
+ for(const o of golfer.children)o.visible=model&&o===model.rig?useModel:!useModel&&o!==leaning;
+}
+loadModel(golfer,GOLFER_SCALE,()=>{look();modelColor(color);modelClub(clubNow)});
+
 // Schlägerkopf passend zum Schläger (Index in CLUBS) zeigen; loft in Grad.
-export function dress(i,loft){iron.visible=i>1&&i<10;wood.visible=i<2;putterHead.visible=i==10;wood.scale.setScalar(i==0?1.25:1);iron.rotation.x=loft*Math.PI/260}
+// Reihenfolge in CLUBS: 0 Driver, 1 Eisen 4, 2 Holz 5, 3–9 Eisen und Wedges, 10 Putter
+let clubNow=4;
+export function dress(i,loft){clubNow=+i;modelClub(+i);const woodClub=i==0||i==2;iron.visible=!woodClub&&i<10;wood.visible=woodClub;putterHead.visible=i==10;wood.scale.setScalar(i==0?1.25:1);iron.rotation.x=loft*Math.PI/260}
 
 // Schläger an der Tasche (Aufwärmübung): steht schräg neben dem Bag auf dem Boden
 const clubParts=elbows[1].children.slice(clubStart);
@@ -129,6 +140,9 @@ let baseY=0,swing=0,lastNow=0;
 // Pro Bild aufrufen: stellt den Golfer an den Ball b und animiert ihn.
 export function updateGolfer(now,sec,b){
  if(!S.flying&&!S.roundOver){golfer.position.set(b.x,b.y-R,b.z);baseY=b.y-R;golfer.rotation.y=-S.aim}
+ // Animiertes Modell (golfermodel.js): eigene Steuerung, die gebaute Figur bleibt verborgen
+ if(model&&!suited){const dt=Math.min(.1,Math.max(0,(now-lastNow)/1000));lastNow=now;
+  animateModel(now,dt,{ready:!S.flying&&!S.roundOver,putt:clubNow===10});golfer.position.y=baseY;return}
  const t=now-S.swingAt,p=S.swingPow;let aimS=0,k=.08;
  if(S.holding){aimS=-S.charge;k=.14}
  else if(t<180){aimS=-p+p*(t/180)**2;k=1}

@@ -96,7 +96,7 @@ Legende: **[E]** = zeichnest du im Platz-Editor ein, **[E+C]** = Claude baut ers
 - [ ] **Putten: Gefühl für die Länge** [C] – Länge aus Ausholweite und Tempo statt nur aus der Spitzen-Drehrate (Idee siehe Chat), weicher Verlauf bei kurzen Putts
 - [ ] **Echtes Loch** [C] – sichtbares 3D-Loch im Grün (Becher); Ball fällt nur, wenn sein Mittelpunkt über dem Loch ist und er nicht zu schnell ist, sonst läuft er vorbei oder lippt aus
 - [ ] **Kein Driver-Vorschlag auf dem Fairway** [C] – Vorschlag nur am Abschlag; wählt der Spieler ihn trotzdem vom Boden: 75 % Fehlschlag (Schläger in den Boden, kleiner Hüpfer)
-- [ ] **Eisen 4 sieht aus wie ein Holz** [C] – Fehler: Schlägerkopf hängt noch an der alten Reihenfolge der Schläger
+- [x] **Eisen 4 sieht aus wie ein Holz** [C] – Fehler: Schlägerkopf hängt noch an der alten Reihenfolge der Schläger
 - [ ] **Fahne** [C] – etwa so hoch wie der Spieler (gut 2 m) und das Fahnentuch zuverlässig sichtbar (verschwindet bisher oft, vermutlich weil es beim Lochwechsel mit aufgeräumt wird)
 
 ## Atmosphäre
@@ -104,4 +104,4 @@ Legende: **[E]** = zeichnest du im Platz-Editor ein, **[E+C]** = Claude baut ers
 - [ ] **Applaus bei Par, Feuerwerk bei Birdie** [C] – (Eagle: großes Feuerwerk)
 - [ ] **Vogelzwitschern entfernen** [C] – vorerst ganz raus, später neue Idee
 - [ ] **Haifischflosse** [C] – ab und zu zieht eine Flosse über Teiche
-- [ ] **Neuer Spielercharakter** – wartet auf die Blender-Datei aus deinem anderen Spiel (dann als glTF ins Spiel)
+- [x] **Neuer Spielercharakter** – LIEGolfer als models/golfer.glb mit Animationen (Schwung folgt dem Sensor). Offen: Aufwärmübung und Putt-Bewegung als eigene Animationen (z. B. Mixamo)

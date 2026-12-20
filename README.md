@@ -163,7 +163,8 @@ Dann http://localhost:8080 öffnen.
 | `js/world/terrain.js` | Bodennetz aus `hole.height` und `hole.surface`, Kraterebene auf dem Mond |
 | `js/world/deer.js` | Rehe, die ab und zu das Fairway kreuzen (fliehen vor nahen Bällen) |
 | `js/world/scenery.js` | Bausteine (Bäume, Büsche, Felsen, Wasser, Pfähle, Berge), Abschlagmarken, Himmel, Erde, Fahne |
-| `js/golfer.js` | Golfer-Figur, Raumanzug und Animationen |
+| `js/golfer.js` | Gebaute Golfer-Figur (Mond im Raumanzug, Rückfall), Schlägerwahl, Aufwärmübung |
+| `js/golfermodel.js`, `models/golfer.glb` | Animierter Golfer (LIEGolfer, gut 3.000 Dreiecke, 54 Knochen): Idle, Schläger nehmen, Schwung im Takt des Sensors |
 | `js/players.js` | Spielerliste (Ball, Farbe, Schläge, Ergebnisse, Verbindung), wer als Nächstes dran ist |
 | `js/physics.js` | Ballphysik ohne Grafik: Abschlag, Flug, Bäume, Felsen, Rollen; `simulate()` und `reach()` |
 | `js/feedback.js` | Auswertung nach jedem Schlag: Schwung, Länge, richtige Kraft, seitliche Abweichung |
