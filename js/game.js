@@ -13,7 +13,7 @@ import {players,current,setCurrent,whoIsNext,toTee,broadcast,css} from './player
 import {wind,newWind} from './wind.js';
 import {noise,tone} from './audio.js';
 import {setShirt} from './golfer.js';
-import {CLUBS,PUTTER,PUTT_GAIN,setClub,autoClub,onGreen} from './clubs.js';
+import {CLUBS,PUTTER,PUTT_GAIN,setClub,autoClub,onGreen,teeShot} from './clubs.js';
 import {info,say} from './hud.js';
 import {updateCard,showCard,recordBest} from './scorecard.js';
 
@@ -50,10 +50,14 @@ export function hit(power,swing=null){
  const p=current;if(!p||S.flying||p.done)return;
  if(onGreen()&&+$('club').value!==PUTTER)setClub(PUTTER);
  const b=p.ball.position,clubIndex=+$('club').value,spray=swing?.spray||0,face=swing?.face||0;
+ // Driver vom Boden (nicht am Abschlag): in drei von vier Fällen fährt der Schläger in den Boden,
+ // der Ball macht nur einen kleinen, flachen Hüpfer
+ const fluff=clubIndex===0&&!teeShot()&&Math.random()<.75;
+ if(fluff){power=.03+Math.random()*.05}
  p.last={x:b.x,y:b.y,z:b.z};
- shot={start:{...p.last},aim:S.aim,spray,face,power,clubIndex,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
- const l=launch(b,S.aim+spray+faceStart(face),power,CLUBS[clubIndex]);v.set(l.x,l.y,l.z);v.spin=l.spin;v.side=faceCurve(face);
- p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];dropMark.visible=false;S.swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(`Kraft ${Math.round(power*100)} %`);
+ shot={start:{...p.last},aim:S.aim,spray,face,power,clubIndex,fluff,wind:{x:wind.x,z:wind.z},swing,target:{...target(b.x,b.z)}};
+ const l=launch(b,S.aim+spray+faceStart(face),power,fluff?['Driver',CLUBS[0][1],4]:CLUBS[clubIndex]);v.set(l.x,l.y,l.z);v.spin=l.spin;v.side=faceCurve(face);
+ p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];dropMark.visible=false;S.swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(fluff?'Driver vom Boden: Schläger in den Rasen gerammt, der Ball hüpft nur ein Stück.':`Kraft ${Math.round(power*100)} %`);if(fluff)noise(160,.25,.8);
  hideShot();updateCard();
  navigator.vibrate&&navigator.vibrate(40);
 }

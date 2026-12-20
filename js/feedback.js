@@ -44,6 +44,7 @@ export function analyse(shot,kind,at){
   if(Math.abs(f)>=1)lines.push(`Schlagfläche ${Math.round(Math.abs(f))}° ${f>0?'offen – Slice nach rechts':'geschlossen – Draw nach links'}.`);
   else if(shot.swing.measured)lines.push('Schlagfläche gerade.')}
  else lines.push(`Kraft ${pct(shot.power)} (Knopf).`);
+ if(shot.fluff){lines.push('Driver vom Boden getroffen: Der Schläger ist in den Rasen gefahren. Den Driver nur am Abschlag nehmen.');return lines}
  if(kind==='holed'){lines.push('Eingelocht!');return lines}
 
  const a=relative(shot.start,goal,at),tol=Math.max(1,a.dist*.05),flown=Math.hypot(at.x-shot.start.x,at.z-shot.start.z);

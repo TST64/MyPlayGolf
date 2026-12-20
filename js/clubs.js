@@ -20,6 +20,9 @@ wear(4);
 export const mark=i=>[...$('clubs').children].forEach((x,k)=>x.classList.toggle('on',k===+i));
 CLUBS.forEach((c,i)=>{const x=document.createElement('button');x.textContent=c[0].replace('Pitching Wedge','PW').replace('Sand Wedge','SW');x.onclick=()=>{if(!S.myTurn)return;if(S.pad){$('club').value=i;mark(i);send({t:'club',v:i})}else setClub(i)};$('clubs').append(x)});
 
+// Abschlag: erster Schlag am Loch oder der Ball liegt (nach Strafschlag) wieder auf der Abschlagfläche.
+// Nur dort darf der Ball aufgeteet werden; der Driver passt nur dann.
+export const teeShot=()=>{const p=current,b=p?.ball?.position;return!!(p&&(p.strokes===0||hole.surface(b.x,b.z)==='tee'))};
 // Liegt der Ball des aktuellen Spielers auf dem Grün, ist nur der Putter erlaubt.
 export const onGreen=()=>{const b=current?.ball?.position;return!!(b&&hole&&hole.surface(b.x,b.z)==='green')};
 // Schläger des aktuellen Spielers wechseln; der Golfer greift dabei zum Bag (changeAt), der Kopf wechselt nach 0,7 s.
@@ -27,11 +30,13 @@ export function setClub(i){if(onGreen())i=PUTTER;mark(i);$('club').value=i;if(cu
 $('club').onchange=()=>{const i=+$('club').value;if(S.pad)send({t:'club',v:i});else setClub(i)};
 
 // Schläger vorschlagen wie ein Caddie: auf dem Grün und nahe am Loch den Putter, sonst den kürzesten Schläger, der das Ziel
-// (Fahne bzw. Knick der Bahn) mit voller Kraft erreicht; reicht keiner, den Driver. Das Handy erfährt die Wahl.
+// (Fahne bzw. Knick der Bahn) mit voller Kraft erreicht; reicht keiner, den längsten. Den Driver nur am Abschlag
+// (vom Boden ist er kaum zu treffen, siehe teeShot und game.js). Das Handy erfährt die Wahl.
 export function pickClub(x,z){
  const t=target(x,z),dist=Math.hypot(t.x-x,t.z-z);
  if(onGreen()||distance(current)<12)return PUTTER;
- for(let i=9;i>=0;i--)if(reach(CLUBS[i],i)>=dist*.97)return i;
- return 0;
+ const tee=teeShot(),last=tee?0:1;
+ for(let i=9;i>=last;i--)if(reach(CLUBS[i],i)>=dist*.97)return i;
+ return last;
 }
 export function autoClub(){if(!current)return;const b=current.ball.position,i=pickClub(b.x,b.z);setClub(i);tell(current,{t:'club',v:i})}
