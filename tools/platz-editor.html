@@ -156,7 +156,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Bäume: 1 bis 6 setzen einen Baum mit 5 bis 30 m Höhe. Baum weg (X): erkannten Baum herausnehmen, nochmal klicken holt ihn zurück.</li>
   <li>Bunker erkennen (Z): mitten in einen Bunker auf dem Luftbild klicken; der Umriss wird erkannt.</li>
   <li>Gelände: Bodenwellen (oben beim Loch), Grünwellen und Bunkertiefe (rechts beim gewählten Element), Kuppe (K) und Mulde (M), Hügel (I), Tal (T), Plateau (E).</li>
-  <li>Hohes Rough (0): dichtes hohes Gras; ein Schlag daraus ist sehr schwer.</li>
+  <li>Hohes Rough (0): dichtes hohes Gras; ein Schlag daraus ist sehr schwer. Grashöhe 10 bis 120 cm; ab 20 cm wölbt sich der Boden darunter (bei 70 cm um gut 25 cm).</li>
   <li>Morast (9): moorige Senke mit Schilf, kein sichtbares Wasser, aber wie Wasser mit roten (oder gelben) Pfählen begrenzt: ein Ball darin kostet einen Strafschlag.</li>
   <li>Bauwerke: Gebäude (O), Terrasse (R), Brücke (Q). Aus-Fläche (N): alles hinter der Ausgrenze; am Rand stehen weiße Pfähle.</li>
   <li>3D-Vorschau (P): zeigt das gewählte Loch wie im Spiel; im eigenen Fenster lässt sie sich daneben offen halten.</li>
@@ -379,7 +379,7 @@ const PT={tree:'baeume',weg:'weg',form:'formen',bush:'buesche'}; // Punkt-Elemen
 // Zuletzt eingestellte Werte je Elementart: Wer z. B. Höhe und Breite eines Buschs ändert, bekommt die nächsten
 // Büsche gleich so. Gemerkt wird nur, was rechts bei den Eigenschaften eingestellt wird (nicht beim Verschieben).
 const LAST_KEY='platzEditor.zuletzt',LAST=(()=>{try{return JSON.parse(localStorage[LAST_KEY])||{}}catch(e){return{}}})();
-const FIELDS=['h','d','w','bogen','size','r','dh','tiefe','wellen','geschosse','pfahl','pferde','zaun','aus','plateau','rand'];
+const FIELDS=['h','d','w','bogen','size','r','dh','tiefe','wellen','geschosse','pfahl','pferde','zaun','aus','plateau','rand','hoehe'];
 function elementOf(s){const h=H();return s.kind==='shape'?h.shapes[s.i]:LN[s.kind]?h[LN[s.kind]][s.i]:PT[s.kind]&&s.kind!=='weg'?h[PT[s.kind]][s.i]:null}
 function lastKey(s,o){
  if(s.kind==='shape')return o.type==='abschlag'?null:o.type==='tal'?'huegel':o.type; // Hügel und Tal teilen sich die Werte
@@ -649,7 +649,7 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  zaun:'Holzzaun entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Höhe 1,50, 1,60 oder 1,80 m; der Ball prallt ab.',
  schotter:'Schotterweg entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Breite danach einstellen. Der Ball springt darauf hoch und rollt weit.',
  morast:'Morast umfahren: moorige, leicht abgesenkte Fläche mit Schilf, ohne sichtbares Wasser. Zählt wie Wasser: rote Pfähle am Rand, ein Ball darin kostet einen Strafschlag (Drop nach Regel 17). Tiefe und Pfahlfarbe rechts einstellen.',
- hochrough:'Hohes Rough umfahren: dichtes, hohes Gras. Der Ball bleibt beim Aufkommen fast liegen; ein Schlag daraus kommt nur gut halb so weit, springt zur Seite und bleibt manchmal ganz hängen.',
+ hochrough:'Hohes Rough umfahren: dichtes, hohes Gras. Der Ball bleibt beim Aufkommen fast liegen; ein Schlag daraus kommt nur gut halb so weit, springt zur Seite und bleibt manchmal ganz hängen. Grashöhe rechts einstellbar; ab 20 cm wölbt sich der Boden leicht.',
  weide:'Pferdeweide umfahren. Im Spiel grasen dort Pferde, am Rand steht ein Holzzaun, ein Ball darin ist im Aus (alles rechts einstellbar).'};
 function setMode(m){mode=m;draft=[];if(m!=='select')sel=null;cv.classList.toggle('draw',m!=='select');panel();draw()}
 function pick(i){cur=i;sel=null;draft=[];panel();fitHole();sendPreview()}
@@ -717,6 +717,8 @@ function props(){
  if(sel.kind==='shape'){const s=h.shapes[sel.i];if(!s)return;
   if(s.type==='green'){head('Grün');const d=document.createElement('div');d.className='row';d.innerHTML='Wellen '+levelSelect('gruen',s.wellen??DEFAULTS.gruen,'gw');p.append(d);
    $('gw').onfocus=snapshot;$('gw').onchange=()=>{s.wellen=+$('gw').value;changed()}}
+  if(s.type==='hochrough'){head('Hohes Rough');p.append(slider('Grashöhe',s.hoehe??DEFAULTS.gras,.1,1.2,.05,v=>Math.round(v*100)+' cm',v=>s.hoehe=v));
+   const x=document.createElement('small');x.textContent='Ab 20 cm Grashöhe wölbt sich der Boden darunter leicht (bei 70 cm um gut 25 cm).';p.append(x)}
   if(s.type==='bunker'){head('Bunker');p.append(slider('Tiefe',s.tiefe??DEFAULTS.tiefe,.2,2.5,.05,m,v=>s.tiefe=v))}
   // Hügel und Tal: eine Höhe von -10 bis +10 m; das Vorzeichen bestimmt, ob es ein Hügel oder ein Tal ist
   if(s.type==='gebaeude'){head('Gebäude');p.append(slider('Geschosse',s.geschosse??1,1,8,1,v=>String(v),v=>s.geschosse=v));

@@ -162,7 +162,7 @@ const kit={
   const g=new THREE.ConeGeometry(.09,1,4);g.translate(0,.5,0);
   const m=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial({color:0xffffff}),list.length*3);m.castShadow=false;m.receiveShadow=true;scene.add(m);
   const o=new THREE.Object3D(),c=new THREE.Color(),cols=reed?[0x7a7a3a,0x5f6a2c,0x8a7a4a,0x4e5e2a]:[0x5b7f2e,0x6f8f34,0x4a6e28,0x8a9a45];let i=0;
-  for(const t of list)for(let k=0;k<3;k++){const h=reed?.8+Math.random()*.7:.4+Math.random()*.3;o.position.set(t.x+(Math.random()-.5)*.25,t.y-.02,t.z+(Math.random()-.5)*.25);
+  for(const t of list)for(let k=0;k<3;k++){const h=reed?.8+Math.random()*.7:(t.h??.55)*(.75+Math.random()*.5);o.position.set(t.x+(Math.random()-.5)*.25,t.y-.02,t.z+(Math.random()-.5)*.25);
    o.rotation.set((Math.random()-.5)*.5,Math.random()*6,(Math.random()-.5)*.5);o.scale.set(1,h,1);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i++,c.setHex(cols[(i+k)%4]))}
  },
  // Mond: ausgediente Raumkapsel, halb im Staub, schräg; der Ball prallt ab. s = Größe (1 = gut 3 m), v = Zufall 0..1

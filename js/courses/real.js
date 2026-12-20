@@ -37,7 +37,9 @@ const ORDER=['wasser','morast','bunker','green','abschlag','hochrough','fairway'
 const RELIEF=['huegel','tal','plateau'];
 const OBJ=['gebaeude','terrasse','aus','weide'];                             // Bauwerke: nur Schmuck (und Aus im Gebäude)                                // Geländeformen: ändern nur die Höhe, nicht den Untergrund
 const GREEN_R=11;                                              // Ersatzgrün um die Fahne, wenn kein Grün gezeichnet ist
-export const DEFAULTS={wellen:.15,gruen:.04,tiefe:.7};
+export const DEFAULTS={wellen:.15,gruen:.04,tiefe:.7,gras:.5};
+// Hohes Rough: ab 20 cm Grashöhe wölbt sich der Boden darunter (70 cm Gras → gut 27 cm Buckel)
+export const roughMound=g=>Math.max(0,g-.2)*.55;
 // Grüns: Das gemessene Gelände ist oft steiler als ein bespielbares Grün. Die Grundneigung (Ebene durch das Grün)
 // wird auf höchstens GREEN_TILT begrenzt, kleine Unebenheiten des Geländes bleiben zu 35 % erhalten; am Rand
 // geht es über GREEN_EDGE Meter weich ins Gelände über (wie eine leichte Böschung am Vorgrün).
@@ -144,6 +146,7 @@ export function buildHoles(d,terrain){
      if(s.plane){const P=s.plane,full=P.ch+P.gx*(x-P.cx)+P.gz*(z-P.cz),flat=P.ch+(P.gx*(x-P.cx)+P.gz*(z-P.cz))*P.k,w=ease(edgeDist(s.pts,x,z)/GREEN_EDGE);tg=t+(flat+(t-full)*.35-t)*w}
      return tg+b+u*(1-m)+(s.wellen??DEFAULTS.gruen)*s.wave(x,z)*m}
     case'abschlag':return t+b+u*(1-ease(edgeDist(s.pts,x,z)/2));
+    case'hochrough':return t+u+b+roughMound(s.hoehe??DEFAULTS.gras)*ease(edgeDist(s.pts,x,z)/3);
     default:return t+u+b;
    }
   };
@@ -167,7 +170,7 @@ export function buildHoles(d,terrain){
    // Hohes Rough: Grasbüschel, etwa einer je 1,5 m² (höchstens 6000 je Loch)
    const tufts=[];for(const s of shapes)if(s.type==='hochrough'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,60)){
     const n=Math.min(6000-tufts.length,Math.round((s.bb[1]-s.bb[0])*(s.bb[3]-s.bb[2])/1.5));
-    for(let i=0;i<n;i++){const x=s.bb[0]+Math.random()*(s.bb[1]-s.bb[0]),z=s.bb[2]+Math.random()*(s.bb[3]-s.bb[2]);if(inside(s.pts,x,z)&&inG(x,z))tufts.push({x,y:height(x,z),z})}}
+    for(let i=0;i<n;i++){const x=s.bb[0]+Math.random()*(s.bb[1]-s.bb[0]),z=s.bb[2]+Math.random()*(s.bb[3]-s.bb[2]);if(inside(s.pts,x,z)&&inG(x,z))tufts.push({x,y:height(x,z),z,h:s.hoehe??DEFAULTS.gras})}}
    if(tufts.length)k.tufts(tufts);
    for(const s of pastures)if(near(s.pts)){if((s.zaun??1.5)>0)k.woodFence(s.pts,s.zaun??1.5,height,true);k.horses(s.pts,s.pferde??3,height)}
    // Morast: rote (oder gelbe) Pfähle am Rand wie beim Wasser, dazu Schilf und Binsen
