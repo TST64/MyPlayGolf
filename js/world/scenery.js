@@ -183,6 +183,26 @@ const kit={
   for(const t of list)for(let k=0;k<3;k++){const h=reed?.8+Math.random()*.7:(t.h??.55)*(.75+Math.random()*.5);o.position.set(t.x+(Math.random()-.5)*.25,t.y-.02,t.z+(Math.random()-.5)*.25);
    o.rotation.set((Math.random()-.5)*.5,Math.random()*6,(Math.random()-.5)*.5);o.scale.set(1,h,1);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i++,c.setHex(cols[(i+k)%4]))}
  },
+ // Parkplatz: geparkte Autos (Kasten, Glaskabine, Dach in Wagenfarbe, vier Räder); der Ball prallt ab.
+ // list = [{x,y,z,dx,dz,c}], (dx,dz) = Blickrichtung, c = Zufall 0..1 für Farbe und Größe
+ cars(list){
+  const COL=[0xf2f2f0,0xb8bcc2,0x2b2d31,0x24406e,0xa8262b,0x6b6f75,0x2f5a3a,0xd8cfb6,0x3b5f8a];
+  const part=(g,col,n)=>{const m=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial({color:col}),n);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m};
+  const body=part(new THREE.BoxGeometry(1.8,.62,4.2).translate(0,.6,0),0xffffff,list.length);
+  const roof=part(new THREE.BoxGeometry(1.56,.08,1.9).translate(0,1.47,-.25),0xffffff,list.length);
+  const cab=part(new THREE.BoxGeometry(1.6,.56,2.1).translate(0,1.18,-.25),0x2a3440,list.length);
+  const lamp=part(new THREE.BoxGeometry(1.5,.12,.04).translate(0,.75,2.11),0xfff1c0,list.length);
+  const wg=new THREE.CylinderGeometry(.33,.33,.24,10);wg.rotateZ(Math.PI/2);const wheel=part(wg,0x1c1c1c,list.length*4);
+  const o=new THREE.Object3D(),w=new THREE.Object3D(),c=new THREE.Color();
+  list.forEach((t,i)=>{
+   o.position.set(t.x,t.y,t.z);o.rotation.set(0,Math.atan2(t.dx,t.dz)+(t.c-.5)*.08,0);const s=.92+((t.c*7)%1)*.16;o.scale.set(s,s,s);o.updateMatrix();
+   for(const m of[body,roof,cab,lamp])m.setMatrixAt(i,o.matrix);
+   c.setHex(COL[(t.c*COL.length)|0]);body.setColorAt(i,c);roof.setColorAt(i,c);
+   [[-.82,1.35],[.82,1.35],[-.82,-1.35],[.82,-1.35]].forEach(([x,z],k)=>{w.position.set(x,.33,z);w.updateMatrix();wheel.setMatrixAt(i*4+k,new THREE.Matrix4().multiplyMatrices(o.matrix,w.matrix))});
+   for(const f of[-1.1,0,1.1])obstacles.push({x:t.x+t.dx*f,z:t.z+t.dz*f,r:1,y0:t.y-.5,y1:t.y+1.5*s,kind:'rock'}); // drei Kreise längs des Autos
+  });
+  for(const m of[body,roof,cab,lamp,wheel]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
+ },
  // Hohes Rough: dichte Grasbüschel aus einzelnen Halmen (wiegen sich im Wind), dazwischen höhere Stauden
  // mit Rispen, Blüten und Samenständen. list = [{x,y,z,h}], h = Grashöhe in m.
  grass(list){

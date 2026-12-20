@@ -158,6 +158,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Gelände: Bodenwellen (oben beim Loch), Grünwellen und Bunkertiefe (rechts beim gewählten Element), Kuppe (K) und Mulde (M), Hügel (I), Tal (T), Plateau (E).</li>
   <li>Hohes Rough (0): dichtes hohes Gras; ein Schlag daraus ist sehr schwer. Grashöhe 10 bis 120 cm; ab 20 cm wölbt sich der Boden darunter (bei 70 cm um gut 25 cm).</li>
   <li>Morast (9): moorige Senke mit Schilf, kein sichtbares Wasser, aber wie Wasser mit roten (oder gelben) Pfählen begrenzt: ein Ball darin kostet einen Strafschlag.</li>
+  <li>Parkplatz (8): ebene Asphaltfläche mit Stellplätzen und geparkten Autos (Belegung einstellbar, Ball daran prallt ab, darauf standardmäßig im Aus).</li>
   <li>Bauwerke: Gebäude (O), Terrasse (R), Brücke (Q). Aus-Fläche (N): alles hinter der Ausgrenze; am Rand stehen weiße Pfähle. Sie gilt nur für die Bahn, in der sie gezeichnet ist.</li>
   <li>3D-Vorschau (P): zeigt das gewählte Loch wie im Spiel; im eigenen Fenster lässt sie sich daneben offen halten.</li>
  </ul></div></div>
@@ -165,7 +166,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
 <div id="big" hidden><img alt=""></div>
 <div id="err" hidden></div>
 <script type="module">
-import {smooth,DEFAULTS,LEVELS} from '../js/courses/real.js';
+import {smooth,DEFAULTS,LEVELS,parkBays} from '../js/courses/real.js';
 import {geo,build} from './platz-bau.js';
 // Welcher Platz: ?platz=<ordner unter geodaten/>, ohne Angabe die Bremer Schweiz
 const PLATZ=new URLSearchParams(location.search).get('platz')||'bremer-schweiz',BREMER=PLATZ==='bremer-schweiz';
@@ -190,8 +191,9 @@ const TYPES={
  hochrough:{label:'Hohes Rough',key:'0',stroke:'#a4c24a',fill:'rgba(70,100,30,.45)'},
  morast:{label:'Morast',key:'9',stroke:'#c98a4a',fill:'rgba(90,80,40,.5)'},
  weide:{label:'Pferdeweide',key:'c',stroke:'#e0c070',fill:'rgba(200,180,90,.22)'},
+ parkplatz:{label:'Parkplatz',key:'8',stroke:'#b4b6bc',fill:'rgba(70,72,78,.6)'},
 };
-const OBJ=['gebaeude','terrasse','aus','weide'];
+const OBJ=['gebaeude','terrasse','aus','weide','parkplatz'];
 // Farben der Abschlagflächen (Abschlag ohne Farbe = für alle)
 const TEE={weiss:['weiß','#ffffff'],gelb:['gelb','#ffd23a'],rot:['rot (Damen)','#ff5a5a']};
 const RELIEF=['huegel','tal','plateau'];
@@ -288,6 +290,7 @@ function drawHole(h,active){
  [...h.shapes.entries()].filter(([,s])=>active||s.type!=='aus').sort((a,b)=>order.indexOf(a[1].type)-order.indexOf(b[1].type)).forEach(([i,s])=>{
   const t=s.type==='abschlag'&&TEE[s.farbe]?{...TYPES.abschlag,stroke:TEE[s.farbe][1]}:TYPES[s.type],rel=RELIEF.includes(s.type);poly(OBJ.includes(s.type)?s.pts:smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);g.fillStyle=t.fill;g.fill();
   if(rel)g.setLineDash([6,4]);g.lineWidth=active&&sel?.kind==='shape'&&sel.i===i?3:1.5;g.strokeStyle=t.stroke;g.stroke();g.setLineDash([]);
+  if(s.type==='parkplatz'&&view.s>.6){g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.7)';g.beginPath();for(const [x1,z1,x2,z2] of parkBays(s.pts).lines){const [a,b]=toS(x1,z1),[c,d]=toS(x2,z2);g.moveTo(a,b);g.lineTo(c,d)}g.stroke()}
   if(s.type==='gebaeude'&&active&&view.s>.9){const c=s.pts.reduce((a,p)=>[a[0]+p[0]/s.pts.length,a[1]+p[1]/s.pts.length],[0,0]),[x,y]=toS(c[0],c[1]);label(`${s.geschosse??1} Gesch.`,x,y)}
   if(rel&&active){const c=s.pts.reduce((a,p)=>[a[0]+p[0]/s.pts.length,a[1]+p[1]/s.pts.length],[0,0]),[x,y]=toS(c[0],c[1]);label(`${t.label} ${s.dh>0?'+':''}${String(s.dh).replace('.',',')} m`,x,y)}
  });
@@ -379,7 +382,7 @@ const PT={tree:'baeume',weg:'weg',form:'formen',bush:'buesche'}; // Punkt-Elemen
 // Zuletzt eingestellte Werte je Elementart: Wer z. B. Höhe und Breite eines Buschs ändert, bekommt die nächsten
 // Büsche gleich so. Gemerkt wird nur, was rechts bei den Eigenschaften eingestellt wird (nicht beim Verschieben).
 const LAST_KEY='platzEditor.zuletzt',LAST=(()=>{try{return JSON.parse(localStorage[LAST_KEY])||{}}catch(e){return{}}})();
-const FIELDS=['h','d','w','bogen','size','r','dh','tiefe','wellen','geschosse','pfahl','pferde','zaun','aus','plateau','rand','hoehe'];
+const FIELDS=['h','d','w','bogen','size','r','dh','tiefe','wellen','geschosse','pfahl','pferde','zaun','aus','plateau','rand','hoehe','belegung'];
 function elementOf(s){const h=H();return s.kind==='shape'?h.shapes[s.i]:LN[s.kind]?h[LN[s.kind]][s.i]:PT[s.kind]&&s.kind!=='weg'?h[PT[s.kind]][s.i]:null}
 function lastKey(s,o){
  if(s.kind==='shape')return o.type==='abschlag'?null:o.type==='tal'?'huegel':o.type; // Hügel und Tal teilen sich die Werte
@@ -512,7 +515,7 @@ function finish(){
   snapshot();h.shapes.push({type:'abschlag',pts:draft,farbe:'rot'});sel={kind:'shape',i:h.shapes.length-1};
  }else{
   if(draft.length<3)return note('Eine Fläche braucht mindestens drei Punkte.');
-  snapshot();h.shapes.push(fresh(mode==='tal'?'huegel':mode,mode==='gebaeude'?{type:mode,pts:draft,geschosse:1}:mode==='weide'?{type:mode,pts:draft,pferde:3,zaun:1.5,aus:true}:mode==='plateau'?{type:mode,pts:draft,dh:0,rand:5}:RELIEF.includes(mode)?{type:mode,pts:draft,dh:TYPES[mode].dh,plateau:0}:{type:mode,pts:draft},
+  snapshot();h.shapes.push(fresh(mode==='tal'?'huegel':mode,mode==='gebaeude'?{type:mode,pts:draft,geschosse:1}:mode==='weide'?{type:mode,pts:draft,pferde:3,zaun:1.5,aus:true}:mode==='parkplatz'?{type:mode,pts:draft,belegung:DEFAULTS.belegung,aus:true}:mode==='plateau'?{type:mode,pts:draft,dh:0,rand:5}:RELIEF.includes(mode)?{type:mode,pts:draft,dh:TYPES[mode].dh,plateau:0}:{type:mode,pts:draft},
    mode==='huegel'?1:mode==='tal'?-1:0));sel={kind:'shape',i:h.shapes.length-1};
  }
  draft=[];changed();
@@ -624,7 +627,7 @@ const MODES=[['select','Auswählen','v','#fff'],['path','Bahnlinie','l','#ffd24a
 const GROUPS=[['Bahn',['select','path','abschlag','damen','fairway','green','bunker','bunkerauto','wasser','hochrough','morast']],
  ['Gelände',['huegel','tal','plateau','kuppe','mulde','wall']],
  ['Bewuchs',['TREES','weg','busch','hecke']],
- ['Bauten und Wege',['gebaeude','terrasse','bruecke','zaun','schotter']],
+ ['Bauten und Wege',['gebaeude','terrasse','parkplatz','bruecke','zaun','schotter']],
  ['Grenzen',['aus','weide']]];
 const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählte Element.',
  path:'Weißen Abschlag anklicken, dann jeden Knick (Zielpunkt), zuletzt die Grünmitte. Doppelklick oder Enter beendet. Ersetzt eine vorhandene Linie.',
@@ -650,6 +653,7 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  schotter:'Schotterweg entlang einer Linie: Anfang, Knicke, Ende mit Doppelklick oder Enter. Breite danach einstellen. Der Ball springt darauf hoch und rollt weit.',
  morast:'Morast umfahren: moorige, leicht abgesenkte Fläche mit Schilf, ohne sichtbares Wasser. Zählt wie Wasser: rote Pfähle am Rand, ein Ball darin kostet einen Strafschlag (Drop nach Regel 17). Tiefe und Pfahlfarbe rechts einstellen.',
  hochrough:'Hohes Rough umfahren: dichtes, hohes Gras. Der Ball bleibt beim Aufkommen fast liegen; ein Schlag daraus kommt nur gut halb so weit, springt zur Seite und bleibt manchmal ganz hängen. Grashöhe rechts einstellbar; ab 20 cm wölbt sich der Boden leicht.',
+ parkplatz:'Parkplatz umfahren: ebene Asphaltfläche. Die Stellplätze (2,5 x 5 m) werden längs der längsten Kante eingeteilt, mit Fahrgassen dazwischen; darauf stehen Autos, an denen der Ball abprallt. Belegung und Aus rechts einstellbar.',
  weide:'Pferdeweide umfahren. Im Spiel grasen dort Pferde, am Rand steht ein Holzzaun, ein Ball darin ist im Aus (alles rechts einstellbar).'};
 function setMode(m){mode=m;draft=[];if(m!=='select')sel=null;cv.classList.toggle('draw',m!=='select');panel();draw()}
 function pick(i){cur=i;sel=null;draft=[];panel();fitHole();sendPreview()}
@@ -733,6 +737,11 @@ function props(){
   if(s.type==='abschlag'){head(s.farbe==='rot'?'Damenabschlag':'Abschlag');const d=document.createElement('div');d.className='row';
    d.innerHTML=`Farbe <select id="tf"><option value="">alle</option>${Object.entries(TEE).map(([k,[n]])=>`<option value="${k}"${s.farbe===k?' selected':''}>${n}</option>`).join('')}</select>`;p.append(d);
    $('tf').onfocus=snapshot;$('tf').onchange=()=>{if($('tf').value)s.farbe=$('tf').value;else delete s.farbe;changed()}}
+  if(s.type==='parkplatz'){head('Parkplatz');const n=parkBays(s.pts).bays.length;
+   p.append(slider('Belegung',s.belegung??DEFAULTS.belegung,0,1,.05,v=>`${Math.round(v*100)} % (${Math.round(v*n)} von ${n} Autos)`,v=>s.belegung=v));
+   const d=document.createElement('div');d.className='row';d.innerHTML=`<label><input type="checkbox" id="pa"${s.aus!==false?' checked':''}> Ball darauf im Aus</label>`;p.append(d);
+   $('pa').onchange=()=>{snapshot();s.aus=$('pa').checked;changed()};
+   const x=document.createElement('small');x.textContent=n?`${n} Stellplätze. Die Reihen laufen längs der längsten Kante; eine gerade Kante gibt ordentliche Reihen.`:'Noch kein Stellplatz: die Fläche ist zu klein oder zu schmal (mindestens etwa 6 x 6 m).';p.append(x)}
   if(s.type==='weide'){head('Pferdeweide');p.append(slider('Pferde',s.pferde??3,0,8,1,v=>String(v),v=>s.pferde=v));
    const d=document.createElement('div');d.className='row';
    d.innerHTML=`Zaun <select id="wz">${[[0,'kein Zaun'],[1.5,'1,50 m'],[1.6,'1,60 m'],[1.8,'1,80 m']].map(([v,n])=>`<option value="${v}"${(s.zaun??1.5)===v?' selected':''}>${n}</option>`).join('')}</select> <label><input type="checkbox" id="wa"${s.aus!==false?' checked':''}> Ball darin im Aus</label>`;p.append(d);
