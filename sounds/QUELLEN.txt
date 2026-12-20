@@ -1,0 +1,28 @@
+Quellen der Geräusche in diesem Ordner
+======================================
+
+Alle Aufnahmen stammen von freesound.org. Für das Spiel gekürzt, auf mono umgestellt und in der Lautstärke angeglichen.
+Lizenzen: CC0 = gemeinfrei, keine Bedingungen. CC BY = Urheber nennen. CC BY-NC = Urheber nennen, nicht kommerziell nutzen.
+Hinweis: Wegen der BY-NC-Sounds darf das Spiel mit diesen Dateien nicht verkauft oder mit Werbung betrieben werden.
+
+treffer-driver.mp3   "Driver hitting golf ball" von Scottrex05
+                     https://freesound.org/people/Scottrex05/sounds/593483/   Lizenz: CC0
+
+treffer-eisen.mp3    "Golf woods strike sounds" von JJDG
+                     https://freesound.org/people/JJDG/sounds/441782/   Lizenz: CC BY-NC 3.0
+
+treffer-wedge.mp3    "Placing wedge hitting golf ball" von bigal13
+                     https://freesound.org/people/bigal13/sounds/654498/   Lizenz: CC BY 4.0
+
+treffer-putter.mp3   "Golf Ball Putt" von lmbubec
+                     https://freesound.org/people/lmbubec/sounds/119451/   Lizenz: CC0
+
+loch.mp3             "Golf ball" von TarynMichele101
+                     https://freesound.org/people/TarynMichele101/sounds/592974/   Lizenz: CC BY-NC 3.0
+
+applaus-klein.mp3    "R02-17-Introduction and Applause" von craigsmith
+                     https://freesound.org/people/craigsmith/sounds/480687/   Lizenz: CC0
+
+pferd.mp3            "Horse Neighing OWI" von Gingerhoney
+                     https://freesound.org/people/Gingerhoney/sounds/655262/   Lizenz: CC BY-NC 4.0
+

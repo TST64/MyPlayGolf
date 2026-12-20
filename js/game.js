@@ -11,7 +11,7 @@ import {course,hole,holeIndex,theme,target,holeCount} from './courses/index.js';
 import {buildWorld} from './world/index.js';
 import {players,current,setCurrent,whoIsNext,toTee,broadcast,css,tell} from './players.js';
 import {wind,newWind} from './wind.js';
-import {noise,tone,ladyTune,applause} from './audio.js';
+import {noise,tone,ladyTune,applause,sound} from './audio.js';
 import {fireworks} from './world/fireworks.js';
 import {cam} from './scene.js';
 import {project,pathLength} from './courses/builder.js';
@@ -72,7 +72,7 @@ export function hit(power,swing=null){
  const base=CLUBS[clubIndex],club=fluff?['Driver',CLUBS[0][1],4]:base[2]>0&&S.stance?[base[0],base[1],Math.max(2,base[2]+S.stance*STANCE_LOFT)]:base;
  shot.club=club;if(S.stance)setStance(0);
  const l=launch(b,S.aim+shot.spray+faceStart(face),power,club);v.set(l.x,l.y,l.z);v.spin=l.spin;v.side=faceCurve(face);
- p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];dropMark.visible=false;S.swingPow=power;noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);say(fluff?'Driver vom Boden: Schläger in den Rasen gerammt, der Ball hüpft nur ein Stück.':stuck?'Hohes Rough: Der Schläger bleibt im Gras hängen.':deep?'Hohes Rough: schwer zu spielen.':`Kraft ${Math.round(power*100)} %`);if(fluff)noise(160,.25,.8);
+ p.strokes++;S.flying=true;S.swingAt=performance.now();path=[b.clone()];dropMark.visible=false;S.swingPow=power;strike(clubIndex,power);say(fluff?'Driver vom Boden: Schläger in den Rasen gerammt, der Ball hüpft nur ein Stück.':stuck?'Hohes Rough: Der Schläger bleibt im Gras hängen.':deep?'Hohes Rough: schwer zu spielen.':`Kraft ${Math.round(power*100)} %`);if(fluff)noise(160,.25,.8);
  hideShot();updateCard();
  navigator.vibrate&&navigator.vibrate(40);
 }
@@ -158,6 +158,13 @@ function lady(){
  clearTimeout(lady.t);lady.t=setTimeout(()=>el.hidden=true,3200);
 }
 
+// Schlaggeräusch zum Treffmoment (180 ms nach dem Loslassen): Aufnahme je Schlägerart, sonst erzeugt
+function strike(i,power){
+ const name=i===PUTTER?'treffer-putter':i===0||i===2?'treffer-driver':i>=8?'treffer-wedge':'treffer-eisen';
+ const vol=i===PUTTER?.35+.5*Math.min(1,power):.45+.55*Math.min(1,power);
+ if(sound(name,vol,.18,.96+Math.random()*.08))return;
+ noise(900,.18,.3*power);noise(3500,.06,.9,.18);tone(1400,300,.07,.5*power+.1,.18);
+}
 // Ergebnis gegenüber Par in Worten
 export function toPar(n){return n===0?'Par':n===-1?'Birdie':n===-2?'Eagle':n<-2?`${-n} unter Par`:n===1?'Bogey':n===2?'Doppel-Bogey':`${n} über Par`}
 
@@ -165,7 +172,7 @@ export function toPar(n){return n===0?'Par':n===-1?'Birdie':n===-2?'Eagle':n<-2?
 function stop(kind,t,at){
  if(kind==='water'){noise(700,.7,.8);noise(2000,.4,.4,.1)}
  if(kind==='marsh'){noise(220,.35,.7);noise(500,.25,.3,.05);kind='water'} // dumpfes Plumpsen, sonst wie Wasser
- if(kind==='holed'){tone(500,200,.15,.4);[523,659,784,1047].forEach((f,i)=>tone(f,f,.35,.25,.3+i*.14));
+ if(kind==='holed'){if(!sound('loch',.9)){tone(500,200,.15,.4);[523,659,784,1047].forEach((f,i)=>tone(f,f,.35,.25,.3+i*.14))}
   // Par: Applaus. Birdie: dazu ein kleines Feuerwerk hinter dem Grün, Eagle oder besser: ein großes
   const diff=current.strokes-hole.par;
   if(diff<=0)applause(diff===0?1:diff===-1?1.3:1.7);

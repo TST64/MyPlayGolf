@@ -8,13 +8,16 @@ wählt zufällig eine, das klingt natürlicher).
 Kurze Geräusche ohne Stille am Anfang (sonst kommt der Ton zu spät), am lautesten Punkt etwa −3 dB.
 Schleifen (Wind, Natur) 30 bis 60 Sekunden lang und nahtlos wiederholbar. Zusammen möglichst unter 5 MB.
 
+**Aufbereiten:** Originale können einfach hier abgelegt werden; Claude schneidet Stille ab, macht sie mono und gleich laut und
+legt die Originale in `original/` (steht in `.gitignore`, wird nicht hochgeladen).
+
 **Rechte:** Die Dateien werden mit dem Spiel auf GitHub veröffentlicht. Nur eigene Aufnahmen oder Sounds mit
 passender Lizenz verwenden (z. B. CC0 von freesound.org, Pixabay-Sounds) und Quelle und Lizenz in `QUELLEN.txt`
 eintragen.
 
 | Datei | Wann | Länge |
 |---|---|---|
-| `treffer-holz` | Abschlag mit Driver oder Holz | 0,3 s |
+| `treffer-driver` | Abschlag mit Driver oder Holz | 0,3 s |
 | `treffer-eisen` | Schlag mit einem Eisen | 0,3 s |
 | `treffer-wedge` | Schlag mit einem Wedge, auch aus dem Bunker | 0,3 s |
 | `treffer-putter` | Putt (leises Klicken) | 0,2 s |

@@ -18,6 +18,32 @@ function audio(){
   s.buffer=buf;s.loop=true;s.loopStart=Math.random();f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.value=0;
   s.connect(f).connect(g).connect(ac.destination);s.start();return{f,g}};
  layers={rumble:loop(brownBuf,'lowpass',260,.5),whistle:loop(noiseBuf,'bandpass',700,2.2),leaves:loop(noiseBuf,'highpass',3500,.7)};
+ loadSounds();
+}
+
+// Aufgenommene Geräusche aus sounds/ (siehe sounds/LIESMICH.md). Fehlt eine Datei, bleibt das erzeugte Geräusch.
+// Varianten name-1.mp3, name-2.mp3 … werden zufällig gewählt.
+const FILES={'treffer-driver':1,'treffer-eisen':1,'treffer-wedge':1,'treffer-putter':1,loch:1,'applaus-klein':1,pferd:1,natur:1};
+const buf={};let ambience=null;
+async function loadSounds(){
+ for(const [name,n] of Object.entries(FILES))for(let i=0;i<n;i++){
+  const file=n>1?`${name}-${i+1}`:name;
+  fetch(new URL(`../sounds/${file}.mp3`,import.meta.url)).then(r=>r.ok?r.arrayBuffer():null).then(a=>a&&ac.decodeAudioData(a))
+   .then(b=>{if(!b)return;(buf[name]??=[]).push(b);if(name==='natur')startAmbience()}).catch(()=>{});
+ }
+}
+export const hasSound=name=>!!buf[name]?.length;
+// Aufnahme abspielen: vol 0 … 1, delay in s, rate = Tonhöhe/Tempo (1 = original). Liefert false, wenn es sie nicht gibt.
+export function sound(name,vol=1,delay=0,rate=1){
+ if(!ac||S.pad||!buf[name]?.length)return false;
+ const s=ac.createBufferSource(),g=ac.createGain();s.buffer=buf[name][Math.floor(Math.random()*buf[name].length)];s.playbackRate.value=rate;
+ g.gain.value=vol;s.connect(g).connect(ac.destination);s.start(ac.currentTime+delay);return true;
+}
+// Naturgeräusche als leise Schleife im Hintergrund (auf der Erde)
+function startAmbience(){
+ if(ambience||!buf.natur)return;
+ const s=ac.createBufferSource(),g=ac.createGain();s.buffer=buf.natur[0];s.loop=true;s.loopStart=.05;s.loopEnd=Math.min(50,s.buffer.duration);
+ g.gain.value=0;s.connect(g).connect(ac.destination);s.start();ambience=g;
 }
 // Browser erlauben Ton erst nach einer Berührung.
 addEventListener('pointerdown',audio);
@@ -29,8 +55,11 @@ export function noise(freq,len,vol,delay=0){if(!ac||S.pad)return;const n=ac.crea
 export function windSound(sec){
  if(!ac)return;if(S.pad){if(ac.state==='running')ac.suspend();return}
  const g=gust(sec),v=Math.min(1,wind.v/7),t=ac.currentTime,set=(p,x)=>p.setTargetAtTime(x,t,.25);
- set(layers.rumble.g.gain,v*(.25+.35*g));
- set(layers.whistle.g.gain,v*v*.05*g);set(layers.whistle.f.frequency,450+900*g*v);
+ // Mit Naturgeräuschen im Hintergrund ist der erzeugte Wind leiser (er klang zu künstlich)
+ const wk=ambience?.45:1;
+ if(ambience)set(ambience.gain,theme.space?0:.32);
+ set(layers.rumble.g.gain,wk*v*(.25+.35*g));
+ set(layers.whistle.g.gain,wk*v*v*.05*g);set(layers.whistle.f.frequency,450+900*g*v);
  set(layers.leaves.g.gain,theme.space?0:v*.035*Math.max(0,g-.35));
  // Vogelzwitschern ist vorerst aus (klang unnatürlich); chirp() bleibt für einen späteren Versuch
 }
@@ -50,6 +79,8 @@ export function ladyTune(){
 // Applaus: viele kurze Klatscher (gefiltertes Rauschen), erst dicht, dann abebbend. k = Stärke (1 = Par)
 export function applause(k=1){
  if(!ac||S.pad)return;
+ // Aufnahme: Par normal, Birdie und besser lauter und zweimal leicht versetzt (mehr Leute)
+ if(sound('applaus-klein',Math.min(1,.6+.25*k),.25)){if(k>1.1)sound('applaus-klein',.5*(k-1),.9,1.05);return}
  const n=Math.round(70*k),len=2.2+k;
  for(let i=0;i<n;i++){const t=Math.pow(Math.random(),1.6)*len;noise(1100+Math.random()*1800,.05+Math.random()*.04,(.12+Math.random()*.12)*Math.min(1,k)*(1-t/len*.7),t+.25)}
  noise(600,len,.04*k,.2);

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import {scene,mesh} from '../scene.js';
 import {inside} from '../courses/real.js';
+import {sound} from '../audio.js';
 
 const COATS=[[0x6b4226,0x2a1a10],[0x3b2a1e,0x15100c],[0xe8e2d6,0xb8b0a0],[0x9a6a3a,0xf0e8dc],[0x222222,0x111111]];
 const horses=[];
@@ -43,7 +44,10 @@ export function makeHorses(pts,n,height){
 function place(h){h.g.position.set(h.x,h.height(h.x,h.z),h.z);h.g.rotation.y=-h.dir}
 
 // Pro Bild
+let nextNeigh=20;
 export function updateHorses(sec,dt){
+ // ab und zu ein Wiehern oder Schnauben von der Weide (alle 25 bis 70 Sekunden, leise)
+ if(horses.length&&sec>nextNeigh){if(nextNeigh>20)sound('pferd',.22,0,.92+Math.random()*.16);nextNeigh=sec+25+Math.random()*45}
  for(const h of horses){
   let speed=0;
   if(h.graze>0){h.graze-=dt;if(h.graze<=0)h.goal=h.spot()}
