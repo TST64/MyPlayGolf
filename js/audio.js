@@ -17,7 +17,8 @@ function audio(){
  const loop=(buf,type,freq,q)=>{const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
   s.buffer=buf;s.loop=true;s.loopStart=Math.random();f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.value=0;
   s.connect(f).connect(g).connect(ac.destination);s.start();return{f,g}};
- layers={rumble:loop(brownBuf,'lowpass',260,.5),whistle:loop(noiseBuf,'bandpass',700,2.2),leaves:loop(noiseBuf,'highpass',3500,.7)};
+ layers={rumble:loop(brownBuf,'lowpass',260,.5),whistle:loop(noiseBuf,'bandpass',700,2.2),leaves:loop(noiseBuf,'highpass',3500,.7),
+  rocket:loop(brownBuf,'lowpass',420,.7),roar:loop(noiseBuf,'bandpass',900,.9),hiss:loop(noiseBuf,'highpass',2800,.8)};
  loadSounds();
 }
 
@@ -52,6 +53,14 @@ function env(node,vol,len,delay){const g=ac.createGain(),t=ac.currentTime+delay;
 export function tone(from,to,len,vol,delay=0){if(!ac||S.pad)return;const o=ac.createOscillator(),t=ac.currentTime+delay;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+len);env(o,vol,len,delay)}
 export function noise(freq,len,vol,delay=0){if(!ac||S.pad)return;const n=ac.createBufferSource(),f=ac.createBiquadFilter();n.buffer=noiseBuf;f.type='bandpass';f.frequency.value=freq;n.connect(f);env({connect:g=>f.connect(g),start:t=>n.start(t),stop:t=>n.stop(t)},vol,len,delay)}
 // Pro Bild: Wind nach Stärke und Böe; Werte gleiten (setTargetAtTime), damit nichts knackt.
+// Mondlandung: kein Wind, keine Natur (im All ist es still), nur die Rakete beim Zünden (tiefes Dröhnen und Fauchen)
+// und das Zischen der Steuerdüsen; man hört es durch den Anzug. off: nach dem Spielmodus alles aus.
+export function spaceSound(thrust,rcs,off=false){
+ if(!ac||!layers)return;const t=ac.currentTime,set=(p,x,k=.06)=>p.setTargetAtTime(x,t,k);
+ for(const l of['rumble','whistle','leaves'])set(layers[l].g.gain,0,.15);if(ambience)set(ambience.gain,0,.15);
+ const fl=off?0:thrust*(.85+.15*Math.random());
+ set(layers.rocket.g.gain,fl*.55);set(layers.roar.g.gain,fl*.09);set(layers.roar.f.frequency,700+300*fl);set(layers.hiss.g.gain,off?0:rcs*.08,.03);
+}
 export function windSound(sec){
  if(!ac)return;if(S.pad){if(ac.state==='running')ac.suspend();return}
  const g=gust(sec),v=Math.min(1,wind.v/7),t=ac.currentTime,set=(p,x)=>p.setTargetAtTime(x,t,.25);
@@ -59,6 +68,7 @@ export function windSound(sec){
  const wk=(ambience?.45:1)*.6; // insgesamt 40 % leiser als ursprünglich
  if(ambience)set(ambience.gain,theme.space?0:.32);
  set(layers.rumble.g.gain,wk*v*(.25+.35*g));
+ for(const l of['rocket','roar','hiss'])set(layers[l].g.gain,0);
  set(layers.whistle.g.gain,wk*v*v*.05*g);set(layers.whistle.f.frequency,450+900*g*v);
  set(layers.leaves.g.gain,theme.space?0:v*.035*Math.max(0,g-.35));
  // Vogelzwitschern ist vorerst aus (klang unnatürlich); chirp() bleibt für einen späteren Versuch

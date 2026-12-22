@@ -20,9 +20,10 @@ import {golfer} from './golfer.js';
 import {hole} from './courses/index.js';
 import {buildWorld} from './world/index.js';
 import {show} from './ui/screens.js';
+import {spaceSound} from './audio.js';
 
 const G=1.62,THRUST=6,FUEL=100,BURN=3.6,MAX_TILT=.6; // MAX_TILT in rad (gut 34°)
-const SAFE={vy:2,vh:1.5,tilt:12};
+const SAFE={vy:2,vh:1.5,tilt:12},RCS_BURN=.5; // Steuerdüsen: Treibstoff je Sekunde bei vollem Stoß (%)
 const TURN=1.1; // Drehen um die Hochachse, rad/s
 
 // ---------- Astronaut mit Golfbag-Rakete ----------
@@ -90,6 +91,15 @@ const flameMat=new THREE.MeshBasicMaterial({color:0xffb347,transparent:true,opac
 const flame=new THREE.Mesh(new THREE.ConeGeometry(.17,1,10,1,true),flameMat);flame.rotation.x=Math.PI;flame.position.y=-1.25;pack.add(flame);
 const core=new THREE.Mesh(new THREE.ConeGeometry(.08,.6,8,1,true),new THREE.MeshBasicMaterial({color:0xfff6d0,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
 core.rotation.x=Math.PI;core.position.y=-1.05;pack.add(core);
+// Steuerdüsen zum Drehen: je Seite des Golfbags ein Block mit einer Düse nach vorn und einer nach hinten. Im luftleeren
+// Raum dreht nur Rückstoß: Zum Anfahren und Abbremsen der Drehung zünden zwei gegenüberliegende Düsen (links hinten und
+// rechts vorn oder umgekehrt) und blasen einen kurzen Gasstoß aus.
+const puffMat=new THREE.MeshBasicMaterial({color:0xdcecff,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending});
+const rcs=[];
+for(const side of[1,-1]){P(new THREE.BoxGeometry(.16,.1,.1),0x8d939c,0,.3,side*.24,pack);
+ for(const dir of[1,-1]){const n=P(new THREE.CylinderGeometry(.025,.035,.06,8),0x3a3d42,dir*.1,.3,side*.24,pack);n.rotation.z=Math.PI/2;
+  const m=new THREE.Mesh(new THREE.ConeGeometry(.07,.45,8,1,true),puffMat);m.rotation.z=dir*Math.PI/2;m.position.set(dir*.355,.3,side*.24);m.visible=false;pack.add(m);
+  rcs.push({m,side,dir})}}
 // Schatten-Fleck, Landeplatz, Kapsel
 const blob=new THREE.Mesh(new THREE.CircleGeometry(.8,20),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.45,depthWrite:false}));blob.rotation.x=-Math.PI/2;blob.visible=false;scene.add(blob);
 const pad=new THREE.Group();pad.visible=false;scene.add(pad);
@@ -115,7 +125,7 @@ export function startLander(){
  const back=200+Math.random()*60,side=(Math.random()-.5)*80,fx=dx/L,fz=dz/L;
  st.pos.set(pin.x-fx*back-fz*side,0,pin.z-fz*back+fx*side);st.pos.y=hole.height(st.pos.x,st.pos.z)+110+Math.random()*30;
  st.vel.set(fx*(4+Math.random()*3),0,fz*(4+Math.random()*3));
- st.tilt={f:0,r:0};st.want={f:0,r:0};st.turn=0;st.wantTurn=0;st.thrust=0;st.fuel=FUEL;st.t=0;st.phase='jump';st.spin=null;st.result=null;st.empty=false;
+ st.tilt={f:0,r:0};st.want={f:0,r:0};st.turn=0;st.wantTurn=0;st.rcs=0;st.thrust=0;st.fuel=FUEL;st.t=0;st.phase='jump';st.spin=null;st.result=null;st.empty=false;
  pod.position.set(st.pos.x-fx*4,st.pos.y+.5,st.pos.z-fz*4);pod.rotation.set(Math.PI/2,st.heading,0);pod.visible=true;
  pad.position.set(pin.x,hole.height(pin.x,pin.z)+.06,pin.z);pad.visible=true;
  astro.visible=blob.visible=true;golfer.visible=false;
@@ -128,6 +138,7 @@ export function stopLander(){
  st.on=false;S.lander=false;document.documentElement.classList.remove('lander');$('lander').hidden=true;
  astro.visible=blob.visible=pad.visible=pod.visible=false;dust.material.opacity=0;golfer.visible=true;$('lVisor').hidden=true;
  if(camSt.fov0){cam.fov=camSt.fov0;cam.updateProjectionMatrix()}
+ spaceSound(0,0,true);
 }
 // Meldung oben; verschwindet nach ein paar Sekunden von selbst
 let msgUntil=0;
@@ -172,7 +183,9 @@ export function landerTick(dt,sec){
   const burn=input()&&st.fuel>0&&st.phase==='fly';
   st.thrust+=((burn?1:0)-st.thrust)*Math.min(1,dt*8);
   // Drehen um die Hochachse (weich an- und auslaufend)
-  st.turn+=(st.wantTurn-st.turn)*Math.min(1,dt*4);st.heading+=st.turn*TURN*dt;
+  // Drehen geht nur mit den Steuerdüsen (Treibstoff); ohne Treibstoff dreht er sich mit gleichem Schwung weiter
+  const torque=st.fuel>0?(st.wantTurn-st.turn)*Math.min(1,dt*4):0;st.turn+=torque;st.heading+=st.turn*TURN*dt;
+  st.rcs=Math.min(1,Math.abs(torque)/Math.max(dt,1e-3)*.6)*Math.sign(torque);st.fuel=Math.max(0,st.fuel-RCS_BURN*Math.abs(st.rcs)*dt);
   F.set(Math.sin(st.heading),0,-Math.cos(st.heading));Rt.set(Math.cos(st.heading),0,Math.sin(st.heading));
   // Neigung folgt der Eingabe mit etwas Trägheit
   st.tilt.f+=(st.want.f-st.tilt.f)*Math.min(1,dt*3);st.tilt.r+=(st.want.r-st.tilt.r)*Math.min(1,dt*3);
@@ -194,6 +207,10 @@ export function landerTick(dt,sec){
  if(st.phase!=='crash'){astro.rotation.set(0,0,0);astro.rotateY(-st.heading-Math.PI/2);astro.rotateZ(st.tilt.f);astro.rotateX(-st.tilt.r)}
  astro.position.copy(st.pos);
  animate(dt,sec,F,Rt);
+ // Gasstöße der Steuerdüsen: torque > 0 dreht im Uhrzeigersinn (von oben): links nach hinten, rechts nach vorn
+ const rq=st.phase==='fly'||st.phase==='jump'?st.rcs||0:0;
+ for(const r of rcs){const on=rq*r.side*r.dir>.03;r.m.visible=on;if(on){const k=Math.min(1,Math.abs(rq))*(.8+.4*Math.random());r.m.scale.set(.7+k*.5,.4+k,.7+k*.5)}}
+ spaceSound(st.thrust,Math.abs(rq));
  // Flamme flackert mit dem Schub
  const fl=st.thrust*(.85+.3*Math.sin(sec*55)+.15*Math.sin(sec*31));flame.scale.set(.6+fl*.6,Math.max(.01,fl*1.4),.6+fl*.6);flame.visible=core.visible=st.thrust>.02;core.scale.set(1,Math.max(.01,fl),1);
  // Schatten und Staub unter dem Astronauten
