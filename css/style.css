@@ -180,7 +180,8 @@ html.lander :is(#ui,#info,#board,#cardBtn,#scorecard,#shot,#menuBtn,#menu){displ
 #lMsg:empty{display:none}
 #lPad{position:absolute;left:16px;bottom:16px;display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px}
 #lPad button{min-height:0;font-size:20px}
-#lUp{grid-area:1/2}#lLeft{grid-area:2/1}#lRight{grid-area:2/3}#lDown{grid-area:3/2}
+#lUp{grid-area:1/2}#lLeft{grid-area:2/1}#lRight{grid-area:2/3}#lDown{grid-area:3/2}#lSL{grid-area:1/1}#lSR{grid-area:1/3}#lSL,#lSR{font-size:18px;opacity:.85}
+html.lander #view canvas{touch-action:none}
 #lThrust{position:absolute;right:16px;bottom:16px;width:120px;height:120px;border-radius:50%!important;background:#e8503a!important;font-size:20px;touch-action:none}
 #lSide{position:absolute;right:12px;top:10px;display:grid;gap:6px}
 #lSide button{min-height:36px;font-size:14px;padding:0 12px}

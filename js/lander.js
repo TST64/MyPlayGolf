@@ -5,8 +5,10 @@
 // Gültige Landung: Sinken unter 2 m/s, seitlich unter 1,5 m/s, höchstens 12° Neigung. Sonst purzelt er in den Staub.
 // Wertung: Nähe zum Ziel, übriger Treibstoff, Weichheit. Bestwert bleibt auf dem Gerät (localStorage golfLander).
 //
-// Steuerung: Pfeiltasten bzw. WASD neigen, Leertaste gibt Schub, C wechselt die Kamera. Am Bildschirm Steuerkreuz,
-// Schubknopf und Kameraknopf.
+// Steuerung: W/S bzw. Pfeil hoch/runter kippen nach vorn/hinten, A/D bzw. Pfeil links/rechts drehen um die Hochachse,
+// Q/E kippen zur Seite, Leertaste gibt Schub, C wechselt die Kamera. Kamera frei: mit Maus oder Finger ziehen dreht sie
+// um den Astronauten, Mausrad bzw. zwei Finger zoomen, Doppelklick stellt sie zurück. Am Bildschirm Steuerkreuz
+// (▲▼ kippen, ↺↻ drehen, ⇠⇢ seitlich), Schubknopf und Kameraknopf.
 // Kameras: Verfolger (schwingt beim Neigen mit), Seite, Helm (durchs Visier), Landeplatz (vom Boden aus) und
 // Automatisch (wechselt je nach Flugphase). Die Wahl bleibt auf dem Gerät (localStorage golfLanderCam).
 // Auf Handy und Tablet kann man stattdessen das Gerät neigen („Neigen mit dem Gerät“).
@@ -21,6 +23,7 @@ import {show} from './ui/screens.js';
 
 const G=1.62,THRUST=3.4,FUEL=100,BURN=3.6,MAX_TILT=.6; // MAX_TILT in rad (gut 34°)
 const SAFE={vy:2,vh:1.5,tilt:12};
+const TURN=1.1; // Drehen um die Hochachse, rad/s
 
 // ---------- Astronaut mit Golfbag-Rakete ----------
 // Rundlicher Astronaut im gepolsterten Anzug, großer Helm mit Goldvisier (dahinter Gesicht mit Schnurrbart),
@@ -98,7 +101,7 @@ P(new THREE.BoxGeometry(.9,1.2,.1),0x111111,0,1,1.25,pod); // offene Luke
 
 // ---------- Zustand ----------
 const st={on:false,phase:'',pos:new THREE.Vector3(),vel:new THREE.Vector3(),tilt:{f:0,r:0},want:{f:0,r:0},thrust:0,fuel:FUEL,t:0,heading:0,spin:null,result:null};
-const keys={};let touch={f:0,r:0,thrust:false},orient=null,orientRef=null;
+const keys={};let touch={f:0,r:0,turn:0,thrust:false},orient=null,orientRef=null;
 const best=()=>{try{return+localStorage.golfLander||0}catch(e){return 0}};
 
 export const landerOn=()=>st.on;
@@ -112,13 +115,14 @@ export function startLander(){
  const back=200+Math.random()*60,side=(Math.random()-.5)*80,fx=dx/L,fz=dz/L;
  st.pos.set(pin.x-fx*back-fz*side,0,pin.z-fz*back+fx*side);st.pos.y=hole.height(st.pos.x,st.pos.z)+110+Math.random()*30;
  st.vel.set(fx*(4+Math.random()*3),0,fz*(4+Math.random()*3));
- st.tilt={f:0,r:0};st.want={f:0,r:0};st.thrust=0;st.fuel=FUEL;st.t=0;st.phase='jump';st.spin=null;st.result=null;st.empty=false;
+ st.tilt={f:0,r:0};st.want={f:0,r:0};st.turn=0;st.wantTurn=0;st.thrust=0;st.fuel=FUEL;st.t=0;st.phase='jump';st.spin=null;st.result=null;st.empty=false;
  pod.position.set(st.pos.x-fx*4,st.pos.y+.5,st.pos.z-fz*4);pod.rotation.set(Math.PI/2,st.heading,0);pod.visible=true;
  pad.position.set(pin.x,hole.height(pin.x,pin.z)+.06,pin.z);pad.visible=true;
  astro.visible=blob.visible=true;golfer.visible=false;
  an.landT=-1;an.lf=an.lfv=an.lr=an.lrv=an.bob=an.bobv=0;an.vf=0;an.vr=0;an.thr=0;pose0();
  camSt.shot='';camSt.fov0??=cam.fov;camSt.pos.set(st.pos.x-fx*14,st.pos.y+6,st.pos.z-fz*14);camSt.look.copy(st.pos);setCam(camMode,false);
- msg('Absprung! Neigen steuert, Schub bremst den Fall. Ziel: der gelbe Ring.');
+ camSt.uy=0;camSt.up=0;camSt.zoom=1;
+ msg(matchMedia('(pointer:fine)').matches?'Absprung! W/S kippen, A/D drehen, Q/E seitlich, Leertaste Schub. Maus ziehen dreht die Kamera. Ziel: der gelbe Ring.':'Absprung! ▲▼ kippen, ↺↻ drehen, ⇠⇢ seitlich, Schub bremst. Wischen dreht die Kamera. Ziel: der gelbe Ring.',8);
 }
 export function stopLander(){
  st.on=false;S.lander=false;document.documentElement.classList.remove('lander');$('lander').hidden=true;
@@ -134,7 +138,7 @@ addEventListener('keydown',e=>{if(!st.on)return;keys[e.code]=true;if(e.code==='K
 addEventListener('keyup',e=>{keys[e.code]=false});
 function bindHold(id,on,off){const b=$(id);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);on()};b.onpointerup=b.onpointercancel=b.onpointerleave=off;b.oncontextmenu=e=>e.preventDefault()}
 bindHold('lThrust',()=>touch.thrust=true,()=>touch.thrust=false);
-for(const[id,f,r]of[['lUp',1,0],['lDown',-1,0],['lLeft',0,-1],['lRight',0,1]])bindHold(id,()=>{touch.f=f||touch.f;touch.r=r||touch.r},()=>{if(f)touch.f=0;if(r)touch.r=0});
+for(const[id,k,v]of[['lUp','f',1],['lDown','f',-1],['lLeft','turn',-1],['lRight','turn',1],['lSL','r',-1],['lSR','r',1]])bindHold(id,()=>touch[k]=v,()=>{if(touch[k]===v)touch[k]=0});
 $('lTiltDev').onclick=async()=>{
  try{if(window.DeviceOrientationEvent?.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')return msg('Neigungssensor abgelehnt. Das Steuerkreuz geht weiterhin.')}catch(e){return msg('Neigungssensor ist hier gesperrt.')}
  orientRef=null;addEventListener('deviceorientation',e=>{if(e.beta==null)return;if(!orientRef)orientRef={b:e.beta,g:e.gamma};orient={b:e.beta-orientRef.b,g:e.gamma-orientRef.g}});
@@ -146,8 +150,9 @@ $('lMenu').onclick=()=>location.replace(location.pathname);
 $('lQuit').onclick=()=>location.replace(location.pathname);
 
 function input(){
- let f=touch.f,r=touch.r;
- if(keys.ArrowUp||keys.KeyW)f=1;if(keys.ArrowDown||keys.KeyS)f=-1;if(keys.ArrowLeft||keys.KeyA)r=-1;if(keys.ArrowRight||keys.KeyD)r=1;
+ let f=touch.f,r=touch.r,turn=touch.turn;
+ if(keys.ArrowUp||keys.KeyW)f=1;if(keys.ArrowDown||keys.KeyS)f=-1;if(keys.KeyQ)r=-1;if(keys.KeyE)r=1;if(keys.ArrowLeft||keys.KeyA)turn=-1;if(keys.ArrowRight||keys.KeyD)turn=1;
+ st.wantTurn=turn;
  // Gerät: 25° Kippen = voller Ausschlag; vorn/hinten am Querformat-Tablet über gamma, sonst beta
  if(orient&&!f&&!r){const land=Math.abs(screen.orientation?.angle||0)===90,fb=land?-orient.g:-orient.b,lr=land?orient.b*(screen.orientation.angle===90?1:-1):orient.g;
   f=Math.max(-1,Math.min(1,fb/25));r=Math.max(-1,Math.min(1,lr/25))}
@@ -160,12 +165,15 @@ export function landerTick(dt,sec){
  if(!st.on)return;
  st.t+=dt;
  if(msgUntil&&sec>msgUntil){msgUntil=0;$('lMsg').textContent=''}
- const fx=Math.sin(st.heading),fz=-Math.cos(st.heading),F=new THREE.Vector3(fx,0,fz),Rt=new THREE.Vector3(-fz,0,fx);
+ const F=new THREE.Vector3(Math.sin(st.heading),0,-Math.cos(st.heading)),Rt=new THREE.Vector3(Math.cos(st.heading),0,Math.sin(st.heading));
  const ground=hole.height(st.pos.x,st.pos.z),alt=st.pos.y-ground;
  if(st.phase==='jump'||st.phase==='fly'){
   if(st.phase==='jump'&&st.t>1.2){st.phase='fly'}
   const burn=input()&&st.fuel>0&&st.phase==='fly';
   st.thrust+=((burn?1:0)-st.thrust)*Math.min(1,dt*8);
+  // Drehen um die Hochachse (weich an- und auslaufend)
+  st.turn+=(st.wantTurn-st.turn)*Math.min(1,dt*4);st.heading+=st.turn*TURN*dt;
+  F.set(Math.sin(st.heading),0,-Math.cos(st.heading));Rt.set(Math.cos(st.heading),0,Math.sin(st.heading));
   // Neigung folgt der Eingabe mit etwas Trägheit
   st.tilt.f+=(st.want.f-st.tilt.f)*Math.min(1,dt*3);st.tilt.r+=(st.want.r-st.tilt.r)*Math.min(1,dt*3);
   const dir=new THREE.Vector3().addScaledVector(F,Math.sin(st.tilt.f)).addScaledVector(Rt,Math.sin(st.tilt.r)).add(new THREE.Vector3(0,Math.cos(st.tilt.f)*Math.cos(st.tilt.r),0)).normalize();
@@ -233,7 +241,17 @@ function animate(dt,sec,F,Rt){
 // ---------- Kamera ----------
 const CAMS={auto:'Automatisch',verfolger:'Verfolger',seite:'Seite',helm:'Helm',boden:'Landeplatz'},CAM_ORDER=Object.keys(CAMS);
 let camMode=(()=>{try{return CAMS[localStorage.golfLanderCam]?localStorage.golfLanderCam:'auto'}catch(e){return'auto'}})();
-const camSt={pos:new THREE.Vector3(),look:new THREE.Vector3(),roll:0,shot:'',orbit:0,fov0:null};
+const camSt={pos:new THREE.Vector3(),look:new THREE.Vector3(),roll:0,shot:'',orbit:0,fov0:null,uy:0,up:0,zoom:1};
+// Freie Kamera: Ziehen dreht um den Astronauten (seitlich und hoch/runter), Rad bzw. zwei Finger zoomen, Doppelklick zurück
+{const el=$('view'),pts=new Map();let pinch=0;
+ el.addEventListener('pointerdown',e=>{if(!st.on||e.target.closest('button'))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY})});
+ addEventListener('pointerup',e=>{pts.delete(e.pointerId);pinch=0});addEventListener('pointercancel',e=>{pts.delete(e.pointerId);pinch=0});
+ addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p||!st.on)return;
+  if(pts.size===2){const [a,b]=[...pts.values()];p.x=e.clientX;p.y=e.clientY;const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch)camSt.zoom=Math.max(.35,Math.min(3,camSt.zoom*pinch/d));pinch=d;return}
+  camSt.uy-=(e.clientX-p.x)*.006;camSt.up=Math.max(-.6,Math.min(1.2,camSt.up+(e.clientY-p.y)*.004));p.x=e.clientX;p.y=e.clientY});
+ el.addEventListener('wheel',e=>{if(!st.on)return;e.preventDefault();camSt.zoom=Math.max(.35,Math.min(3,camSt.zoom*Math.pow(1.0012,e.deltaY)))},{passive:false});
+ el.addEventListener('dblclick',()=>{if(st.on){camSt.uy=camSt.up=0;camSt.zoom=1}});
+}
 function setCam(m,say=true){camMode=m;try{localStorage.golfLanderCam=m}catch(e){}$('lCam').textContent='🎥 '+CAMS[m];if(say)msg('Kamera: '+CAMS[m]+' (Taste C wechselt)',2.5)}
 function nextCam(){setCam(CAM_ORDER[(CAM_ORDER.indexOf(camMode)+1)%CAM_ORDER.length])}
 // Welche Einstellung der Automatik: Absprung von der Seite, im Flug Verfolger, nah am Boden tief von hinten,
@@ -250,7 +268,7 @@ function camera(dt,sec,F,Rt,gy,alt){
  const want=new THREE.Vector3(),look=new THREE.Vector3();let roll=0,fov=58,k=1-Math.pow(.93,dt*60);
  if(shot==='verfolger'){
   // schwingt beim Vorkippen seitlich und tiefer nach vorn, legt sich beim seitlichen Neigen in die Kurve
-  const back=11-3.5*fn+Math.min(6,Math.hypot(st.vel.x,st.vel.z)*.25),side=6.5*fn-3.5*rn,up=5-2.6*fn+1.2*Math.max(0,-fn);
+  const back=11-2.5*fn+Math.min(6,Math.hypot(st.vel.x,st.vel.z)*.25),side=2.5+3*fn-2.5*rn-st.turn*2,up=4.5-1.8*fn+1.2*Math.max(0,-fn);
   want.copy(pos).addScaledVector(F,-back).addScaledVector(Rt,side).addScaledVector(UP,up);
   look.copy(pos).addScaledVector(F,6+3*fn).addScaledVector(st.vel,.5).addScaledVector(UP,-2.5);
   roll=-st.tilt.r*.45;fov=58+Math.min(16,speed*1.1);
@@ -272,6 +290,13 @@ function camera(dt,sec,F,Rt,gy,alt){
  }else{ // orbit: nach der Landung langsam um ihn herum
   camSt.orbit+=dt*.3;want.copy(pos).addScaledVector(F,Math.cos(camSt.orbit)*-9).addScaledVector(Rt,Math.sin(camSt.orbit)*9).addScaledVector(UP,2.8);
   look.copy(pos).addScaledVector(UP,1.2);fov=55;
+ }
+ // freie Kamera: um den Astronauten gedreht und gezoomt (nicht im Helm)
+ if(shot!=='helm'&&shot!=='boden'&&(camSt.uy||camSt.up||camSt.zoom!==1)){
+  const off=want.clone().sub(pos);off.applyAxisAngle(UP,camSt.uy);
+  const h=Math.hypot(off.x,off.z)||1,L=off.length()*camSt.zoom,a=Math.max(-.15,Math.min(1.45,Math.atan2(off.y,h)+camSt.up));
+  off.set(off.x/h*Math.cos(a)*L,Math.sin(a)*L,off.z/h*Math.cos(a)*L);want.copy(pos).add(off);
+  if(shot==='verfolger')look.lerp(pos,.5);
  }
  // Schnitt beim Wechsel der Einstellung (außer zwischen Verfolger und tief: dort gleitet sie)
  const soft=['verfolger','tief'].includes(shot)&&['verfolger','tief'].includes(camSt.shot);
