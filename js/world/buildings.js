@@ -2,6 +2,7 @@
 // Grundrisse kommen als [[x,z],…] in Metern (lokale Spielkoordinaten), Höhen über height(x,z).
 import * as THREE from 'three';
 import {scene} from '../scene.js';
+import {special} from './houses.js';
 
 const FLOOR=3;            // Geschosshöhe in m
 const PITCH=.75;          // Dachneigung (Höhe je Meter nach innen, etwa 37°)
@@ -68,7 +69,10 @@ function facadeTex(){
 }
 
 // Gebäude: weiße Wände mit Fenstern, Geschosse à 3 m, rotes Walmdach. Hindernisse entlang der Wände.
-export function building(obstacles,pts,floors,height){
+// art (siehe houses.js): Einfamilienhaus, Scheune, Garage, Kirche, Leuchtturm; ohne art das Haus mit Walmdach.
+// hoehe: Turmhöhe der Kirche bzw. Höhe des Leuchtturms (m)
+export function building(obstacles,pts,floors,height,art,hoehe){
+ if(art&&special(obstacles,pts,floors,height,art,hoehe))return;
  const P=ccw(pts),gs=P.map(p=>height(p[0],p[1])),floor=Math.max(...gs)+.2,base=Math.min(...gs)-.6,top=floor+Math.max(1,floors)*FLOOR;
  const w=collector(),f=collector();let s=0;
  for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),u0=s/FLOOR,u1=(s+L)/FLOOR;s+=L;

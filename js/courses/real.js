@@ -45,6 +45,8 @@ const OBJ=['gebaeude','terrasse','aus','weide','parkplatz','wald'];             
 // Pfähle an Wasser und Morast: alle 18 m, schlank (7 cm dick, knapp 1 m hoch)
 const PENALTY_STEP=18,PENALTY_SIZE=.55;
 const GREEN_R=11;                                              // Ersatzgrün um die Fahne, wenn kein Grün gezeichnet ist
+// Gebäudearten (Fläche „gebaeude“, Eigenschaft art; ohne art: Haus mit Walmdach), Bau siehe world/houses.js
+export const GEBAEUDE={haus:'Haus mit Walmdach',einfamilienhaus:'Einfamilienhaus',scheune:'Scheune',garage:'Garage',kirche:'Kirche',leuchtturm:'Leuchtturm'};
 export const DEFAULTS={wellen:.15,gruen:.04,tiefe:.7,gras:.5,belegung:.6,hmin:2,hmax:12,dichte:.5};
 
 // Vegetation (Fläche "wald"): zufällige Bäume und Büsche in einem Polygon, immer gleich für dieselbe Fläche
@@ -242,7 +244,7 @@ export function buildHoles(d,terrain){
    const far=tr.filter(t=>!play(t.x,t.z));if(far.length)(k.backdrop||k.forest)(far);
    k.bushes((d.bushes||[]).filter(([x,z])=>inG(x,z)&&play(x,z)).map(([x,z,h,dd])=>({x,y:height(x,z),z,h,d:dd})));
    const near=p=>p.some(([x,z])=>inG(x,z,40));
-   for(const s of houses)if(near(s.pts))k.building(s.pts,s.geschosse??1,height);
+   for(const s of houses)if(near(s.pts))k.building(s.pts,s.geschosse??1,height,s.art,s.hoehe);
    for(const s of decks)if(near(s.pts))k.terrace(s.pts,height);
    for(const b of d.bridges||[])if(near(b.pts))k.bridge(b.pts,b.w??3,b.bogen??1.5,height);
    for(const f of d.fences||[])if(near(f.pts)){const fh=f.h??1.6;if(fh>2)k.netFence(f.pts,fh,height);else k.woodFence(f.pts,fh,height,false)} // über 2 m: Netz

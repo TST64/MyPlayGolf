@@ -160,7 +160,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Morast (9): moorige Senke mit Schilf, kein sichtbares Wasser, aber wie Wasser mit roten (oder gelben) Pfählen begrenzt: ein Ball darin kostet einen Strafschlag.</li>
   <li>Vegetation (7): Fläche umfahren, darin wachsen zufällig Bäume und Büsche; Mindest- und Höchsthöhe und Blickdichte einstellbar.</li>
   <li>Parkplatz (8): ebene Asphaltfläche mit Stellplätzen und geparkten Autos (Belegung einstellbar, Ball daran prallt ab, darauf standardmäßig im Aus).</li>
-  <li>Bauwerke: Gebäude (O), Terrasse (R), Brücke (Q). Spielfläche (N): die ganze Bahn mit Abschlag und Grün entlang der Ausgrenze umfahren; außerhalb ist Aus, an der Linie stehen weiße Pfähle. Die Karte graut alles außerhalb leicht ab. Gilt nur für die Bahn, in der sie gezeichnet ist. (Umfährt man stattdessen nur Gelände hinter der Ausgrenze, ohne den Abschlag, ist dieses Gelände Aus.)</li>
+  <li>Bauwerke: Gebäude (O; rechts die Art: Haus, Einfamilienhaus, Scheune, Garage, Kirche, Leuchtturm), Terrasse (R), Brücke (Q). Spielfläche (N): die ganze Bahn mit Abschlag und Grün entlang der Ausgrenze umfahren; außerhalb ist Aus, an der Linie stehen weiße Pfähle. Die Karte graut alles außerhalb leicht ab. Gilt nur für die Bahn, in der sie gezeichnet ist. (Umfährt man stattdessen nur Gelände hinter der Ausgrenze, ohne den Abschlag, ist dieses Gelände Aus.)</li>
   <li>Neuer Platz ohne Geodaten: oben in der Platzwahl „+ Neuer Platz …“. Es entsteht ein frei gestalteter Platz, 1,5 x 1,5 km Meer. Mit Land (Ä) Landflächen hineinzeichnen: Höhe über dem Meer und Küste (Steilklippe, Felsküste, Sandstrand) rechts einstellen; Inseln sind kleine Landflächen, überlappende Flächen gehen weich ineinander über (die höhere zählt). Die Karte zeigt das entstehende Gelände. Im Spiel: Meer bis zum Horizont, Brandung an der Küste, Möwen; ein Ball im Meer kostet einen Strafschlag wie im Wasser.</li>
   <li>3D-Vorschau (P): zeigt das gewählte Loch wie im Spiel; im eigenen Fenster lässt sie sich daneben offen halten.</li>
  </ul></div></div>
@@ -168,7 +168,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
 <div id="big" hidden><img alt=""></div>
 <div id="err" hidden></div>
 <script type="module">
-import {smooth,DEFAULTS,LEVELS,parkBays,vegetation} from '../js/courses/real.js';
+import {smooth,DEFAULTS,LEVELS,parkBays,vegetation,GEBAEUDE} from '../js/courses/real.js';
 import {geo,build,synthDgm,synthImage,landShapes,KUESTE} from './platz-bau.js';
 // Welcher Platz: ?platz=<ordner unter geodaten/>, ohne Angabe die Bremer Schweiz
 const PLATZ=new URLSearchParams(location.search).get('platz')||'bremer-schweiz',BREMER=PLATZ==='bremer-schweiz';
@@ -322,7 +322,7 @@ function drawHole(h,active){
   if(s.type==='wald'&&view.s>.25){for(const v of vegCache(s)){const [x,y]=toS(v.x,v.z),r=Math.max(1.5,(v.t==='baum'?v.r:v.d/2)*view.s);g.beginPath();g.arc(x,y,r,0,7);
    g.fillStyle=v.t==='baum'?(v.nadel?'rgba(30,90,50,.55)':'rgba(60,150,50,.5)'):'rgba(30,80,30,.6)';g.fill()}}
   if(s.type==='parkplatz'&&view.s>.6){g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.7)';g.beginPath();for(const [x1,z1,x2,z2] of parkBays(s.pts).lines){const [a,b]=toS(x1,z1),[c,d]=toS(x2,z2);g.moveTo(a,b);g.lineTo(c,d)}g.stroke()}
-  if(s.type==='gebaeude'&&active&&view.s>.9){const c=s.pts.reduce((a,p)=>[a[0]+p[0]/s.pts.length,a[1]+p[1]/s.pts.length],[0,0]),[x,y]=toS(c[0],c[1]);label(`${s.geschosse??1} Gesch.`,x,y)}
+  if(s.type==='gebaeude'&&active&&view.s>.9){const c=s.pts.reduce((a,p)=>[a[0]+p[0]/s.pts.length,a[1]+p[1]/s.pts.length],[0,0]),[x,y]=toS(c[0],c[1]);label(s.art&&s.art!=='haus'?GEBAEUDE[s.art]+(['kirche','leuchtturm'].includes(s.art)?` ${s.hoehe??(s.art==='kirche'?30:24)} m`:''):`${s.geschosse??1} Gesch.`,x,y)}
   if(rel&&active){const c=s.pts.reduce((a,p)=>[a[0]+p[0]/s.pts.length,a[1]+p[1]/s.pts.length],[0,0]),[x,y]=toS(c[0],c[1]);label(`${t.label} ${s.dh>0?'+':''}${String(s.dh).replace('.',',')} m`,x,y)}
  });
  if(h.path.length){
@@ -413,7 +413,7 @@ const PT={tree:'baeume',weg:'weg',form:'formen',bush:'buesche'}; // Punkt-Elemen
 // Zuletzt eingestellte Werte je Elementart: Wer z. B. Höhe und Breite eines Buschs ändert, bekommt die nächsten
 // Büsche gleich so. Gemerkt wird nur, was rechts bei den Eigenschaften eingestellt wird (nicht beim Verschieben).
 const LAST_KEY='platzEditor.zuletzt',LAST=(()=>{try{return JSON.parse(localStorage[LAST_KEY])||{}}catch(e){return{}}})();
-const FIELDS=['h','d','w','bogen','size','r','dh','tiefe','wellen','geschosse','pfahl','pferde','zaun','aus','plateau','rand','hoehe','belegung','hmin','hmax','dichte','kueste'];
+const FIELDS=['h','d','w','bogen','size','r','dh','tiefe','wellen','geschosse','pfahl','pferde','zaun','aus','plateau','rand','hoehe','belegung','hmin','hmax','dichte','kueste','art'];
 function elementOf(s){const h=H();return s.kind==='shape'?h.shapes[s.i]:LN[s.kind]?h[LN[s.kind]][s.i]:PT[s.kind]&&s.kind!=='weg'?h[PT[s.kind]][s.i]:null}
 function lastKey(s,o){
  if(s.kind==='shape')return o.type==='abschlag'?null:o.type==='tal'?'huegel':o.type; // Hügel und Tal teilen sich die Werte
@@ -669,7 +669,7 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  tal:'Tal umfahren: senkt das Gelände (Start −3 m), vom Rand zur Mitte sanft. Danach Tiefe (−10 bis +10 m) und flache Sohle einstellen.',
  ...Object.fromEntries([5,10,15,20,25,30].map(s=>['baum'+s,`Klick setzt einen Baum: ${s} m hoch, Krone ${s} m breit.`+(s>=20?' Große alte Eiche.':'')])),
  bunkerauto:'Klick mitten in einen Bunker auf dem Luftbild: sein Umriss wird erkannt und als Bunker eingetragen. Am besten nah heranzoomen.',
- gebaeude:'Gebäude: Ecken des Grundrisses anklicken, Klick auf den ersten Punkt oder Enter schließt. Danach Geschosse wählen.',
+ gebaeude:'Gebäude: Ecken des Grundrisses anklicken, Klick auf den ersten Punkt oder Enter schließt. Danach rechts die Art wählen (Haus, Einfamilienhaus, Scheune, Garage, Kirche, Leuchtturm) und Geschosse bzw. Höhe einstellen.',
  terrasse:'Terrasse: Umriss umfahren; Tische mit Stühlen und Sonnenschirmen werden darauf verteilt.',
  aus:'Spielfläche: die ganze Bahn mit Abschlag und Grün entlang der Ausgrenze umfahren. Außerhalb ist Aus, an der Linie stehen im Spiel weiße Pfähle; die Karte graut das Aus leicht ab. Tipp: Birdie-Book rechts groß öffnen und die Ausgrenze von dort übernehmen. (Ohne den Abschlag darin gilt die Fläche umgekehrt als Aus-Gelände.)',
  bruecke:'Steinbrücke entlang einer Linie: Anfang klicken, Knicke (werden gerundet), Ende mit Doppelklick oder Enter. Danach Breite und Bogen einstellen.',
@@ -760,8 +760,18 @@ function props(){
    const x=document.createElement('small');x.textContent='Ab 20 cm Grashöhe wölbt sich der Boden darunter leicht (bei 70 cm um gut 25 cm).';p.append(x)}
   if(s.type==='bunker'){head('Bunker');p.append(slider('Tiefe',s.tiefe??DEFAULTS.tiefe,.2,2.5,.05,m,v=>s.tiefe=v))}
   // Hügel und Tal: eine Höhe von -10 bis +10 m; das Vorzeichen bestimmt, ob es ein Hügel oder ein Tal ist
-  if(s.type==='gebaeude'){head('Gebäude');p.append(slider('Geschosse',s.geschosse??1,1,8,1,v=>String(v),v=>s.geschosse=v));
-   const x=document.createElement('small');x.textContent='Weiße Wände (3 m je Geschoss), rotes Walmdach. Ecken mit Auswählen verschieben. Ein Ball im Gebäude ist im Aus.';p.append(x)}
+  if(s.type==='gebaeude'){head('Gebäude');const art=s.art||'haus',d=document.createElement('div');d.className='row';
+   d.innerHTML=`Art <select id="ga">${Object.entries(GEBAEUDE).map(([k,n])=>`<option value="${k}"${art===k?' selected':''}>${n}</option>`).join('')}</select>`;p.append(d);
+   $('ga').onfocus=snapshot;$('ga').onchange=()=>{const v=$('ga').value;if(v==='haus')delete s.art;else s.art=v;if(['kirche','leuchtturm'].includes(v))s.hoehe=v==='kirche'?30:24;else delete s.hoehe;remember();changed()};
+   if(art==='haus'||art==='einfamilienhaus')p.append(slider('Geschosse',s.geschosse??1,1,art==='haus'?8:3,1,v=>String(v),v=>s.geschosse=v));
+   if(art==='kirche')p.append(slider('Turmhöhe',s.hoehe??30,15,60,1,v=>v+' m',v=>s.hoehe=v));
+   if(art==='leuchtturm')p.append(slider('Höhe',s.hoehe??24,10,50,1,v=>v+' m',v=>s.hoehe=v));
+   const x=document.createElement('small');x.textContent={haus:'Weiße Wände (3 m je Geschoss), rotes Walmdach über dem gezeichneten Grundriss.',
+    einfamilienhaus:'Verputzt mit Fenstern, Satteldach mit Schornstein, Haustür an der Längsseite. Gebaut über dem Rechteck um den Grundriss (längste Kante = Firstrichtung).',
+    scheune:'Rote Holzbretter, steiles Satteldach, großes Tor an der Längsseite (ab 22 m Länge zwei). Gebaut über dem Rechteck um den Grundriss.',
+    garage:'Flachdach, je 3 m Länge ein Sektionaltor an der Längsseite. Gebaut über dem Rechteck um den Grundriss.',
+    kirche:'Backsteinschiff mit Rundbogenfenstern und Schieferdach, Turm mit grüner Spitze und Kreuz an der schmalen Seite beim ersten Punkt der längsten Kante. Gebaut über dem Rechteck um den Grundriss.',
+    leuchtturm:'Rot-weiß geringelter Turm in der Mitte der Fläche (Durchmesser nach der Fläche, 4,5 bis 10 m), Galerie und leuchtende Laterne.'}[art]+' Ein Ball im Gebäude ist im Aus.';p.append(x)}
   if(s.type==='aus'){head(h.path.length&&inside(h.path[0],s.pts)?'Spielfläche':'Aus-Gelände');const x=document.createElement('small');const around=h.path.length&&inside(h.path[0],s.pts);x.textContent=(around?'Die Bahn mit Abschlag: Ein Ball, der außerhalb liegen bleibt, ist im Aus.':'Der Abschlag liegt nicht darin, darum gilt die Fläche als Aus-Gelände: Ein Ball, der hier liegen bleibt, ist im Aus.')+' Schlag und Distanz. Am Rand stehen im Spiel weiße Pfähle etwa alle 10 m. Gilt nur für diese Bahn.';p.append(x)}
   if(s.type==='morast'){head('Morast');p.append(slider('Tiefe',s.tiefe??.6,.1,1.5,.05,m,v=>s.tiefe=v));const d=document.createElement('div');d.className='row';
    d.innerHTML=`Pfähle <select id="mp"><option value="rot"${s.pfahl!=='gelb'?' selected':''}>rot (seitlich droppen)</option><option value="gelb"${s.pfahl==='gelb'?' selected':''}>gelb (dahinter droppen)</option></select>`;p.append(d);

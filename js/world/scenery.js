@@ -199,7 +199,7 @@ const kit={
   });
  },
  // Bauwerke echter Plätze (siehe buildings.js); height(x,z) = Geländehöhe
- building(pts,floors,height){building(obstacles,pts,floors,height)},
+ building(pts,floors,height,art,hoehe){building(obstacles,pts,floors,height,art,hoehe)},
  terrace(pts,height){terrace(pts,height)},
  bridge(pts,w,arch,height){bridge(obstacles,pts,w,arch,height)},
  // Meer eines Küstenplatzes (siehe sea.js): {level, height, raw, g}

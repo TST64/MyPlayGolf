@@ -60,7 +60,7 @@ function build(c){
  for(const m of[trunk,crown,cone,bm]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere()}
  // Gebäude (wie im Spiel); building() hängt sie an die Szene, darum hier einsammeln
  const before=new Set(scene.children);
- for(const s of d.shapes||[])if(s.type==='gebaeude')building([],s.pts,s.geschosse??1,H);
+ for(const s of d.shapes||[])if(s.type==='gebaeude')building([],s.pts,s.geschosse??1,H,s.art,s.hoehe);
  for(const ch of[...scene.children])if(!before.has(ch)){scene.remove(ch);group.add(ch)}
  // Fahnen mit Bahnnummer
  labels=[];

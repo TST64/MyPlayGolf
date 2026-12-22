@@ -13,7 +13,7 @@ import {hedgeBushes,vegetation} from '../js/courses/real.js';
 export const STEP=2;      // Raster der Geländehöhen im Spiel (m)
 export const MARGIN=70;   // Rand um eine Bahn für Bodennetz, Wald und Hänge (m)
 export const OAK=.35;     // eigene Bäume (große Laubbäume): Krone beginnt bei 35 % der Höhe
-const PROPS=['tiefe','wellen','dh','plateau','rand','geschosse','pfahl','farbe','aus','pferde','zaun','hoehe','belegung','hmin','hmax','dichte'];
+const PROPS=['tiefe','wellen','dh','plateau','rand','geschosse','pfahl','farbe','aus','pferde','zaun','hoehe','belegung','hmin','hmax','dichte','art'];
 const KEEP=['green','bunker','abschlag','wasser','gebaeude','terrasse','parkplatz'];
 
 // Geodaten eines Platzes: Höhen im 1-m-Raster und Umrechnung in Spielkoordinaten
