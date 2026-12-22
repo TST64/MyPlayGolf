@@ -1,7 +1,7 @@
 // Spielmodus „Mondlandung“ (Lunar Lander): Der Astronaut springt aus der Raumkapsel, das Golfbag auf dem Rücken
 // wird zur Rakete. Mit Neigen und Schub soll er sanft auf dem Landeplatz am Grün von Loch 1 der Mondbasis aufsetzen.
 //
-// Physik: Mondschwerkraft 1,62 m/s², Schub bis 3,4 m/s² entlang der Körperachse, begrenzter Treibstoff.
+// Physik: Mondschwerkraft 1,62 m/s², Schub bis 6 m/s² entlang der Körperachse (gut das 3,7-Fache der Mondschwere: senkrecht bremst er mit 4,4 m/s²), begrenzter Treibstoff.
 // Gültige Landung: Sinken unter 2 m/s, seitlich unter 1,5 m/s, höchstens 12° Neigung. Sonst purzelt er in den Staub.
 // Wertung: Nähe zum Ziel, übriger Treibstoff, Weichheit. Bestwert bleibt auf dem Gerät (localStorage golfLander).
 //
@@ -21,7 +21,7 @@ import {hole} from './courses/index.js';
 import {buildWorld} from './world/index.js';
 import {show} from './ui/screens.js';
 
-const G=1.62,THRUST=3.4,FUEL=100,BURN=3.6,MAX_TILT=.6; // MAX_TILT in rad (gut 34°)
+const G=1.62,THRUST=6,FUEL=100,BURN=3.6,MAX_TILT=.6; // MAX_TILT in rad (gut 34°)
 const SAFE={vy:2,vh:1.5,tilt:12};
 const TURN=1.1; // Drehen um die Hochachse, rad/s
 
