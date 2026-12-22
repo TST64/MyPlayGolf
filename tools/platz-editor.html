@@ -161,7 +161,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Vegetation (7): Fläche umfahren, darin wachsen zufällig Bäume und Büsche; Mindest- und Höchsthöhe und Blickdichte einstellbar.</li>
   <li>Parkplatz (8): ebene Asphaltfläche mit Stellplätzen und geparkten Autos (Belegung einstellbar, Ball daran prallt ab, darauf standardmäßig im Aus).</li>
   <li>Bauwerke: Gebäude (O), Terrasse (R), Brücke (Q). Spielfläche (N): die ganze Bahn mit Abschlag und Grün entlang der Ausgrenze umfahren; außerhalb ist Aus, an der Linie stehen weiße Pfähle. Die Karte graut alles außerhalb leicht ab. Gilt nur für die Bahn, in der sie gezeichnet ist. (Umfährt man stattdessen nur Gelände hinter der Ausgrenze, ohne den Abschlag, ist dieses Gelände Aus.)</li>
-  <li>Neuer Platz ohne Geodaten: oben in der Platzwahl „+ Neuer Platz …“. Es entsteht ein frei gestalteter Platz, 1,5 x 1,5 km Meer. Mit Land (Ä) Landflächen hineinzeichnen: Höhe über dem Meer und Küste (Steilklippe, Felsküste, Sandstrand) rechts einstellen; Inseln sind kleine Landflächen, überlappende Flächen nehmen die höhere. Die Karte zeigt das entstehende Gelände. Im Spiel: Meer bis zum Horizont, Brandung an der Küste, Möwen; ein Ball im Meer kostet einen Strafschlag wie im Wasser.</li>
+  <li>Neuer Platz ohne Geodaten: oben in der Platzwahl „+ Neuer Platz …“. Es entsteht ein frei gestalteter Platz, 1,5 x 1,5 km Meer. Mit Land (Ä) Landflächen hineinzeichnen: Höhe über dem Meer und Küste (Steilklippe, Felsküste, Sandstrand) rechts einstellen; Inseln sind kleine Landflächen, überlappende Flächen gehen weich ineinander über (die höhere zählt). Die Karte zeigt das entstehende Gelände. Im Spiel: Meer bis zum Horizont, Brandung an der Küste, Möwen; ein Ball im Meer kostet einen Strafschlag wie im Wasser.</li>
   <li>3D-Vorschau (P): zeigt das gewählte Loch wie im Spiel; im eigenen Fenster lässt sie sich daneben offen halten.</li>
  </ul></div></div>
 
@@ -683,7 +683,7 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  hochrough:'Hohes Rough umfahren: dichtes, hohes Gras. Der Ball bleibt beim Aufkommen fast liegen; ein Schlag daraus kommt nur gut halb so weit, springt zur Seite und bleibt manchmal ganz hängen. Grashöhe rechts einstellbar; ab 20 cm wölbt sich der Boden leicht.',
  wald:'Vegetation umfahren: darin wachsen zufällig verteilte Bäume und Büsche. Rechts Mindest- und Höchsthöhe sowie die Blickdichte einstellen; unter 4 m werden es Büsche, darüber Bäume. Die Verteilung bleibt für dieselbe Fläche immer gleich.',
  parkplatz:'Parkplatz umfahren: ebene Asphaltfläche. Die Stellplätze (2,5 x 5 m) werden längs der längsten Kante eingeteilt, mit Fahrgassen dazwischen; darauf stehen Autos, an denen der Ball abprallt. Belegung und Aus rechts einstellbar.',
- land:'Land umfahren: alles außerhalb aller Landflächen ist Meer. Rechts Höhe über dem Meer und Küste einstellen (Steilklippe, Felsküste, Sandstrand). Inseln sind einfach kleine Landflächen; überlappen sich Flächen, gilt die höhere. Gilt für den ganzen Platz, egal bei welchem Loch gezeichnet.',
+ land:'Land umfahren: alles außerhalb aller Landflächen ist Meer. Rechts Höhe über dem Meer und Küste einstellen (Steilklippe, Felsküste, Sandstrand). Inseln sind einfach kleine Landflächen; überlappen sich Flächen, gilt die höhere und die Höhen gehen weich ineinander über. Gilt für den ganzen Platz, egal bei welchem Loch gezeichnet.',
  weide:'Pferdeweide umfahren. Im Spiel grasen dort Pferde, am Rand steht ein Holzzaun, ein Ball darin ist im Aus (alles rechts einstellbar).'};
 function setMode(m){mode=m;draft=[];if(m!=='select')sel=null;cv.classList.toggle('draw',m!=='select');panel();draw()}
 function pick(i){cur=i;sel=null;draft=[];panel();fitHole();sendPreview()}
@@ -930,5 +930,10 @@ addEventListener('beforeunload',e=>{if(dirty){e.preventDefault()}});
 terraform(true);resize();panel();
 if(H().path.length)fitHole();else{view.s=BREMER?Math.min(W/1750,Hh/1350):Math.min(W,Hh)/meta.size;draw()}
 $('pos').textContent='Bereit. Loch wählen, Werkzeug wählen, auf dem Luftbild klicken.';
+// Noch nichts in diesem Browser gesichert: die Platzdatei im Platzordner laden, falls es eine gibt
+// (z. B. ein mitgelieferter Entwurf oder der letzte veröffentlichte Stand auf einem anderen Rechner)
+if((()=>{try{return !localStorage[KEY]}catch(e){return false}})())
+ fetch(`../geodaten/${PLATZ}/${PLATZ}-bahnen.json`).then(r=>r.ok?r.json():null).then(c=>{
+  if(c?.holes?.length!==18||localStorage[KEY])return;course=norm(c);sel=null;changed();fitHole();dirty=false;toast(`Geladen: ${PLATZ}-bahnen.json`)}).catch(()=>{});
 </script>
 </body></html>

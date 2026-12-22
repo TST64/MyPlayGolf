@@ -159,7 +159,7 @@ export function build(ed,G,datei){
 // meta.frei: Das Gelände entsteht aus den im Editor gezeichneten Landflächen (Flächenart 'land', in irgendeinem Loch
 // gezeichnet, gilt für den ganzen Platz). Außerhalb ist Meer (Wasserspiegel meta.meer, absolute Höhe in m).
 // Je Landfläche: hoehe = Höhe über dem Meer (m), kueste = 'klippe' (Steilküste), 'fels' (Felsküste) oder 'strand'.
-// Überlappende Landflächen: die höhere gilt (Insel auf einem Sockel, Klippe über einem Strand …).
+// Überlappende Landflächen: die höhere gilt, Höhenunterschiede gehen über gut 40 m weich ineinander über.
 export const KUESTE={klippe:'Steilklippe',fels:'Felsküste',strand:'Sandstrand'};
 const hash=(i,j)=>{let h=(i*374761393+j*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
 // Wertrauschen 0 … 1, weich zwischen ganzzahligen Gitterpunkten
@@ -185,6 +185,19 @@ function rasterize(pts,m,w,h,e0,n1,s){
   xs.sort((x,y)=>x-y);
   for(let k=0;k+1<xs.length;k+=2){const i0=Math.max(0,Math.ceil((xs[k]-e0)/s-.5)),i1=Math.min(w-1,Math.floor((xs[k+1]-e0)/s-.5));for(let i=i0;i<=i1;i++)m[j*w+i]=1}}
 }
+// Weichzeichnen nur über die Zellen mit mask (normierte Faltung, zweimal Kastenfilter mit Radius r Zellen)
+function boxBlur(f,n,r){
+ const t=new Float32Array(n*n),o=new Float32Array(n*n);
+ for(let j=0;j<n;j++){let s=0;for(let i=0;i<=r&&i<n;i++)s+=f[j*n+i];for(let i=0;i<n;i++){t[j*n+i]=s;if(i-r>=0)s-=f[j*n+i-r];if(i+r+1<n)s+=f[j*n+i+r+1]}}
+ for(let i=0;i<n;i++){let s=0;for(let j=0;j<=r&&j<n;j++)s+=t[j*n+i];for(let j=0;j<n;j++){o[j*n+i]=s;if(j-r>=0)s-=t[(j-r)*n+i];if(j+r+1<n)s+=t[(j+r+1)*n+i]}}
+ return o;
+}
+function blurOn(src,mask,n,r){
+ let a=new Float32Array(n*n),w=new Float32Array(n*n);for(let k=0;k<n*n;k++){if(mask[k]){a[k]=src[k];w[k]=1}}
+ for(let p=0;p<2;p++){a=boxBlur(a,n,r);w=boxBlur(w,n,r)}
+ for(let k=0;k<n*n;k++)a[k]=w[k]>1e-6?a[k]/w[k]:src[k];
+ return a;
+}
 export const landShapes=course=>course.holes.flatMap(h=>h.shapes.filter(s=>s.type==='land'&&s.pts.length>=3));
 // Geländehöhe am Küstenabstand d (m, innen) für eine Landfläche; M = Meeresspiegel, nz = Rauschen 0 … 1 an der Stelle
 function profile(kind,H,d,M,nz){
@@ -206,20 +219,26 @@ export function synthDgm(meta,course,out){
  for(let k=0;k<n*n;k++)dOut[k]=land[k]?0:BIG;
  if(lands.length)edt(dOut,n,n);
  for(let k=0;k<n*n;k++)grid[k]=M-1.2-10.8*ease(Math.sqrt(dOut[k])*S/60);
- // Land: je Fläche Abstand zur eigenen Küste (innen), Höhe nach Küstenart; das Höchste gilt
- for(const s of lands){
-  const es=s.pts.map(p=>p[0]),ns=s.pts.map(p=>p[1]);
-  const i0=Math.max(0,Math.floor((Math.min(...es)-e0)/S)-2),i1=Math.min(n-1,Math.ceil((Math.max(...es)-e0)/S)+2);
-  const j0=Math.max(0,Math.floor((n1-Math.max(...ns))/S)-2),j1=Math.min(n-1,Math.ceil((n1-Math.min(...ns))/S)+2);
-  const w=i1-i0+1,h=j1-j0+1;if(w<2||h<2)continue;
-  const m=new Uint8Array(w*h);rasterize(s.pts,m,w,h,e0+i0*S,n1-j0*S,S);
-  const f=new Float64Array(w*h);for(let k=0;k<w*h;k++)f[k]=m[k]?BIG:0;edt(f,w,h);
-  const kind=KUESTE[s.kueste]?s.kueste:'klippe',H=Math.max(1,s.hoehe??25),jit=kind==='fels'?6:kind==='klippe'?4:3;
-  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i;if(!m[k])continue;
-   const e=e0+(i0+i+.5)*S,nn=n1-(j0+j+.5)*S;
+ // Land: Höhe und Küstenart je Zelle von der höchsten Fläche darüber. Die Höhe wird weich geglättet, so gehen Flächen
+ // verschiedener Höhe über gut 40 m ineinander über (Landzunge am Festland, Hügel auf einer Insel). Der Küstenabstand
+ // zählt bis zum Meer, nicht bis zum Rand der eigenen Fläche.
+ if(lands.length){
+  const Hc=new Float32Array(n*n),kc=new Uint8Array(n*n),K=['klippe','fels','strand'];
+  for(const s of lands){
+   const es=s.pts.map(p=>p[0]),ns=s.pts.map(p=>p[1]);
+   const i0=Math.max(0,Math.floor((Math.min(...es)-e0)/S)-1),i1=Math.min(n-1,Math.ceil((Math.max(...es)-e0)/S)+1);
+   const j0=Math.max(0,Math.floor((n1-Math.max(...ns))/S)-1),j1=Math.min(n-1,Math.ceil((n1-Math.min(...ns))/S)+1);
+   const w=i1-i0+1,h=j1-j0+1;if(w<1||h<1)continue;
+   const m=new Uint8Array(w*h);rasterize(s.pts,m,w,h,e0+i0*S,n1-j0*S,S);
+   const H=Math.max(1,s.hoehe??25),k=Math.max(0,K.indexOf(s.kueste));
+   for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(m[j*w+i]){const g=(j0+j)*n+i0+i;if(H>Hc[g]){Hc[g]=H;kc[g]=k}}
+  }
+  const Hs=blurOn(Hc,land,n,10),dIn=new Float64Array(n*n);for(let k=0;k<n*n;k++)dIn[k]=land[k]?BIG:0;edt(dIn,n,n);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*n+i;if(!land[k])continue;
+   const kind=K[kc[k]],jit=kind==='fels'?6:kind==='klippe'?4:3,e=e0+(i+.5)*S,nn=n1-(j+.5)*S;
    // Küstenlinie unregelmäßig: bis jit Meter nach innen gefressen
-   const d=Math.max(0,Math.sqrt(f[k])*S-S/2-jit*fbm(e/22,nn/22)),v=profile(kind,H,d,M,fbm(e/60+3.1,nn/60+7.7));
-   const g=(j0+j)*n+i0+i;if(v>grid[g])grid[g]=v}
+   const d=Math.max(0,Math.sqrt(dIn[k])*S-S/2-jit*fbm(e/22,nn/22)),v=profile(kind,Hs[k],d,M,fbm(e/60+3.1,nn/60+7.7));
+   if(v>grid[k])grid[k]=v}
  }
  // auf 1 m (bilinear zwischen den 2-m-Knoten)
  const dgm=out||new Uint16Array(N*N);
