@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 
 export const C={x:520,z:-330},RAD=330,W=13;   // Mitte der Ebene, Radius, Fahrbahnbreite (m)
+// Looping auf der Startgeraden (nach der letzten Kurve Anlauf nehmen): Radius, Versatz zur Seite oben, Breite,
+// Mindesttempo am Einstieg (65 km/h). Tunnel mit Lauflichtern in der langen Linkskurve dahinter.
+export const LOOP={s:135,R:12,shift:10,w:9,vmin:18},TUNNEL={s0:590,s1:725,h:7.5};
 // Ebene: weiche Wellen, ein paar Meter Höhenunterschied
 export function plainH(x,z){const u=x-C.x,v=z-C.z;return 1.5+1.4*Math.sin(u*.012+1)*Math.cos(v*.010)+.6*Math.sin((u-v)*.025)+.25*Math.sin(u*.06)*Math.sin(v*.05)}
 // Eckpunkte des Kurses (relativ zur Mitte), geschlossen, weich verbunden
@@ -44,7 +47,12 @@ export function buildTrack(){
  function trackH(q){const j=q.al>=0?(q.i+1)%N:(q.i-1+N)%N,u=Math.min(1,Math.abs(q.al)/ds);return HS[q.i]+(HS[j]-HS[q.i])*u}
  function height(x,z){const g=plainH(x,z),q=nearest(x,z);if(!q)return g;const d=Math.abs(q.lat),h=trackH(q);if(d<=W/2)return h;if(d<W/2+7)return h+(g-h)*ease((d-W/2)/7);return g}
  const HS=hs;
- return{N,L,ds,X,Z,TX,TZ,CV,HS,W,jumps,waveAt,nearest,height};
+ // Punkt im Looping: Winkel th (0 … 2π), seitlich u (m); Einstieg am Streckenpunkt iL
+ const iL=Math.round(LOOP.s/ds);
+ function loopPoint(th,u=0){const x=X[iL],z=Z[iL],t=[TX[iL],TZ[iL]],n=[-TZ[iL],TX[iL]],R=LOOP.R,sh=LOOP.shift*(1-Math.cos(th))/2+u;
+  return new THREE.Vector3(x+t[0]*R*Math.sin(th)+n[0]*sh,HS[iL]+R*(1-Math.cos(th)),z+t[1]*R*Math.sin(th)+n[1]*sh)}
+ const inTunnel=s=>s>=TUNNEL.s0&&s<=TUNNEL.s1;
+ return{N,L,ds,X,Z,TX,TZ,CV,HS,W,jumps,waveAt,nearest,height,iL,loopPoint,inTunnel};
 }
 
 // ---------- Bild der Strecke ----------
@@ -111,5 +119,42 @@ export function buildTrackScene(T,quality){
   const roof=new THREE.Mesh(new THREE.BoxGeometry(15,.2,6),M(0xe9ebef));roof.position.set(0,4.6,2.8);roof.castShadow=true;tr.add(roof);
   for(const sx of[-7,7])for(const sz of[.3,5.5]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,4.6,6),M(0x8a8f98));p.position.set(sx,2.3,sz);tr.add(p)}
   obst.push({x:px,z:pz,r:7})}
- return{group:g,gates,lights,obst};
+ // ---------- Looping ----------
+ {const segs=96,lp=[],li=[],lu=[],R=LOOP.R,w=LOOP.w;
+  for(let k=0;k<=segs;k++){const th=k/segs*Math.PI*2;for(const u of[-w/2,w/2]){const p=T.loopPoint(th,u);const up=new THREE.Vector3(0,1,0);lp.push(p.x,p.y+.12,p.z);lu.push(u<0?0:1,k/4)}
+   if(k<segs){const a=k*2;li.push(a,a+1,a+2,a+1,a+3,a+2)}}
+  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));lg.setAttribute('uv',new THREE.Float32BufferAttribute(lu,2));lg.setIndex(li);lg.computeVertexNormals();
+  const ltex=canvasTex(64,64,(x,w2,h)=>{x.fillStyle='#2a5fb0';x.fillRect(0,0,w2,h);x.fillStyle='#f2c230';x.fillRect(0,0,w2,6);x.fillStyle='#1d3f7a';x.fillRect(0,32,w2,4);x.fillStyle='#e9e9e4';x.fillRect(0,0,5,h);x.fillRect(w2-5,0,5,h)});
+  g.add(new THREE.Mesh(lg,M(0xffffff,{map:ltex,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3})));
+  // Leuchtschienen an beiden Rändern, Stützen
+  const glow=new THREE.MeshBasicMaterial({color:0x5fe8ff});
+  for(const u of[-w/2-.2,w/2+.2]){const pts=[];for(let k=0;k<=96;k++)pts.push(T.loopPoint(k/96*Math.PI*2,u).add(new THREE.Vector3(0,.5,0)));g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),192,.14,6,false),glow))}
+  const top=T.loopPoint(Math.PI),nx=-T.TZ[T.iL],nz=T.TX[T.iL];
+  const tx0=T.TX[T.iL],tz0=T.TZ[T.iL];
+  for(const sd of[-1,1]){const fx=top.x+nx*(w/2+7)+tx0*sd*7,fz=top.z+nz*(w/2+7)+tz0*sd*7,foot=new THREE.Vector3(fx,T.height(fx,fz),fz),head=top.clone().add(new THREE.Vector3(nx*(w/2+.5),0,nz*(w/2+.5))); // Stützen auf der Außenseite
+   const L2=foot.distanceTo(head),beam=new THREE.Mesh(new THREE.CylinderGeometry(.35,.5,L2,8),M(0xc9ccd2));beam.position.copy(foot).add(head).multiplyScalar(.5);beam.lookAt(head);beam.rotateX(Math.PI/2);beam.castShadow=true;g.add(beam);
+   obst.push({x:foot.x,z:foot.z,r:.9})}
+  // Schild davor: Mindesttempo
+  const i=Math.max(0,T.iL-28),s=at(i),sp=canvasTex(128,128,(x)=>{x.fillStyle='#fff';x.beginPath();x.arc(64,64,62,0,7);x.fill();x.fillStyle='#1d5fc0';x.beginPath();x.arc(64,64,54,0,7);x.fill();x.fillStyle='#fff';x.font='bold 50px Segoe UI';x.textAlign='center';x.fillText('65',64,78)});
+  sp.wrapS=sp.wrapT=THREE.ClampToEdgeWrapping;const px=s.x+s.nx*(T.W/2+2),pz=s.z+s.nz*(T.W/2+2),py=T.height(px,pz);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,3,6),M(0x9aa0a8));pole.position.set(px,py+1.5,pz);g.add(pole);
+  const sg=new THREE.Mesh(new THREE.CircleGeometry(.9,24),new THREE.MeshBasicMaterial({map:sp,side:THREE.DoubleSide}));sg.position.set(px,py+3.3,pz);sg.lookAt(px-s.tx,py+3.3,pz-s.tz);g.add(sg);obst.push({x:px,z:pz,r:.4})}
+ // ---------- Tunnel mit Lauflichtern ----------
+ const tl=[];let tunnelLights=null;
+ {const i0=Math.round(TUNNEL.s0/T.ds),i1=Math.round(TUNNEL.s1/T.ds),prof=14,hw=T.W/2+1.6,H=TUNNEL.h,tp=[],ti=[];
+  for(let i=i0;i<=i1;i++){const s=at(i);for(let k=0;k<=prof;k++){const a=k/prof*Math.PI,lx=Math.cos(a)*hw,ly=Math.sin(a)*H;tp.push(s.x+s.nx*lx,s.y+ly,s.z+s.nz*lx)}
+   if(i<i1){const b=(i-i0)*(prof+1);for(let k=0;k<prof;k++){const a=b+k,c=a+prof+1;ti.push(a,c,a+1,a+1,c,c+1)}}}
+  const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute(tp,3));tg.setIndex(ti);tg.computeVertexNormals();
+  const tm=new THREE.Mesh(tg,M(0x6a6d74,{side:THREE.DoubleSide}));tm.castShadow=tm.receiveShadow=true;g.add(tm);
+  // Portale an beiden Enden
+  for(const i of[i0,i1]){const s=at(i),ring=new THREE.Mesh(new THREE.TorusGeometry(1,.09,6,24,Math.PI),M(0xf2c230));ring.scale.set(hw+.4,H+.4,8);ring.position.set(s.x,s.y,s.z);ring.rotation.y=-Math.atan2(s.nz,s.nx);g.add(ring)}
+  // Lichter: alle 4 m links und rechts am Boden, in der Mitte der Decke
+  for(let i=i0+1;i<i1;i+=2){const s=at(i);for(const [lx,ly] of[[-hw+.4,.35],[hw-.4,.35],[0,H-.15]])tl.push({p:[s.x+s.nx*lx,s.y+ly,s.z+s.nz*lx],s:i*T.ds})}
+  tunnelLights=new THREE.InstancedMesh(new THREE.SphereGeometry(.18,8,6),new THREE.MeshBasicMaterial({color:0xffffff}),tl.length);const o2=new THREE.Object3D(),c0=new THREE.Color(0x1d3f7a);
+  tl.forEach((l,i)=>{o2.position.set(...l.p);o2.updateMatrix();tunnelLights.setMatrixAt(i,o2.matrix);tunnelLights.setColorAt(i,c0)});g.add(tunnelLights)}
+ // Lauflicht: ein heller Lichtpunkt rast in Fahrtrichtung durch den Tunnel, wie die Anflugbefeuerung am Flugplatz
+ const cOn=new THREE.Color(0xffffff),cTrail=new THREE.Color(0x7fd8ff),cOff=new THREE.Color(0x1d3f7a);
+ function tick(sec){if(!tunnelLights)return;const head=(sec*55)%((TUNNEL.s1-TUNNEL.s0)+60)+TUNNEL.s0-30;
+  tl.forEach((l,i)=>{const d=head-l.s;tunnelLights.setColorAt(i,d>=0&&d<4?cOn:d>=4&&d<14?cTrail:cOff)});tunnelLights.instanceColor.needsUpdate=true}
+ return{group:g,gates,lights,obst,tick};
 }

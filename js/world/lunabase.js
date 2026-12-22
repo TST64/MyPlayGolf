@@ -106,7 +106,20 @@ export function buildLunaBase(c,height){
  {const p=P(10,-12);add(g,new THREE.CylinderGeometry(.05,.05,5,6),M(0xf2f2f2),p.x,p.y+2.5,p.z);
   const flag=add(g,new THREE.BoxGeometry(1.6,1,.03),M(0xe8503a),p.x+.8,p.y+4.4,p.z);flag.castShadow=false}
  // Ziel: Mitte des Decks; Boden für die Landung, Treffer auf Bauten, Blinklichter
- return{group:g,deckY,R,
+ // Bauten zwischen Kamera und Astronaut durchsichtig machen (wie die Bäume auf dem Golfplatz)
+ g.updateMatrixWorld(true);
+ const parts=[];g.traverse(o=>{if(!o.isMesh||!o.geometry)return;o.geometry.computeBoundingSphere();const bs=o.geometry.boundingSphere,c2=bs.center.clone().applyMatrix4(o.matrixWorld),sc=new THREE.Vector3();o.matrixWorld.decompose(new THREE.Vector3(),new THREE.Quaternion(),sc);
+  const r=bs.radius*Math.max(sc.x,sc.y,sc.z);if(r>.6&&r<40)parts.push({o,c:c2,r,hid:false})});
+ function fade(from,to){
+  const dx=to.x-from.x,dy=to.y-from.y,dz=to.z-from.z,L2=dx*dx+dy*dy+dz*dz||1;
+  for(const p of parts){const t=((p.c.x-from.x)*dx+(p.c.y-from.y)*dy+(p.c.z-from.z)*dz)/L2,u=Math.max(0,Math.min(1,t));
+   const ex=from.x+dx*u-p.c.x,ey=from.y+dy*u-p.c.y,ez=from.z+dz*u-p.c.z,hide=t>0&&t<1.02&&Math.hypot(ex,ey,ez)<p.r+.8;
+   if(hide===p.hid)continue;p.hid=hide;
+   if(!p.o.userData.own){p.o.material=Array.isArray(p.o.material)?p.o.material.map(m=>m.clone()):p.o.material.clone();p.o.userData.own=true;
+    p.o.userData.base=(Array.isArray(p.o.material)?p.o.material:[p.o.material]).map(m=>({t:m.transparent,op:m.opacity,dw:m.depthWrite}))}
+   (Array.isArray(p.o.material)?p.o.material:[p.o.material]).forEach((m,i)=>{const b=p.o.userData.base[i];m.transparent=hide||b.t;m.opacity=hide?Math.min(b.op,.2):b.op;m.depthWrite=hide?false:b.dw;m.needsUpdate=true})}
+ }
+ return{group:g,deckY,R,fade,
   ground:(x,z)=>{const h=height(x,z);return Math.hypot(x-c.x,z-c.z)<R?Math.max(h,deckY):h},
   hit:(x,y,z)=>{for(const o of obst){const d=Math.hypot(x-o.x,z-o.z);if(o.kind==='sphere'?Math.hypot(d,y+1-o.y)<o.r+.3:d<o.r+.3&&y>o.y0&&y<o.y1)return o.name}return null},
   tick:sec=>{blink.visible=sec%1.4<.35;lights.forEach((l,i)=>l.visible=((sec*2+i/12*2)%1)<.6||i%3===0)}};

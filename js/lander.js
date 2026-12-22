@@ -320,6 +320,7 @@ function camera(dt,sec,F,Rt,gy,alt){
  cam.lookAt(camSt.look);cam.rotateZ(camSt.roll);
  cam.fov+=(fov-cam.fov)*Math.min(1,dt*3);cam.updateProjectionMatrix();
  const helm=shot==='helm';astro.visible=!helm;$('lVisor').hidden=!helm;
+ base?.fade(cam.position,tmp.copy(st.pos).addScaledVector(UP,1));
 }
 
 function hud(alt,gy){

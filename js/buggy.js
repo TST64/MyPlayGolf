@@ -3,6 +3,9 @@
 // der Buggy driftet im Staub. Alle Kontrolltore müssen durchfahren werden, sonst zählt die Runde nicht.
 // Bestzeiten bleiben auf dem Gerät (localStorage golfBuggy).
 //
+// Looping: mit mindestens 65 km/h hinein, sonst fällt der Buggy oben herunter. Tunnel mit Lauflichtern.
+// In der Luft lässt sich nicht lenken (er fliegt geradeaus weiter).
+//
 // Steuerung: W/S bzw. Pfeil hoch/runter Gas und Bremse (rückwärts), A/D bzw. Pfeil links/rechts lenken, Leertaste
 // Handbremse (Drift), R zurück auf die Strecke (3 s Strafe), C Kamera. Am Bildschirm Lenkknöpfe, Gas- und Bremspedal;
 // auf Handy und Tablet kann man auch durch Kippen des Geräts lenken. Kamera frei: ziehen dreht, Rad/zwei Finger zoomen.
@@ -15,7 +18,7 @@ import {hole} from './courses/index.js';
 import {buildWorld} from './world/index.js';
 import {show} from './ui/screens.js';
 import {plainHook} from './world/terrain.js';
-import {C,RAD,plainH,buildTrack,buildTrackScene} from './world/racetrack.js';
+import {C,RAD,LOOP,TUNNEL,plainH,buildTrack,buildTrackScene} from './world/racetrack.js';
 import {buildLunaBase} from './world/lunabase.js';
 import {makeAstronaut} from './world/astronaut.js';
 import {pin as flagPin} from './world/scenery.js';
@@ -88,14 +91,14 @@ export function startBuggy(){
  if(!TS){TS=buildTrackScene(T,Q().quads)}if(!TS.group.parent)scene.add(TS.group);
  base??=buildLunaBase(hole.pin,hole.height);if(!base.group.parent)scene.add(base.group);
  reset(T.N-6,true);
- st.phase='count';st.t=0;st.count=3.2;st.lap=0;st.next=1;st.laps=[];st.penalty=0;st.raceT=0;st.lastGate=0;
+ st.loop=null;st.fall=false;st.phase='count';st.t=0;st.count=3.2;st.lap=0;st.next=1;st.laps=[];st.penalty=0;st.raceT=0;st.lastGate=0;
  for(const g of TS.gates){g.mat.color.setHex(0x3aa0ff)}
  camSt.uy=camSt.up=0;camSt.zoom=1;camSt.shot='';setCam(camMode,false);
  msg(matchMedia('(pointer:fine)').matches?'W/S Gas und Bremse, A/D lenken, Leertaste Handbremse, R zurück auf die Strecke. 3 Runden, alle Tore durchfahren!':'Gas und Bremse rechts, lenken links (oder Gerät kippen). 3 Runden, alle Tore durchfahren!',6);
 }
 // Buggy auf die Strecke stellen (Index i), stehend, in Fahrtrichtung
 function reset(i,start=false){
- i=(i+T.N)%T.N;st.pos.set(T.X[i],T.HS[i],T.Z[i]);st.yaw=Math.atan2(T.TX[i],-T.TZ[i]);st.vel.set(0,0,0);st.vy=0;st.air=false;st.pitch=st.roll=0;st.steer=0;
+ i=(i+T.N)%T.N;st.loop=null;st.fall=false;st.pos.set(T.X[i],T.HS[i],T.Z[i]);st.yaw=Math.atan2(T.TX[i],-T.TZ[i]);st.vel.set(0,0,0);st.vy=0;st.air=false;st.pitch=st.roll=0;st.steer=0;
  if(!start){st.penalty+=PENALTY;msg(`Zurück auf die Strecke (+${PENALTY} s)`,2)}
 }
 function stopBuggy(){st.on=false;S.buggy=false;document.documentElement.classList.remove('buggy');$('buggy').hidden=true;car.visible=false;buggySound(0,0,true)}
@@ -125,7 +128,20 @@ function input(){
 }
 
 // ---------- Fahren ----------
+// Looping: Fahrt auf der Kreisbahn. Damit man mindestens 65 km/h braucht, rechnet der Looping mit einer
+// „Ersatzschwerkraft“ (bei echter Mondschwere reichten gut 30 km/h). Ist er oben zu langsam, fällt er herunter.
+const GL=LOOP.vmin*LOOP.vmin/(5*LOOP.R);
+function loopStep(dt){
+ const L=st.loop,R=LOOP.R,h=R*(1-Math.cos(L.th)),v=Math.sqrt(Math.max(.25,L.v0*L.v0-2*GL*h));L.v=v;
+ if(Math.cos(L.th)<0&&v*v/R<-GL*Math.cos(L.th)){ // fällt herunter: weiter mit der Bahngeschwindigkeit, jetzt frei
+  const t=new THREE.Vector3(T.TX[T.iL],0,T.TZ[T.iL]);st.vel.copy(t).multiplyScalar(Math.cos(L.th)*v);st.vy=Math.sin(L.th)*v;st.loop=null;st.air=true;st.fall=true;st.pitch=L.th;return}
+ L.th+=v/R*dt;
+ if(L.th>=Math.PI*2){const i=(T.iL+Math.round((L.th-Math.PI*2)*R/T.ds))%T.N;st.loop=null;st.pitch=0;st.air=false;st.vy=0;
+  st.pos.copy(T.loopPoint(0,L.lat)).addScaledVector(new THREE.Vector3(T.TX[T.iL],0,T.TZ[T.iL]),(L.th-Math.PI*2)*R);st.vel.set(T.TX[T.iL],0,T.TZ[T.iL]).multiplyScalar(v);msg('Looping geschafft!',1.5);tone(660,1320,.3,.08);return}
+ st.pos.copy(T.loopPoint(L.th,L.lat));st.pitch=L.th;
+}
 function physics(dt,inp){
+ if(st.loop){loopStep(dt);return{vf:st.loop?st.loop.v:st.vel.length(),vl:0,onTrack:true,q:T.nearest(st.pos.x,st.pos.z),loop:true}}
  const fwd=new THREE.Vector3(Math.sin(st.yaw),0,-Math.cos(st.yaw)),right=new THREE.Vector3(Math.cos(st.yaw),0,Math.sin(st.yaw));
  let vf=st.vel.dot(fwd),vl=st.vel.dot(right);
  const q=T.nearest(st.pos.x,st.pos.z),onTrack=q&&Math.abs(q.lat)<T.W/2+1.5;
@@ -143,7 +159,7 @@ function physics(dt,inp){
   // Staub: hinten an den Rädern, je schneller desto mehr, beim Driften viel
   const n=(Math.abs(vf)>3?1:0)+(Math.abs(vl)>2?2:0);
   for(let k=0;k<n;k++)if(Math.random()<.55){const sd=Math.random()<.5?-1:1,p=st.pos.clone().addScaledVector(fwd,-1.4).addScaledVector(right,sd*1);puff(p.x,p.y+.3,p.z,-fwd.x*vf*.25+(Math.random()-.5)*2,1+Math.random()*2.5,-fwd.z*vf*.25+(Math.random()-.5)*2)}
- }else{st.yaw+=st.steer*.4*dt}
+ } // in der Luft: keine Lenkung, keine Haftung – er fliegt geradeaus weiter
  const f2=new THREE.Vector3(Math.sin(st.yaw),0,-Math.cos(st.yaw)),r2=new THREE.Vector3(Math.cos(st.yaw),0,Math.sin(st.yaw));
  st.vel.copy(f2).multiplyScalar(vf).addScaledVector(r2,vl);
  // waagerecht bewegen, Hindernisse und Rand
@@ -152,6 +168,13 @@ function physics(dt,inp){
   if(d<m&&st.pos.y<T.height(o.x,o.z)+o.r*1.5+1){const nx=dx/(d||1),nz=dz/(d||1),vn=st.vel.x*nx+st.vel.z*nz;st.pos.x=o.x+nx*m;st.pos.z=o.z+nz*m;
    if(vn<0){st.vel.x-=1.35*vn*nx;st.vel.z-=1.35*vn*nz;st.vel.multiplyScalar(.6);if(-vn>4){st.suspV-=2;tone(140,60,.18,.12)}}}}
  const r=Math.hypot(st.pos.x-C.x,st.pos.z-C.z);if(r>RAD-12){const nx=(st.pos.x-C.x)/r,nz=(st.pos.z-C.z)/r;st.pos.x=C.x+nx*(RAD-12);st.pos.z=C.z+nz*(RAD-12);const vn=st.vel.x*nx+st.vel.z*nz;if(vn>0){st.vel.x-=vn*nx*1.3;st.vel.z-=vn*nz*1.3}if(performance.now()/1000>msgUntil)msg('Hier ist das Gelände zu Ende. Zurück zur Strecke!',2)}
+ // Looping-Einstieg und Tunnelwände
+ const q2=T.nearest(st.pos.x,st.pos.z);
+ if(q&&q2&&!st.air&&vf>2&&q.s<LOOP.s&&q2.s>=LOOP.s&&q2.s-q.s<10&&Math.abs(q2.lat)<LOOP.w/2+2){
+  st.loop={th:(q2.s-LOOP.s)/LOOP.R,v0:Math.hypot(st.vel.x,st.vel.z),v:0,lat:Math.max(-LOOP.w/2+1.2,Math.min(LOOP.w/2-1.2,q2.lat))};
+  if(st.loop.v0<LOOP.vmin)msg(`Zu langsam: ${Math.round(st.loop.v0*3.6)} km/h – der Looping braucht 65!`,2);return{vf,vl:0,onTrack:true,q:q2,loop:true}}
+ if(q2&&T.inTunnel(q2.s)&&Math.abs(q2.lat)>T.W/2+.6){const sg=Math.sign(q2.lat),nx=-T.TZ[q2.i],nz=T.TX[q2.i],over=q2.lat-sg*(T.W/2+.6);
+  st.pos.x-=nx*over;st.pos.z-=nz*over;const vn=st.vel.x*nx+st.vel.z*nz;if(vn*sg>0){st.vel.x-=vn*nx*1.3;st.vel.z-=vn*nz*1.3;st.vel.multiplyScalar(.85)}}
  // senkrecht: dem Boden folgen, über Kuppen und Schanzen abheben (Mondschwerkraft)
  // Bodengeschwindigkeit senkrecht aus der Steigung in Fahrtrichtung (begrenzt), nicht aus Höhensprüngen
  const g1=T.height(st.pos.x,st.pos.z),hv=Math.hypot(st.vel.x,st.vel.z),ux=hv>.1?st.vel.x/hv:0,uz=hv>.1?st.vel.z/hv:0;
@@ -205,9 +228,11 @@ export function buggyTick(dt,sec){
  // Lage: Neigung nach Boden unter den Rädern, in der Luft nach der Flugbahn
  const fwd=new THREE.Vector3(Math.sin(st.yaw),0,-Math.cos(st.yaw)),right=new THREE.Vector3(Math.cos(st.yaw),0,Math.sin(st.yaw));
  let tp=st.pitch,tr=0;
- if(!st.air){const H=(f,r)=>T.height(st.pos.x+fwd.x*f+right.x*r,st.pos.z+fwd.z*f+right.z*r);tp=Math.atan((H(1.25,0)-H(-1.25,0))/2.5);tr=Math.atan((H(0,1)-H(0,-1))/2)}
+ if(st.fall&&!st.air&&!st.loop){st.fall=false;msg('Zu langsam für den Looping! Mindestens 65 km/h, also Anlauf nehmen.',3);tone(200,80,.4,.1);setTimeout(()=>{if(st.on&&st.phase==='race'){reset(T.iL-45,true);st.penalty+=PENALTY}},1300)}
+ if(st.loop){}else if(!st.air){const H=(f,r)=>T.height(st.pos.x+fwd.x*f+right.x*r,st.pos.z+fwd.z*f+right.z*r);tp=Math.atan((H(1.25,0)-H(-1.25,0))/2.5);tr=Math.atan((H(0,1)-H(0,-1))/2)}
  else tp=Math.max(-.5,Math.min(.5,Math.atan2(st.vy,Math.max(4,Math.abs(res.vf)))*.6));
- st.pitch+=(tp-st.pitch)*Math.min(1,dt*(st.air?2:10));st.roll+=(tr-st.roll)*Math.min(1,dt*10);
+ if(!st.loop){if(st.pitch>Math.PI)st.pitch-=Math.PI*2;st.pitch+=(tp-st.pitch)*Math.min(1,dt*(st.air?1.5:10))}st.roll+=(tr-st.roll)*Math.min(1,dt*10);
+ TS.tick(sec);
  // Federung
  st.suspV+=(-st.susp*60-st.suspV*7)*dt;st.susp+=st.suspV*dt;
  car.visible=true;car.position.copy(st.pos);car.rotation.set(0,0,0);car.rotateY(-st.yaw-Math.PI/2);car.rotateZ(-st.pitch);car.rotateX(st.roll);
@@ -247,13 +272,14 @@ function nextCam(){setCam(ORDER[(ORDER.indexOf(camMode)+1)%ORDER.length])}
 function camera(dt,sec,fwd,right,vf){
  camSt.fov0??=cam.fov;
  const p=st.pos,want=new THREE.Vector3(),look=new THREE.Vector3();let fov=60,k=1-Math.pow(.9,dt*60),shot=camMode;
- if(st.phase==='count'){shot='start';want.copy(p).addScaledVector(fwd,9-st.count*1.5).addScaledVector(right,5).addScaledVector(UP,2);look.copy(p).addScaledVector(UP,1)}
+ if(st.loop||st.fall){shot='looping';const top=T.loopPoint(Math.PI),nx=-T.TZ[T.iL],nz=T.TX[T.iL];want.set(top.x-nx*30,T.HS[T.iL]+LOOP.R*.8,top.z-nz*30);look.copy(p);fov=55}
+ else if(st.phase==='count'){shot='start';want.copy(p).addScaledVector(fwd,9-st.count*1.5).addScaledVector(right,5).addScaledVector(UP,2);look.copy(p).addScaledVector(UP,1)}
  else if(shot==='fahrer'){want.copy(p).addScaledVector(fwd,.1).addScaledVector(UP,2.1+chassis.position.y);look.copy(p).addScaledVector(fwd,20).addScaledVector(UP,1.2);fov=72;k=1}
  else{const back=shot==='hoch'?14:7.5,up=shot==='hoch'?8:2.8;const dir=st.vel.lengthSq()>4&&vf>2?st.vel.clone().setY(0).normalize().lerp(fwd,.5).normalize():fwd;
   want.copy(p).addScaledVector(dir,-back).addScaledVector(UP,up);look.copy(p).addScaledVector(fwd,shot==='hoch'?8:5).addScaledVector(UP,1);fov=60+Math.min(14,Math.abs(vf)*.5)}
- if(shot!=='fahrer'&&(camSt.uy||camSt.up||camSt.zoom!==1)){const off=want.clone().sub(p);off.applyAxisAngle(UP,camSt.uy);
+ if(shot!=='fahrer'&&shot!=='looping'&&(camSt.uy||camSt.up||camSt.zoom!==1)){const off=want.clone().sub(p);off.applyAxisAngle(UP,camSt.uy);
   const h=Math.hypot(off.x,off.z)||1,L=off.length()*camSt.zoom,a=Math.max(-.1,Math.min(1.45,Math.atan2(off.y,h)+camSt.up));off.set(off.x/h*Math.cos(a)*L,Math.sin(a)*L,off.z/h*Math.cos(a)*L);want.copy(p).add(off)}
- if(shot!==camSt.shot&&(camSt.shot===''||shot==='fahrer'||camSt.shot==='fahrer')){camSt.pos.copy(want);camSt.look.copy(look)}camSt.shot=shot;
+ if(shot!==camSt.shot&&(camSt.shot===''||shot==='fahrer'||camSt.shot==='fahrer'||shot==='looping')){camSt.pos.copy(want);camSt.look.copy(look)}camSt.shot=shot;
  camSt.pos.lerp(want,k);camSt.look.lerp(look,Math.min(1,k*1.5));
  cam.position.copy(camSt.pos);cam.position.y=Math.max(cam.position.y,T.height(cam.position.x,cam.position.z)+.6);cam.lookAt(camSt.look);
  cam.fov+=(fov-cam.fov)*Math.min(1,dt*3);cam.updateProjectionMatrix();
