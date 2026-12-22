@@ -182,6 +182,28 @@ html.lander :is(#ui,#info,#board,#cardBtn,#scorecard,#shot,#menuBtn,#menu){displ
 #lPad button{min-height:0;font-size:20px}
 #lUp{grid-area:1/2}#lLeft{grid-area:2/1}#lRight{grid-area:2/3}#lDown{grid-area:3/2}#lSL{grid-area:1/1}#lSR{grid-area:1/3}#lSL,#lSR{font-size:18px;opacity:.85}
 html.lander #view canvas{touch-action:none}
+/* Mondbuggy-Rennen */
+html.buggy #opts{display:none!important}
+html.buggy :is(#ui,#info,#board,#cardBtn,#scorecard,#shot,#menuBtn,#menu){display:none!important}
+html.buggy #view canvas{touch-action:none}
+#buggy{position:fixed;inset:0;z-index:5;pointer-events:none;color:#e9eaee;font-size:15px}
+#buggy button{pointer-events:auto;background:#2b2d34e6;color:#e9eaee;border:1px solid #ffffff30;touch-action:none}
+#bHud{position:absolute;left:12px;top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;background:#000a;padding:8px 12px;border-radius:6px;max-width:calc(100% - 250px)}
+#bHud b{font-variant-numeric:tabular-nums}
+#bSpeed{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font:bold 28px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;background:#000a;padding:6px 14px;border-radius:8px}
+#bMsg{position:absolute;left:50%;top:64px;transform:translateX(-50%);margin:0;background:#000a;padding:6px 12px;border-radius:6px;text-align:center;max-width:calc(100% - 24px)}
+#bMsg:empty{display:none}
+#bBig{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:bold clamp(60px,14vw,140px)/1 system-ui,sans-serif;color:#f2c230;text-shadow:0 4px 18px #000c}
+#bSteer{position:absolute;left:16px;bottom:16px;display:flex;gap:10px}
+#bSteer button{width:84px;height:84px;font-size:30px;border-radius:14px}
+#bPedals{position:absolute;right:16px;bottom:16px;display:flex;gap:10px;align-items:flex-end}
+#bGas{width:96px;height:130px;border-radius:14px!important;background:#2f9e4ae6!important;font-size:19px}
+#bBrake{width:90px;height:90px;border-radius:14px!important;background:#c8402ee6!important;font-size:17px}
+#bSide{position:absolute;right:12px;top:10px;display:grid;gap:6px}
+#bSide button{min-height:36px;font-size:14px;padding:0 12px}
+#bResult{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;background:#14161bf0;border:1px solid #ffffff30;border-radius:10px;padding:18px 20px;width:min(400px,calc(100% - 32px));text-align:center}
+#bResult h2{margin:0 0 8px}#bResult p{margin:4px 0}
+#bResult .row{display:flex;gap:8px;margin-top:12px}#bResult .row button{flex:1;min-height:48px}
 #lThrust{position:absolute;right:16px;bottom:16px;width:120px;height:120px;border-radius:50%!important;background:#e8503a!important;font-size:20px;touch-action:none}
 #lSide{position:absolute;right:12px;top:10px;display:grid;gap:6px}
 #lSide button{min-height:36px;font-size:14px;padding:0 12px}

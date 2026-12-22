@@ -17,6 +17,8 @@ export const S={
  host:false,lobby:false,pad:false,link:null,myId:'',myTurn:false,
  // Spielmodus Mondlandung (lander.js)
  lander:false,
+ // Spielmodus Mondbuggy-Rennen (buggy.js)
+ buggy:false,
  // Stand zum Ball für den nächsten Schlag: -1 links (flacher), 0 Mitte, 1 rechts (höher)
  stance:0,
 };

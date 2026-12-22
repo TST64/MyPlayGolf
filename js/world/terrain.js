@@ -21,6 +21,9 @@ function paintGround(hole,theme){
  const t=new THREE.CanvasTexture(cv);t.anisotropy=ren.capabilities.getMaxAnisotropy();return t;
 }
 
+// Mondbuggy-Rennen (buggy.js): ebnet die Kraterebene dort ein, wo die Rennstrecke liegt. f(x,z,y) liefert die neue Höhe.
+export const plainHook={f:null};
+
 export const GROUND_IMAGE=1; // Kennung für die Editor-Vorschau: diese Fassung kann Bodenbilder malen
 
 export function buildTerrain(hole,theme,rng){
@@ -48,7 +51,7 @@ export function buildTerrain(hole,theme,rng){
    if(!ex&&!ez){q.setY(i,hole.height(x,z)-2);continue}
    let y=-3+Math.sin(x*.004)*Math.cos(z*.003)*14;for(const c of craters){const r=Math.hypot(x-c.x,z-c.z)/c.r;if(r<1)y-=c.r*.15*(1-r*r);else if(r<1.3)y+=c.r*.05*(1-(r-1)/.3)}
    const t=sm(Math.hypot(ex,ez)/250),edge=hole.height(Math.max(cx-hw,Math.min(cx+hw,x)),Math.max(cz-hd,Math.min(cz+hd,z)));
-   q.setY(i,edge*(1-t)+y*t-.3)}
+   const v=edge*(1-t)+y*t-.3;q.setY(i,plainHook.f?plainHook.f(x,z,v):v)}
   plain.computeVertexNormals();
   const m=new THREE.Mesh(plain,new THREE.MeshLambertMaterial({color:theme.colors.rough}));m.receiveShadow=true;scene.add(m);
  }

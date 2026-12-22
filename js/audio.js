@@ -61,6 +61,13 @@ export function spaceSound(thrust,rcs,off=false){
  const fl=off?0:thrust*(.85+.15*Math.random());
  set(layers.rocket.g.gain,fl*.55);set(layers.roar.g.gain,fl*.09);set(layers.roar.f.frequency,700+300*fl);set(layers.hiss.g.gain,off?0:rcs*.08,.03);
 }
+// Mondbuggy: Elektromotor (Summen, steigt mit dem Tempo) und Rumpeln der Räder, nur am Boden; kein Wind.
+export function buggySound(v,gas,off=false,air=false){
+ if(!ac||!layers)return;const t=ac.currentTime,set=(p,x,k=.08)=>p.setTargetAtTime(x,t,k);
+ for(const l of['rumble','whistle','leaves'])set(layers[l].g.gain,0,.15);if(ambience)set(ambience.gain,0,.15);
+ set(layers.roar.g.gain,off?0:.015+.035*gas+Math.min(.03,v*.0015));set(layers.roar.f.frequency,220+v*32);
+ set(layers.rocket.g.gain,off||air?0:Math.min(.22,v*.012));set(layers.hiss.g.gain,0);
+}
 export function windSound(sec){
  if(!ac)return;if(S.pad){if(ac.state==='running')ac.suspend();return}
  const g=gust(sec),v=Math.min(1,wind.v/7),t=ac.currentTime,set=(p,x)=>p.setTargetAtTime(x,t,.25);

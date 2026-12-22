@@ -25,6 +25,7 @@ import {fps,frameDone} from './fps.js';
 import {fly,flyTick,stopFly} from './flyover.js';
 import {ov,overviewTick} from './overview.js';
 import {landerTick} from './lander.js';
+import {buggyTick} from './buggy.js';
 import {boot} from './ui/screens.js';
 import './ui/menu.js';
 import {graphicsTick} from './ui/graphics.js';
@@ -56,11 +57,13 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  requestAnimationFrame(loop);
  const menus=!$('screens').hidden;
  if(S.pad&&!menus){prev=now;if(S.holding)S.charge=S.motion?norm():(1-Math.cos((now-S.t0)/450))/2;bar();return}
- const busy=probe.on||ov.on||fly.on||fps.on||S.lander||fireworksActive()||S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
+ const busy=probe.on||ov.on||fly.on||fps.on||S.lander||S.buggy||fireworksActive()||S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
  if(!busy&&now-prev<IDLE_MS)return;
  const dt=Math.min(.05,(now-prev)/1000);prev=now;
  // Spielmodus Mondlandung: eigene Steuerung, Kamera und Anzeige (lander.js)
  if(S.lander){aimLine.visible=false;landerTick(dt,now/1000);meteorTick(now/1000,cam);ren.render(scene,cam);frameDone(ren,now);return}
+ // Spielmodus Mondbuggy-Rennen (buggy.js)
+ if(S.buggy){aimLine.visible=false;buggyTick(dt,now/1000);meteorTick(now/1000,cam);ren.render(scene,cam);frameDone(ren,now);return}
  // Platzüberflug: eigene Kamera über dem ganzen Platz (overview.js)
  if(ov.on){overviewTick(now,dt);ren.render(scene,cam);frameDone(ren,now);return}
  // Zielen: erst langsam (gut 3° pro Sekunde, kurzes Tippen = Feinkorrektur), nach einer halben Sekunde schneller bis 34°/s

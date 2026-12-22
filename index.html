@@ -97,6 +97,16 @@
  <div id="lSide"><button id="lCam">🎥 Kamera</button><button id="lTiltDev">Neigen mit dem Gerät</button><button id="lQuit">Hauptmenü</button></div>
  <div id="lResult" hidden><h2 id="lTitle"></h2><div id="lLines"></div><div class="row"><button id="lAgain">Nochmal</button><button id="lMenu">Hauptmenü</button></div></div>
 </div>
+<div id="buggy" hidden>
+ <div id="bHud"></div>
+ <div id="bSpeed"></div>
+ <p id="bMsg"></p>
+ <div id="bBig"></div>
+ <div id="bSteer"><button id="bLeft" aria-label="Links lenken">◀</button><button id="bRight" aria-label="Rechts lenken">▶</button></div>
+ <div id="bPedals"><button id="bBrake">Bremse</button><button id="bGas">Gas</button></div>
+ <div id="bSide"><button id="bCam">🎥 Kamera</button><button id="bReset">↺ Zurück auf die Strecke</button><button id="bTilt">Lenken mit dem Gerät</button><button id="bQuit">Hauptmenü</button></div>
+ <div id="bResult" hidden><h2 id="bTitle"></h2><div id="bLines"></div><div class="row"><button id="bAgain">Nochmal</button><button id="bMenu">Hauptmenü</button></div></div>
+</div>
 <div id="screens" hidden>
  <section id="s-start" hidden>
   <h1>Schwungloch</h1>
@@ -106,6 +116,7 @@
   <button id="goSolo" class="card"><b>Allein spielen</b><small>Alles auf diesem Gerät.</small></button>
   <div id="gfx"><span>Grafik</span><div class="btns"></div></div>
   <button id="goLander" class="card moon"><b>Mondlandung</b><small>Spielmodus: Mit dem Golfbag als Rakete aus der Kapsel springen und sanft auf dem Landeplatz aufsetzen.</small></button>
+  <button id="goBuggy" class="card moon"><b>Mondbuggy-Rennen</b><small>Drei Runden gegen die Uhr auf der Rennstrecke neben dem GC Luna 1. Mit Sprungschanzen in geringer Schwerkraft.</small></button>
   <details id="net"><summary>Verbindung</summary><div>
    <p>Die Geräte brauchen kein gemeinsames WLAN, nur Internet. Klappt die Verbindung nicht (oft in Hotel-WLANs),
     hilft ein Handy-Hotspot oder ein eigener Umleitungsserver (TURN), zum Beispiel ein kostenloses Konto bei Metered oder Cloudflare.
