@@ -42,8 +42,9 @@ function build(c){
  group.add(new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:tex})));
  // Umland: eine weite Wiese knapp unter dem tiefsten Punkt, damit der Platz nicht in der Luft hängt
  let lo=Infinity;for(let i=0;i<q.count;i++)lo=Math.min(lo,q.getY(i));
- const land=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:THEME.colors.rough}));
- land.position.set(x0+W/2,lo-.8,z0+D/2);group.add(land);
+ // Küstenplatz: statt der Wiese das Meer auf Meereshöhe
+ const sea=c.data?.meer!=null,land=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:sea?0x2a6d93:THEME.colors.rough}));
+ land.position.set(x0+W/2,sea?c.data.meer:lo-.8,z0+D/2);group.add(land);
  const H=(x,z)=>heightAt(holes,x,z)??c.terrain?.(x,z)??0;
  // Bäume und Büsche: einfache Formen, eine Instanz-Gruppe je Form
  const d=c.data||{},o=new THREE.Object3D(),col=new THREE.Color();

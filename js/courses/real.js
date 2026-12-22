@@ -29,6 +29,10 @@
 //   Plateau      Fläche "plateau": innen eben auf mittlerer Geländehöhe der Fläche + dh (m, -10 … +10),
 //                am Rand über "rand" m (innen) weich ins Gelände übergeblendet
 // Flächenränder werden geglättet (Chaikin), für Untergrund, Höhen und Bild gleichermaßen.
+//
+// Küstenplätze (frei gestaltet, d.meer = Meeresspiegel über der Grundhöhe): Gelände unter dem Meeresspiegel ist Meer
+// (Untergrund 'water', rote Pfähle gedacht: seitlich droppen), der Boden darunter liegt flach 1,2 m unter Wasser.
+// Sandstrand knapp über dem Wasser zählt als Sand. Dazu Wasser bis zum Horizont, Brandung und Möwen (world/sea.js).
 
 const KIND={wasser:'water',morast:'marsh',bunker:'sand',green:'green',abschlag:'tee',hochrough:'deep',fairway:'fairway'};
 // Abstand eines Punkts zur Linie pts (offen)
@@ -148,6 +152,7 @@ function prepareReliefs(list,terrain){
 }
 
 export function buildHoles(d,terrain){
+ const meer=d.meer??null,SEA_FLOOR=1.2,raw0=terrain;
  const shapes=prepareShapes(d.shapes.filter(s=>!RELIEF.includes(s.type)&&!OBJ.includes(s.type))),formen=d.formen||[];
  const houses=d.shapes.filter(s=>s.type==='gebaeude'),decks=d.shapes.filter(s=>s.type==='terrasse');
  // Aus-Flächen (Editor: N): alles darin ist im Aus, an ihrem Rand stehen weiße Pfähle
@@ -180,6 +185,9 @@ export function buildHoles(d,terrain){
   if(n<3)continue;const cx=sx/n,cz=sz/n,ch=sh/n,a=sxx/n-cx*cx,b=sxz/n-cx*cz,c=szz/n-cz*cz,p=sxh/n-cx*ch,q=szh/n-cz*ch,det=a*c-b*b||1;
   let gx=(p*c-q*b)/det,gz=(a*q-b*p)/det;const gl=Math.hypot(gx,gz),k=gl>GREEN_TILT?GREEN_TILT/gl:1;
   s.plane={cx,cz,ch,gx,gz,k}}
+ // Steigung des Geländes (ohne Flächen) und Strand: flach und knapp über dem Wasser
+ const slopeAt=(x,z)=>Math.hypot(raw0(x+1,z)-raw0(x-1,z),raw0(x,z+1)-raw0(x,z-1))/2;
+ const beachy=(x,z)=>slopeAt(x,z)<.35;
  const at=(x,z)=>{let best=null;for(const s of shapes)if(x>=s.bb[0]&&x<=s.bb[1]&&z>=s.bb[2]&&z<=s.bb[3]&&(!best||s.rank<best.rank)&&inside(s.pts,x,z))best=s;return best};
  const bumps=(x,z)=>{let v=0;for(const [fx,fz,r,dh] of formen){const q=Math.hypot(x-fx,z-fz);if(q<r)v+=dh*.5*(1+Math.cos(Math.PI*q/r))}return v};
 
@@ -192,7 +200,7 @@ export function buildHoles(d,terrain){
   const hasGreen=shapes.some(s=>s.type==='green'&&inside(s.pts,pin.x,pin.z));
   const amp=h.wellen??DEFAULTS.wellen,fw=waves(h.nr*1.7+.3,25);
   const ground=(x,z)=>{
-   const t=terrain(x,z),s=at(x,z),u=amp*fw(x,z),b=bumps(x,z);
+   const t=meer==null?terrain(x,z):Math.max(terrain(x,z),meer-SEA_FLOOR),s=at(x,z),u=amp*fw(x,z),b=bumps(x,z);
    if(!s)return t+u+b;
    switch(s.type){
     case'wasser':return Math.min(t+b,s.level-.6);
@@ -212,12 +220,14 @@ export function buildHoles(d,terrain){
   const pz0=ground(pin.x,pin.z),pgx=(ground(pin.x+.5,pin.z)-ground(pin.x-.5,pin.z)),pgz=(ground(pin.x,pin.z+.5)-ground(pin.x,pin.z-.5)),pg=Math.hypot(pgx,pgz),pk=pg>PIN_TILT?PIN_TILT/pg:1;
   const height=(x,z)=>{const h0=ground(x,z),q=Math.hypot(x-pin.x,z-pin.z);if(q>=PIN_EDGE)return h0;
    const w=ease(1-(q-PIN_FLAT)/(PIN_EDGE-PIN_FLAT)),plane=pz0+(pgx*(x-pin.x)+pgz*(z-pin.z))*pk;return h0+(plane-h0)*w};
-  const surface=(x,z)=>{if(lots.length&&inLot(x,z))return'path';const s=at(x,z);if(s&&s.type!=='fairway')return KIND[s.type];if(paths.length&&onPath(x,z))return'path';if(s)return'fairway';return!hasGreen&&Math.hypot(x-pin.x,z-pin.z)<GREEN_R?'green':'rough'};
+  const surface=(x,z)=>{if(lots.length&&inLot(x,z))return'path';const s=at(x,z);if(s&&s.type!=='fairway')return KIND[s.type];if(paths.length&&onPath(x,z))return'path';if(s)return'fairway';
+   if(meer!=null){const t=terrain(x,z);if(t<meer)return'water';if(t<meer+1&&beachy(x,z))return'sand'}return!hasGreen&&Math.hypot(x-pin.x,z-pin.z)<GREEN_R?'green':'rough'};
   // Damenabschlag dieses Lochs: der rote Abschlag nahe beim Abschlag (bis 150 m), weiter Richtung Fahne
   const lady=redTees.filter(t=>Math.hypot(t.x-tee.x,t.z-tee.z)<150&&Math.hypot(t.x-pin.x,t.z-pin.z)<Math.hypot(tee.x-pin.x,tee.z-pin.z)+5).sort((a,b)=>Math.hypot(a.x-tee.x,a.z-tee.z)-Math.hypot(b.x-tee.x,b.z-tee.z))[0]||null;
   // Pfahlfarbe am Wasser: rot, außer eine Wasserfläche hat im Editor pfahl:'gelb'
   const penalty=(x,z)=>{const s=at(x,z);return s&&s.pfahl==='gelb'?'yellow':'red'};
-  const isOut=(x,z)=>Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6||houses.some(s=>inside(s.pts,x,z))||offCourse(x,z)||(pastures.length>0&&inPasture(x,z,true))||(lots.length>0&&inLot(x,z,true));
+  // Rand des Bodennetzes ist Aus, außer dort ist Meer (dann zählt der Ball als im Wasser)
+  const isOut=(x,z)=>(Math.abs(x-g.x)>g.width/2-6||Math.abs(z-g.z)>g.depth/2-6)&&!(meer!=null&&terrain(x,z)<meer)||houses.some(s=>inside(s.pts,x,z))||offCourse(x,z)||(pastures.length>0&&inPasture(x,z,true))||(lots.length>0&&inLot(x,z,true));
   const inG=(x,z,m=0)=>Math.abs(x-g.x)<g.width/2+m&&Math.abs(z-g.z)<g.depth/2+m;
   function decorate(k){
    // Bäume weg vom Abschlag und von der Fahne, sonst wie gemessen bzw. gesetzt
@@ -265,6 +275,7 @@ export function buildHoles(d,terrain){
       k.stake(color,px,height(px,pz),pz,size)}
      next-=L}
    }
+   if(meer!=null)k.sea?.({level:meer,height,raw:terrain,g});
    // Zielpfosten an den Knicken (gibt es in echt nicht, hilft aber beim Zielen)
    for(let j=1;j<path.length-1;j++)k.post(path[j].x,height(path[j].x,path[j].z),path[j].z);
   }
@@ -284,6 +295,7 @@ export function buildHoles(d,terrain){
    // Rough fleckig, damit die Fläche nicht wie lackiert wirkt
    let r=h.nr*977;const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
    for(let i=0;i<g.width*g.depth/90;i++){c.fillStyle=rnd()<.5?'rgba(0,0,0,.05)':'rgba(255,255,200,.04)';c.beginPath();c.arc(x0+rnd()*g.width,z0+rnd()*g.depth,2+rnd()*7,0,7);c.fill()}
+   if(meer!=null)paintCoast(c,x0,z0);
    const dir=Math.atan2(pin.z-tee.z,pin.x-tee.x);
    // Schotterwege: hellgrau-beige mit Körnung, über Rough und Fairway
    const drawPaths=()=>{for(const w of paths){c.save();c.lineCap=c.lineJoin='round';c.beginPath();w.pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));
@@ -307,7 +319,22 @@ export function buildHoles(d,terrain){
    drawLots();
    if(!hasGreen){c.fillStyle=css(col.green);c.beginPath();c.arc(pin.x,pin.z,GREEN_R,0,7);c.fill()}
   }
+  // Küste aufs Bodenbild: Meeresgrund nach Tiefe, Sandstrand, Fels an steilen Hängen (2 m je Bildpunkt, weich vergrößert)
+  function paintCoast(c,x0,z0){
+   const S=2,w=Math.ceil(g.width/S),hh=Math.ceil(g.depth/S),cv=document.createElement('canvas');cv.width=w;cv.height=hh;
+   const cx=cv.getContext('2d'),img=cx.createImageData(w,hh),px=img.data;
+   for(let j=0;j<hh;j++)for(let i=0;i<w;i++){
+    const x=x0+(i+.5)*S,z=z0+(j+.5)*S,t=terrain(x,z),sl=slopeAt(x,z),k=(j*w+i)*4;let col=null,a=255;
+    if(t<meer){const dd=meer-t;col=dd<.7?[190,178,135]:dd<1.6?[95,120,100]:[34,70,78]}
+    else if(t<meer+1.2&&sl<.35)col=[226,210,160];
+    else if(sl>.55){col=[134,126,116];a=Math.round(255*Math.min(1,(sl-.55)/.35))}
+    if(col){px[k]=col[0];px[k+1]=col[1];px[k+2]=col[2];px[k+3]=a}
+   }
+   cx.putImageData(img,0,0);c.save();c.imageSmoothingEnabled=true;c.drawImage(cv,x0,z0,w*S,hh*S);c.restore();
+  }
   const teeArea=shapes.some(s=>s.type==='abschlag'&&inside(s.pts,tee.x,tee.z));
-  return{par:h.par,length:h.length,tee,pin,path,ground:g,height,surface,penalty,isOut,decorate,paint,teeArea,ladyTee:lady};
+  // Steilhang an der Küste (Klippe): dort wird nicht gedroppt
+  const steep=meer==null?null:(x,z)=>slopeAt(x,z)>.7;
+  return{par:h.par,length:h.length,tee,pin,path,ground:g,height,surface,penalty,isOut,steep,decorate,paint,teeArea,ladyTee:lady};
  });
 }

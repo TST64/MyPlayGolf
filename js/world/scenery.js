@@ -8,6 +8,8 @@ import {building,terrace,bridge} from './buildings.js';
 import {makeHorses,resetHorses} from './horses.js';
 import {addPond,resetPonds} from './shark.js';
 import {resetDucks} from './ducks.js';
+import {resetGulls} from './gulls.js';
+import {buildSea} from './sea.js';
 import {Q} from '../quality.js';
 
 export const trees=[],clouds=[],wings=[];
@@ -200,6 +202,8 @@ const kit={
  building(pts,floors,height){building(obstacles,pts,floors,height)},
  terrace(pts,height){terrace(pts,height)},
  bridge(pts,w,arch,height){bridge(obstacles,pts,w,arch,height)},
+ // Meer eines Küstenplatzes (siehe sea.js): {level, height, raw, g}
+ sea(o){buildSea({...o,rough:theme.colors.rough,time:SWAY.uSwayT})},
  // Wasserfläche nach Umriss [[x,z],…] auf Höhe y
  waterArea(pts,y=0){if(!theme.space)addPond({pts,y:y-.05});const g=new THREE.ShapeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1]))));g.rotateX(-Math.PI/2);
   const m=flat(mesh(g,0x2f8fc4,0,y-.05,0));m.material.transparent=true;m.material.opacity=.85;m.material.side=THREE.DoubleSide;return m},
@@ -387,7 +391,7 @@ function space(hole,rng){
 export function buildScenery(hole,th,rng){
  // Reste eines vorher gebauten Lochs vergessen (world/index.js entfernt sie aus der Szene)
  for(const f of fades)if(f.hidden)f.set(false);
- trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();pin.clear();meteor=null;resetHorses();resetPonds();resetDucks();
+ trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();pin.clear();meteor=null;resetHorses();resetPonds();resetDucks();resetGulls();
  obstacles=hole.obstacles;theme=th;
  hole.decorate.call(hole,{...kit,rng,q:Q()});
  teeMarkers(hole);flushBatch();

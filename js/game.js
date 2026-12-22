@@ -107,7 +107,7 @@ function step(dt){
 // Fahne liegt, und bevorzugt einen Drop außerhalb von Bunkern.
 const CLUB_LEN=1.1; // eine Schlägerlänge (Driver, ohne Putter) in Metern
 const wet=(x,z)=>{const s=hole.surface(x,z);return s==='water'||s==='marsh'};
-const dry=(x,z)=>!wet(x,z)&&!hole.isOut(x,z);
+const dry=(x,z)=>!wet(x,z)&&!hole.isOut(x,z)&&!hole.steep?.(x,z); // nicht an einer Klippe droppen
 // Rundherum trocken im Abstand R (der Golfer steht gut 1,5 m neben dem Ball, er soll nicht im Wasser stehen)
 const clear=(q,R)=>{for(let a=0;a<6.283;a+=.524)for(const r of[R,R/2])if(!dry(q.x+Math.cos(a)*r,q.z+Math.sin(a)*r))return false;return true};
 function crossing(pts){

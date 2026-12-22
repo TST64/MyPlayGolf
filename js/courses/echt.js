@@ -29,6 +29,8 @@ export function echterPlatz({id,datei,name,seed=18,description=''}){
   const hg=new Uint16Array(await (await fetch(url(d.hoehen.datei))).arrayBuffer());
   // data und terrain braucht der Platzüberflug (overview.js)
   course.data=d;course.terrain=gridTerrain(hg,d.hoehen);course.holes=buildHoles(d,course.terrain);
+  // Küstenplatz (frei gestaltet, mit Meer): weitere Sicht übers Wasser
+  if(d.meer!=null)course.theme={fog:[170,720],far:1500};
  }
  return course;
 }
