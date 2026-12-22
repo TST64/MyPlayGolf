@@ -26,6 +26,8 @@ import {ov,overviewTick} from './overview.js';
 import {landerTick} from './lander.js';
 import {boot} from './ui/screens.js';
 import './ui/menu.js';
+import {graphicsTick} from './ui/graphics.js';
+import {probe} from './quality.js';
 
 // Ziellinie vor dem Ball
 const aimLine=mesh(new THREE.BoxGeometry(.2,.05,6),0xffffff,0,0,0);aimLine.castShadow=false;
@@ -53,7 +55,7 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  requestAnimationFrame(loop);
  const menus=!$('screens').hidden;
  if(S.pad&&!menus){prev=now;if(S.holding)S.charge=S.motion?norm():(1-Math.cos((now-S.t0)/450))/2;bar();return}
- const busy=ov.on||fly.on||fps.on||S.lander||fireworksActive()||S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
+ const busy=probe.on||ov.on||fly.on||fps.on||S.lander||fireworksActive()||S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
  if(!busy&&now-prev<IDLE_MS)return;
  const dt=Math.min(.05,(now-prev)/1000);prev=now;
  // Spielmodus Mondlandung: eigene Steuerung, Kamera und Anzeige (lander.js)
@@ -105,5 +107,5 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  if(!flyAt)for(const f of fades){const u=Math.max(0,Math.min(1,((f.x-ax)*dx+(f.z-az)*dz)/len)),hide=Math.hypot(f.x-ax-u*dx,f.z-az-u*dz)<f.r+.8;if(hide!==f.hidden)f.set(hide)}
  cam.position.y=Math.max(cam.position.y,hole.height(cam.position.x,cam.position.z)+2.5);
  followSun(flyAt||b);
- ren.render(scene,cam);frameDone(ren,now);
+ ren.render(scene,cam);frameDone(ren,now);graphicsTick(now,true);
 })();

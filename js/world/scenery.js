@@ -8,6 +8,7 @@ import {building,terrace,bridge} from './buildings.js';
 import {makeHorses,resetHorses} from './horses.js';
 import {addPond,resetPonds} from './shark.js';
 import {resetDucks} from './ducks.js';
+import {Q} from '../quality.js';
 
 export const trees=[],clouds=[],wings=[];
 
@@ -17,6 +18,7 @@ export const trees=[],clouds=[],wings=[];
 // wenn sie nicht in der Matrix steckt.
 export const SWAY={uSwayT:{value:0},uSwayW:{value:new THREE.Vector2()}};
 function swaying(mat,a=.6,b=.4,size=1){
+ if(!Q().sway)return mat; // Grafikqualität Niedrig: kein Wind in Bäumen und Gras
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,SWAY);
   s.vertexShader='uniform float uSwayT;\nuniform vec2 uSwayW;\n'+s.vertexShader.replace('#include <project_vertex>',`
@@ -153,7 +155,7 @@ const kit={
   const o=new THREE.Object3D(),c=new THREE.Color();
   const inst=(geo,n)=>{const m=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:0xffffff}),Math.max(1,n));m.count=n;m.castShadow=true;scene.add(m);return m};
   const trunk=new THREE.CylinderGeometry(.2,.32,1,6);trunk.translate(0,.5,0);
-  const crown=new THREE.IcosahedronGeometry(1,1),cone=new THREE.ConeGeometry(1,1,8);cone.translate(0,.5,0);
+  const crown=new THREE.IcosahedronGeometry(1,Q().treeDetail),cone=new THREE.ConeGeometry(1,1,Q().treeDetail?8:5);cone.translate(0,.5,0);
   const dec=list.filter(t=>!t.conifer),con=list.filter(t=>t.conifer);
   const T=inst(trunk,list.length),D=inst(crown,dec.length),C=inst(cone,con.length);
   swaying(D.material,.6,.4);swaying(C.material,.1,.9,.8);
@@ -169,6 +171,18 @@ const kit={
    obstacles.push({x:t.x,z:t.z,r:t.r*.85,y0:t.y+t.h*(t.trunk||.3),y1:t.y+t.h,kind:'tree'});
    if(t.trunk)obstacles.push({x:t.x,z:t.z,r:.32*thick(t)+.1,y0:t.y-1,y1:t.y+t.h*t.trunk,kind:'trunk'}); // dicker Stamm: Ball prallt ab
   }
+ },
+ // Waldkulisse weit außerhalb der Spielfläche (Grafikqualität Niedrig und Mittel): nur Kronen, ganz einfach, ohne Schatten
+ // und ohne Wind; der Ball prallt trotzdem ab.
+ backdrop(list){
+  const o=new THREE.Object3D(),c=new THREE.Color(),dec=list.filter(t=>!t.conifer),con=list.filter(t=>t.conifer);
+  const inst=(g,n)=>{const m=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial({color:0xffffff}),Math.max(1,n));m.count=n;m.castShadow=false;m.receiveShadow=false;scene.add(m);return m};
+  const D=inst(new THREE.IcosahedronGeometry(1,0),dec.length),C=inst(new THREE.ConeGeometry(1,1,5).translate(0,.5,0),con.length);
+  const put=(m,i,x,y,z,sx,sy,col)=>{o.position.set(x,y,z);o.scale.set(sx,sy,sx);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c.setHex(col).multiplyScalar(.85+((x*7.1+z*3.3)%1+1)%1*.25))};
+  dec.forEach((t,i)=>put(D,i,t.x,t.y+t.h*.55,t.z,t.r,t.h*.5,0x3f7a36));
+  con.forEach((t,i)=>put(C,i,t.x,t.y,t.z,t.r*.75,t.h,0x2c5f34));
+  for(const m of[D,C]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere()}
+  for(const t of list)obstacles.push({x:t.x,z:t.z,r:t.r*.85,y0:t.y,y1:t.y+t.h,kind:'tree'});
  },
  // Büsche und Hecken: dichtes Laub vom Boden bis oben, der Ball kommt nicht hindurch. b = {x,y,z,h,d}
  // (Höhe und Durchmesser in m; Hecken sind eng gesetzte Büsche entlang einer Linie).
@@ -375,7 +389,7 @@ export function buildScenery(hole,th,rng){
  for(const f of fades)if(f.hidden)f.set(false);
  trees.length=clouds.length=wings.length=fades.length=0;bird.clear();flag.clear();pin.clear();meteor=null;resetHorses();resetPonds();resetDucks();
  obstacles=hole.obstacles;theme=th;
- hole.decorate.call(hole,{...kit,rng});
+ hole.decorate.call(hole,{...kit,rng,q:Q()});
  teeMarkers(hole);flushBatch();
 
  const {x:gx,z:gz,depth}=hole.ground;

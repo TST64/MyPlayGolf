@@ -40,12 +40,15 @@
    (Bildschirm bzw. beim Alleinspielen).</p>
  </details>
  <details id="setupView"><summary>Einstellungen: Anzeige</summary>
+  <label>Grafikqualität <select id="setGfx"></select></label>
+  <p class="sub" id="gfxNote">Niedrig: ohne Schatten, wenig Gras, einfache Bäume, Wald weit draußen nur als Kulisse. Mittel: dazwischen. Hoch: alles.</p>
   <label><span><input id="setFly" type="checkbox"> Überflug zu Beginn jeder Bahn</span></label>
   <label><span><input id="setFps" type="checkbox"> Bildrate anzeigen</span></label>
   <p class="sub">Unten in der Mitte des Bilds: Bilder pro Sekunde, Zeit je Bild (in Klammern das langsamste der letzten Sekunde), Dreiecke und
    Zeichenaufrufe. Grün ab 50, gelb ab 28 Bildern. Solange die Anzeige an ist, zeichnet das Spiel immer mit voller Rate.</p>
  </details>
 </div></div></div>
+<div id="qPrompt" hidden><p id="qText"></p><div class="row"><button id="qYes">Ja, umstellen</button><button id="qNo">Nein, so lassen</button></div></div>
 <div id="ov" hidden><div id="ovInfo"></div><div class="ovBar"><button id="ovTour">⏸ Anhalten</button><button id="ovFree">Frei fliegen</button><button id="ovEnd">✕ Beenden</button></div></div>
 <div id="ui">
 <div id="me"></div>
@@ -100,6 +103,7 @@
   <button id="goHost" class="card"><b>Ich bin der Bildschirm</b><small>Tablet, Laptop oder Fernseher zeigt den Platz. Die Spieler schlagen mit ihren Handys.</small></button>
   <button id="goJoin" class="card"><b>Ich bin Spieler</b><small>Mit dem Handy bei einem Bildschirm mitspielen.</small></button>
   <button id="goSolo" class="card"><b>Allein spielen</b><small>Alles auf diesem Gerät.</small></button>
+  <div id="gfx"><span>Grafik</span><div class="btns"></div></div>
   <button id="goLander" class="card moon"><b>Mondlandung</b><small>Spielmodus: Mit dem Golfbag als Rakete aus der Kapsel springen und sanft auf dem Landeplatz aufsetzen.</small></button>
   <details id="net"><summary>Verbindung</summary><div>
    <p>Die Geräte brauchen kein gemeinsames WLAN, nur Internet. Klappt die Verbindung nicht (oft in Hotel-WLANs),

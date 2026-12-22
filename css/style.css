@@ -220,3 +220,14 @@ html.overview #view{display:block!important}
 #partHoles .hole{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:8px;min-height:0}
 #partHoles .hole b{font-size:18px}
 #partHoles .hole small{font-size:11px;opacity:.8}
+
+/* Grafikqualität (js/ui/graphics.js) */
+#gfx{display:flex;align-items:center;gap:10px;margin:6px 0}
+#gfx>span{font-weight:600;min-width:52px}
+#gfx .btns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;flex:1}
+#gfx .btns button{display:flex;flex-direction:column;align-items:center;padding:6px 4px;min-height:0;border-radius:8px;opacity:.75}
+#gfx .btns button.on{opacity:1;outline:3px solid #e8503a}
+#gfx .btns small{font-size:11px;font-weight:normal;min-height:13px}
+#qPrompt{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:25;background:#f4f8f2;color:#173a22;padding:16px 18px;border-radius:10px;box-shadow:0 10px 30px #0006;width:min(420px,90vw)}
+#qPrompt[hidden]{display:none}
+#qPrompt .row{display:flex;gap:8px;justify-content:flex-end}

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import {scene,ren} from '../scene.js';
 import {TEE_HALF} from '../courses/index.js';
+import {Q} from '../quality.js';
 
 const MAX_QUADS=100000; // Obergrenze für die Netzfeinheit (theme.quads). Das Bodenbild trägt die Flächenränder,
                         // darum reicht ein gröberes Netz; das spart Rechenzeit und Strom.
@@ -10,7 +11,7 @@ const MAX_QUADS=100000; // Obergrenze für die Netzfeinheit (theme.quads). Das B
 // Bodenbild (glatte Flächenränder): Leinwand über das ganze Bodennetz, Norden oben.
 // Bis 8 Pixel je Meter, höchstens etwa 6 Millionen Pixel (Speicher auf Handy und Fernseher) und 4096 je Seite.
 function paintGround(hole,theme){
- const {x:cx,z:cz,width,depth}=hole.ground,ppm=Math.min(8,Math.sqrt(6e6/(width*depth)),4096/Math.max(width,depth));
+ const {x:cx,z:cz,width,depth}=hole.ground,ppm=Math.min(Q().ppm,Math.sqrt(6e6/(width*depth)),4096/Math.max(width,depth));
  const cv=document.createElement('canvas');cv.width=Math.round(width*ppm);cv.height=Math.round(depth*ppm);
  const c=cv.getContext('2d');c.setTransform(ppm,0,0,ppm,-(cx-width/2)*ppm,-(cz-depth/2)*ppm);
  hole.paint(c,theme.colors);
@@ -23,7 +24,7 @@ function paintGround(hole,theme){
 export const GROUND_IMAGE=1; // Kennung für die Editor-Vorschau: diese Fassung kann Bodenbilder malen
 
 export function buildTerrain(hole,theme,rng){
- const {x:cx,z:cz,width,depth}=hole.ground,res=Math.min(1.3,Math.sqrt((theme.quads??MAX_QUADS)/(width*depth)));
+ const {x:cx,z:cz,width,depth}=hole.ground,res=Math.min(1.3,Math.sqrt(Math.min(theme.quads??MAX_QUADS,Q().quads)/(width*depth)));
  let geo=new THREE.PlaneGeometry(width,depth,Math.round(width*res),Math.round(depth*res));geo.rotateX(-Math.PI/2);geo.translate(cx,0,cz);
  {const q=geo.attributes.position;for(let i=0;i<q.count;i++)q.setY(i,hole.height(q.getX(i),q.getZ(i)))}
  geo=geo.toNonIndexed();

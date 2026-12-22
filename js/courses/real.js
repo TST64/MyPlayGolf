@@ -221,9 +221,16 @@ export function buildHoles(d,terrain){
   const inG=(x,z,m=0)=>Math.abs(x-g.x)<g.width/2+m&&Math.abs(z-g.z)<g.depth/2+m;
   function decorate(k){
    // Bäume weg vom Abschlag und von der Fahne, sonst wie gemessen bzw. gesetzt
-   k.forest(d.trees.filter(([x,z])=>inG(x,z)&&Math.hypot(x-tee.x,z-tee.z)>6&&Math.hypot(x-pin.x,z-pin.z)>8)
-    .map(([x,z,h,r,c,trunk])=>({x,y:height(x,z),z,h,r,conifer:!!c,trunk})));
-   k.bushes((d.bushes||[]).filter(([x,z])=>inG(x,z)).map(([x,z,h,dd])=>({x,y:height(x,z),z,h,d:dd})));
+   // Grafikqualität (k.q, siehe quality.js): Bäume und Büsche nur bis veg Meter außerhalb der Spielfläche normal,
+   // weiter draußen einfache Waldkulisse (Bäume) bzw. weggelassen (Büsche). Ohne Spielfläche zählt der Abstand zur
+   // Bahnlinie (45 m gelten dann als Spielfläche).
+   const q=k.q||{},veg=q.veg??Infinity,line=path.map(p=>[p.x,p.z]);
+   const play=(x,z)=>veg===Infinity||(inner.length?inner.some(o=>inside(o.pts,x,z)||edgeDist(o.pts,x,z)<veg):lineDist(line,x,z)<45+veg);
+   const tr=d.trees.filter(([x,z])=>inG(x,z)&&Math.hypot(x-tee.x,z-tee.z)>6&&Math.hypot(x-pin.x,z-pin.z)>8)
+    .map(([x,z,h,r,c,trunk])=>({x,y:height(x,z),z,h,r,conifer:!!c,trunk}));
+   k.forest(tr.filter(t=>play(t.x,t.z)));
+   const far=tr.filter(t=>!play(t.x,t.z));if(far.length)(k.backdrop||k.forest)(far);
+   k.bushes((d.bushes||[]).filter(([x,z])=>inG(x,z)&&play(x,z)).map(([x,z,h,dd])=>({x,y:height(x,z),z,h,d:dd})));
    const near=p=>p.some(([x,z])=>inG(x,z,40));
    for(const s of houses)if(near(s.pts))k.building(s.pts,s.geschosse??1,height);
    for(const s of decks)if(near(s.pts))k.terrace(s.pts,height);
@@ -231,7 +238,7 @@ export function buildHoles(d,terrain){
    for(const f of d.fences||[])if(near(f.pts)){const fh=f.h??1.6;if(fh>2)k.netFence(f.pts,fh,height);else k.woodFence(f.pts,fh,height,false)} // über 2 m: Netz
    // Hohes Rough: Grasbüschel, etwa drei je m² (höchstens 12000 je Loch), dazwischen Stauden
    const tufts=[];for(const s of shapes)if(s.type==='hochrough'&&inG((s.bb[0]+s.bb[1])/2,(s.bb[2]+s.bb[3])/2,60)){
-    const n=Math.min(12000-tufts.length,Math.round((s.bb[1]-s.bb[0])*(s.bb[3]-s.bb[2])*3));
+    const n=Math.min(12000-tufts.length,Math.round((s.bb[1]-s.bb[0])*(s.bb[3]-s.bb[2])*3*(q.grass??1)));
     for(let i=0;i<n;i++){const x=s.bb[0]+Math.random()*(s.bb[1]-s.bb[0]),z=s.bb[2]+Math.random()*(s.bb[3]-s.bb[2]);if(inside(s.pts,x,z)&&inG(x,z))tufts.push({x,y:height(x,z),z,h:s.hoehe??DEFAULTS.gras})}}
    if(tufts.length)k.grass(tufts);
    for(const s of pastures)if(near(s.pts)){if((s.zaun??1.5)>0)k.woodFence(s.pts,s.zaun??1.5,height,true);k.horses(s.pts,s.pferde??3,height)}
