@@ -91,7 +91,7 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  for(const c of clouds){c.position.x=wrap(c.position.x+wind.x*dt*.4,gx,170);c.position.z=wrap(c.position.z+wind.z*dt*.4,gz,gd/2+40)}
  if(!S.flying)info();else trace(b);
  // Vogel fliegt alle 23 s vorbei
- const bt=sec%23;bird.visible=bt<9;bird.position.set(b.x-90+bt*20,18+Math.sin(sec*.7)*3,b.z-55);
+ const bt=sec%23;bird.visible=bt<9;bird.position.set(b.x-90+bt*20,b.y+18+Math.sin(sec*.7)*3,b.z-55); // über dem Ball, nicht über Meereshöhe
  wings.forEach((w,i)=>w.rotation.x=(i?1:-1)*Math.sin(sec*11)*.6);
  updateGolfer(now,sec,b);
  updateDeer(sec,dt,b,S.aim,S.flying?b:null);

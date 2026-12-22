@@ -396,11 +396,14 @@ export function buildScenery(hole,th,rng){
  hole.decorate.call(hole,{...kit,rng,q:Q()});
  teeMarkers(hole);flushBatch();
 
- const {x:gx,z:gz,depth}=hole.ground;
+ const {x:gx,z:gz,width,depth}=hole.ground;
  if(th.space)space(hole,rng);
  else{
+  // Wolken über dem höchsten Punkt des Lochs (auf Klippen oder Hügeln sonst auf Bodenhöhe)
+  let top=-Infinity;for(let i=0;i<=16;i++)for(let k=0;k<=16;k++)top=Math.max(top,hole.height(gx+(i/16-.5)*width,gz+(k/16-.5)*depth));
+  if(!isFinite(top))top=0;
   for(let i=0;i<12;i++){
-   const g=new THREE.Group();g.position.set(gx+rng()*300-150,42+rng()*25,gz-rng()*depth*.6);scene.add(g);clouds.push(g);
+   const g=new THREE.Group();g.position.set(gx+rng()*300-150,Math.max(0,top)+42+rng()*25,gz-rng()*depth*.6);scene.add(g);clouds.push(g);
    // neun abgeflachte Kugeln, zu einer Form zusammengefasst (ein Zeichenaufruf je Wolke)
    const parts=[];for(let k=0;k<9;k++){const r=2.5+rng()*3.5*(1-Math.abs(k-4)/6);parts.push([new THREE.IcosahedronGeometry(r,2),new THREE.Matrix4().compose(new THREE.Vector3((k-4)*2.6+rng()*2,r*.35,rng()*5-2.5),new THREE.Quaternion(),new THREE.Vector3(1,.65,1))])}
    const m=flat(mesh(merged(parts),0xffffff,0,0,0));m.material.emissive.setHex(0x555f66);scene.remove(m);g.add(m);
