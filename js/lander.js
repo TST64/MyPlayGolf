@@ -1,5 +1,6 @@
 // Spielmodus „Mondlandung“ (Lunar Lander): Der Astronaut springt aus der Raumkapsel, das Golfbag auf dem Rücken
-// wird zur Rakete. Mit Neigen und Schub soll er sanft auf dem Landeplatz am Grün von Loch 1 der Mondbasis aufsetzen.
+// wird zur Rakete. Mit Neigen und Schub soll er sanft auf dem Landeplatz des Golfclubs GC Luna 1 aufsetzen (an der Stelle
+// des Grüns von Loch 1 der Mondbasis, siehe world/lunabase.js). Wer gegen eine Station fliegt, macht eine Bruchlandung.
 //
 // Physik: Mondschwerkraft 1,62 m/s², Schub bis 6 m/s² entlang der Körperachse (gut das 3,7-Fache der Mondschwere: senkrecht bremst er mit 4,4 m/s²), begrenzter Treibstoff.
 // Gültige Landung: Sinken unter 2 m/s, seitlich unter 1,5 m/s, höchstens 12° Neigung. Sonst purzelt er in den Staub.
@@ -21,6 +22,9 @@ import {hole} from './courses/index.js';
 import {buildWorld} from './world/index.js';
 import {show} from './ui/screens.js';
 import {spaceSound} from './audio.js';
+import {buildLunaBase} from './world/lunabase.js';
+import {pin as flagPin} from './world/scenery.js';
+let base=null;const gnd=(x,z)=>base?base.ground(x,z):hole.height(x,z);
 
 const G=1.62,THRUST=6,FUEL=100,BURN=3.6,MAX_TILT=.6; // MAX_TILT in rad (gut 34°)
 const SAFE={vy:2,vh:1.5,tilt:12},RCS_BURN=.5; // Steuerdüsen: Treibstoff je Sekunde bei vollem Stoß (%)
@@ -127,12 +131,14 @@ export function startLander(){
  st.vel.set(fx*(4+Math.random()*3),0,fz*(4+Math.random()*3));
  st.tilt={f:0,r:0};st.want={f:0,r:0};st.turn=0;st.wantTurn=0;st.rcs=0;st.thrust=0;st.fuel=FUEL;st.t=0;st.phase='jump';st.spin=null;st.result=null;st.empty=false;
  pod.position.set(st.pos.x-fx*4,st.pos.y+.5,st.pos.z-fz*4);pod.rotation.set(Math.PI/2,st.heading,0);pod.visible=true;
- pad.position.set(pin.x,hole.height(pin.x,pin.z)+.06,pin.z);pad.visible=true;
+ // GC Luna 1 rund um das Ziel (einmal je Seitenaufruf gebaut), Fahne des Golflochs weg
+ base??=buildLunaBase(pin,hole.height);if(!base.group.parent)scene.add(base.group);flagPin.visible=false;
+ pad.position.set(pin.x,base.deckY+.06,pin.z);pad.visible=true;
  astro.visible=blob.visible=true;golfer.visible=false;
  an.landT=-1;an.lf=an.lfv=an.lr=an.lrv=an.bob=an.bobv=0;an.vf=0;an.vr=0;an.thr=0;pose0();
  camSt.shot='';camSt.fov0??=cam.fov;camSt.pos.set(st.pos.x-fx*14,st.pos.y+6,st.pos.z-fz*14);camSt.look.copy(st.pos);setCam(camMode,false);
  camSt.uy=0;camSt.up=0;camSt.zoom=1;
- msg(matchMedia('(pointer:fine)').matches?'Absprung! W/S kippen, A/D drehen, Q/E seitlich, Leertaste Schub. Maus ziehen dreht die Kamera. Ziel: der gelbe Ring.':'Absprung! ▲▼ kippen, ↺↻ drehen, ⇠⇢ seitlich, Schub bremst. Wischen dreht die Kamera. Ziel: der gelbe Ring.',8);
+ msg(matchMedia('(pointer:fine)').matches?'Willkommen beim GC Luna 1! W/S kippen, A/D drehen, Q/E seitlich, Leertaste Schub. Maus ziehen dreht die Kamera. Ziel: der gelbe Ring.':'Willkommen beim GC Luna 1! ▲▼ kippen, ↺↻ drehen, ⇠⇢ seitlich, Schub bremst. Wischen dreht die Kamera. Ziel: der gelbe Ring.',8);
 }
 export function stopLander(){
  st.on=false;S.lander=false;document.documentElement.classList.remove('lander');$('lander').hidden=true;
@@ -177,7 +183,8 @@ export function landerTick(dt,sec){
  st.t+=dt;
  if(msgUntil&&sec>msgUntil){msgUntil=0;$('lMsg').textContent=''}
  const F=new THREE.Vector3(Math.sin(st.heading),0,-Math.cos(st.heading)),Rt=new THREE.Vector3(Math.cos(st.heading),0,Math.sin(st.heading));
- const ground=hole.height(st.pos.x,st.pos.z),alt=st.pos.y-ground;
+ const ground=gnd(st.pos.x,st.pos.z),alt=st.pos.y-ground;
+ base?.tick(sec);
  if(st.phase==='jump'||st.phase==='fly'){
   if(st.phase==='jump'&&st.t>1.2){st.phase='fly'}
   const burn=input()&&st.fuel>0&&st.phase==='fly';
@@ -193,12 +200,13 @@ export function landerTick(dt,sec){
   st.vel.addScaledVector(dir,THRUST*st.thrust*dt);st.vel.y-=G*dt;
   st.fuel=Math.max(0,st.fuel-BURN*st.thrust*dt);
   st.pos.addScaledVector(st.vel,dt);
-  const g2=hole.height(st.pos.x,st.pos.z);
-  if(st.pos.y<=g2){st.pos.y=g2;touchdown()}
+  const g2=gnd(st.pos.x,st.pos.z);
+  const bump=base?.hit(st.pos.x,st.pos.y,st.pos.z);
+  if(bump)crashInto(bump);else if(st.pos.y<=g2){st.pos.y=g2;touchdown()}
   if(st.fuel<=0&&st.phase==='fly'&&!st.empty){st.empty=true;msg('Treibstoff leer!',4)}
  }else if(st.phase==='crash'){
   // purzeln und im Staub liegen bleiben
-  st.vel.y-=G*dt;st.pos.addScaledVector(st.vel,dt);const g2=hole.height(st.pos.x,st.pos.z);
+  st.vel.y-=G*dt;st.pos.addScaledVector(st.vel,dt);const g2=gnd(st.pos.x,st.pos.z);
   if(st.pos.y<g2){st.pos.y=g2;st.vel.y=Math.abs(st.vel.y)*.35;st.vel.x*=.6;st.vel.z*=.6;st.spin.multiplyScalar(.6)}
   astro.rotation.x+=st.spin.x*dt;astro.rotation.z+=st.spin.z*dt;
   st.thrust=0;
@@ -214,7 +222,7 @@ export function landerTick(dt,sec){
  // Flamme flackert mit dem Schub
  const fl=st.thrust*(.85+.3*Math.sin(sec*55)+.15*Math.sin(sec*31));flame.scale.set(.6+fl*.6,Math.max(.01,fl*1.4),.6+fl*.6);flame.visible=core.visible=st.thrust>.02;core.scale.set(1,Math.max(.01,fl),1);
  // Schatten und Staub unter dem Astronauten
- const gy=hole.height(st.pos.x,st.pos.z),a2=st.pos.y-gy;
+ const gy=gnd(st.pos.x,st.pos.z),a2=st.pos.y-gy;
  blob.position.set(st.pos.x,gy+.05,st.pos.z);blob.scale.setScalar(.6+Math.min(3,a2*.03));blob.material.opacity=Math.max(.1,.55-a2*.004);
  dust.position.set(st.pos.x,gy+.08,st.pos.z);dust.material.opacity=a2<12?st.thrust*(1-a2/12)*.5:0;dust.scale.setScalar(1+Math.sin(sec*9)*.1+(12-Math.min(12,a2))*.12);
  camera(dt,sec,F,Rt,gy,a2);
@@ -281,7 +289,7 @@ const tmp=new THREE.Vector3(),tmp2=new THREE.Vector3(),UP=new THREE.Vector3(0,1,
 function camera(dt,sec,F,Rt,gy,alt){
  let shot=camMode==='auto'?autoShot(alt):camMode;
  if(st.phase==='landed'&&camMode!=='auto'&&shot==='helm')shot='orbit';
- const pos=st.pos,fn=st.tilt.f/MAX_TILT,rn=st.tilt.r/MAX_TILT,speed=st.vel.length(),pin=hole.pin,py=hole.height(pin.x,pin.z);
+ const pos=st.pos,fn=st.tilt.f/MAX_TILT,rn=st.tilt.r/MAX_TILT,speed=st.vel.length(),pin=hole.pin,py=gnd(pin.x,pin.z);
  const want=new THREE.Vector3(),look=new THREE.Vector3();let roll=0,fov=58,k=1-Math.pow(.93,dt*60);
  if(shot==='verfolger'){
   // schwingt beim Vorkippen seitlich und tiefer nach vorn, legt sich beim seitlichen Neigen in die Kurve
@@ -340,6 +348,12 @@ function hud(alt,gy){
  $('lFuel').style.width=st.fuel+'%';$('lFuel').classList.toggle('low',st.fuel<20);
 }
 
+// gegen eine Station geflogen: abprallen und purzeln
+function crashInto(what){
+ st.phase='crash';st.spin=new THREE.Vector3((Math.random()-.5)*8,0,3+Math.random()*4);st.vel.multiplyScalar(-.35);st.thrust=0;
+ msg(`Rums! Gegen ${what} geflogen.`,3);
+ setTimeout(()=>result('Bruchlandung',[`Der Astronaut ist gegen ${what} geflogen und purzelt in den Staub.`,'Die Bauten des GC Luna 1 sind Hindernisse: drumherum fliegen und mitten auf dem Landeplatz aufsetzen.']),1800);
+}
 function touchdown(){
  const vy=-st.vel.y,vh=Math.hypot(st.vel.x,st.vel.z),tilt=Math.hypot(st.tilt.f,st.tilt.r)*180/Math.PI,dist=Math.hypot(st.pos.x-hole.pin.x,st.pos.z-hole.pin.z);
  const soft=vy<=SAFE.vy&&vh<=SAFE.vh&&tilt<=SAFE.tilt;
