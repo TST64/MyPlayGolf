@@ -236,7 +236,11 @@ const blank=()=>({format:'schwungloch-platz-1',name:BREMER?'Bremer Schweiz':meta
 // waelle = [{pts,h,w}] Erdwälle, zaeune = [{pts,h}] Holzzäune, wege = [{pts,w}] Schotterwege;
 // Pferdeweiden sind Flächen 'weide' {pferde,zaun,aus}, Abschläge können farbe 'weiss'|'gelb'|'rot' haben
 const norm=c=>{for(const h of c.holes){h.baeume??=[];h.weg??=[];h.formen??=[];h.buesche??=[];h.hecken??=[];h.bruecken??=[];h.waelle??=[];h.zaeune??=[];h.wege??=[]}return c};
-let course=norm((()=>{try{const c=JSON.parse(localStorage[KEY]);if(c?.holes?.length===18)return c}catch(e){}return blank()})());
+// Gehört eine Platzdatei zu diesem Platz? (Koordinatensystem: frei gestaltet oder UTM; sonst landen z. B. die Bahnen
+// eines Küstenplatzes auf dem Luftbild der Bremer Schweiz)
+const sameCrs=c=>!c.crs||!meta.crs||c.crs===meta.crs;
+let stored=false;
+let course=norm((()=>{try{const c=JSON.parse(localStorage[KEY]);if(c?.holes?.length===18&&sameCrs(c)){stored=true;return c}}catch(e){}return blank()})());
 let cur=0,mode='select',draft=[],sel=null,undoStack=[],dirty=false;
 const H=()=>course.holes[cur];
 const snapshot=()=>{undoStack.push(JSON.stringify(course));if(undoStack.length>200)undoStack.shift()};
@@ -851,7 +855,9 @@ async function save(as=false){
  dirty=false;toast(`Als Download gespeichert: ${PLATZ}-bahnen.json`);
 }
 function load(text,name){
- try{const c=JSON.parse(text);if(c?.holes?.length!==18)throw new Error();snapshot();course=norm(c);sel=null;draft=[];changed();fitHole();dirty=false;toast(`Geöffnet: ${name}`);return true}
+ try{const c=JSON.parse(text);if(c?.holes?.length!==18)throw new Error();
+  if(!sameCrs(c)){toast(`${name} gehört zu einem anderen Platz${c.name?` („${c.name}“)`:''}. Bitte oben erst den passenden Platz wählen.`,true);return false}
+  snapshot();course=norm(c);sel=null;draft=[];changed();fitHole();dirty=false;toast(`Geöffnet: ${name}`);return true}
  catch(e){toast('Die Datei ist keine Platzdatei dieses Editors.',true);return false}
 }
 $('save').onclick=()=>save();$('saveAs').onclick=()=>save(true);
@@ -872,6 +878,7 @@ function base64(u8){let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromChar
 $('pubClose').onclick=()=>{if(!publishing)$('pub').hidden=true};
 $('pubGo').onclick=async()=>{
  if(publishing)return;
+ if(!sameCrs(course))return $('pubLog').textContent='Die Bahnen gehören zu einem anderen Platz (anderes Koordinatensystem). Bitte oben den passenden Platz wählen und dort veröffentlichen.';
  if(serverOk===false)return $('pubLog').textContent='Der laufende Server ist veraltet oder kein Editor-Server (z. B. noch vom letzten Mal geöffnet). Bitte das schwarze Server-Fenster schließen, Platz-Editor.cmd per Doppelklick neu starten und diese Seite neu laden. Deine Bahnen bleiben dabei im Browser erhalten.';
  if(location.protocol==='file:')return $('pubLog').textContent='Der Editor ist als Datei geöffnet. Bitte den Editor mit einem Doppelklick auf „Platz-Editor.cmd“ im Projektordner starten.';
  publishing=true;$('pubGo').disabled=$('pubClose').disabled=true;
@@ -932,8 +939,8 @@ if(H().path.length)fitHole();else{view.s=BREMER?Math.min(W/1750,Hh/1350):Math.mi
 $('pos').textContent='Bereit. Loch wählen, Werkzeug wählen, auf dem Luftbild klicken.';
 // Noch nichts in diesem Browser gesichert: die Platzdatei im Platzordner laden, falls es eine gibt
 // (z. B. ein mitgelieferter Entwurf oder der letzte veröffentlichte Stand auf einem anderen Rechner)
-if((()=>{try{return !localStorage[KEY]}catch(e){return false}})())
+if(!stored)
  fetch(`../geodaten/${PLATZ}/${PLATZ}-bahnen.json`).then(r=>r.ok?r.json():null).then(c=>{
-  if(c?.holes?.length!==18||localStorage[KEY])return;course=norm(c);sel=null;changed();fitHole();dirty=false;toast(`Geladen: ${PLATZ}-bahnen.json`)}).catch(()=>{});
+  if(c?.holes?.length!==18||!sameCrs(c)||dirty)return;course=norm(c);sel=null;changed();fitHole();dirty=false;toast(`Geladen: ${PLATZ}-bahnen.json`)}).catch(()=>{});
 </script>
 </body></html>
