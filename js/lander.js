@@ -3,7 +3,8 @@
 // des Grüns von Loch 1 der Mondbasis, siehe world/lunabase.js). Wer gegen eine Station fliegt, macht eine Bruchlandung.
 //
 // Physik: Mondschwerkraft 1,62 m/s², Schub bis 6 m/s² entlang der Körperachse (gut das 3,7-Fache der Mondschwere: senkrecht bremst er mit 4,4 m/s²), begrenzter Treibstoff.
-// Gültige Landung: Sinken unter 2 m/s, seitlich unter 1,5 m/s, höchstens 12° Neigung. Sonst purzelt er in den Staub.
+// Gültige Landung: Sinken bis 3 m/s, seitlich bis 2,5 m/s, höchstens 22° Neigung. Sonst purzelt er in den Staub.
+// Nach der Landung geht er in den Telemark (wie ein Skispringer) und winkt dann.
 // Wertung: Nähe zum Ziel, übriger Treibstoff, Weichheit. Bestwert bleibt auf dem Gerät (localStorage golfLander).
 //
 // Steuerung: W/S bzw. Pfeil hoch/runter kippen nach vorn/hinten, A/D bzw. Pfeil links/rechts drehen um die Hochachse,
@@ -27,7 +28,7 @@ import {pin as flagPin} from './world/scenery.js';
 let base=null;const gnd=(x,z)=>base?base.ground(x,z):hole.height(x,z);
 
 const G=1.62,THRUST=6,FUEL=100,BURN=3.6,MAX_TILT=.6; // MAX_TILT in rad (gut 34°)
-const SAFE={vy:2,vh:1.5,tilt:12},RCS_BURN=.5; // Steuerdüsen: Treibstoff je Sekunde bei vollem Stoß (%)
+const SAFE={vy:3,vh:2.5,tilt:22},RCS_BURN=.5; // Steuerdüsen: Treibstoff je Sekunde bei vollem Stoß (%)
 const TURN=1.1; // Drehen um die Hochachse, rad/s
 
 // ---------- Astronaut mit Golfbag-Rakete ----------
@@ -247,17 +248,22 @@ function animate(dt,sec,F,Rt){
  [an.bob,an.bobv]=spring(an.bob,an.bobv,-.04*st.thrust,60,7,dt);
  // Landung: kurz tief in die Knie, dann wieder hoch
  if(landed&&an.landT<0)an.landT=st.t;
- const lt=an.landT<0?0:st.t-an.landT,crouch=landed?Math.min(1,lt*10)*Math.exp(-lt*2.6):0;
- body.position.y=an.bob-.78*(1-Math.cos(.9*crouch));
+ // Landung: Telemark wie beim Skispringen (linkes Bein vor, rechtes Knie tief nach hinten, Arme seitlich ausgebreitet),
+ // dazu ein kurzes Einfedern beim Aufsetzen
+ const lt=an.landT<0?0:st.t-an.landT,tm=landed?(t=>t*t*(3-2*t))(Math.min(1,lt*3.5)):0,dip=landed?Math.min(1,lt*20)*Math.exp(-lt*6)*.12:0;
+ const TM={1:{hip:-.9,kn:1.3},[-1]:{hip:.2,kn:1.1}};
+ body.position.y=an.bob-.2*tm-dip;
  for(const l of legs){
   const pad=flying?Math.sin(sec*1.8+l.side*1.3)*.12*(1-st.thrust*.6):0;
-  l.hip.rotation.z=an.lf+pad-crouch*.9;l.hip.rotation.x=an.lr+l.side*.06;
-  l.kn.rotation.z=(flying?.28+.22*st.thrust-pad*.8:crash?.5:.05)+crouch*1.8;
+  const hz=an.lf+pad,kz=flying?.28+.22*st.thrust-pad*.8:crash?.5:.05;
+  l.hip.rotation.z=hz+(TM[l.side].hip-hz)*tm;l.hip.rotation.x=an.lr+l.side*.06*(1-tm);
+  l.kn.rotation.z=kz+(TM[l.side].kn-kz)*tm;
  }
  // Arme: Hände an den Griffen; beim Purzeln rudern sie, nach der Landung winkt die rechte Hand
  for(const a of arms){
   if(crash){a.sh.rotation.set(-a.side*(.4+.9*Math.abs(Math.sin(sec*8+a.side))),0,-.4+Math.sin(sec*11+a.side*2)*1.3);a.el.rotation.set(0,0,-.4-.6*Math.abs(Math.sin(sec*9)))}
-  else if(landed&&a.side<0&&lt>1){a.sh.rotation.set(2.5,0,-.25);a.el.rotation.set(Math.sin(lt*7)*.5,0,-.35)} // seitlich hoch, winken
+  else if(landed&&a.side<0&&lt>1.8){a.sh.rotation.set(2.5,0,-.25);a.el.rotation.set(Math.sin(lt*7)*.5,0,-.35)} // seitlich hoch, winken
+  else if(landed){a.sh.rotation.set(-a.side*1.25*tm-a.side*.32*(1-tm),0,-.42+.15*tm);a.el.rotation.set(0,0,-1.05+.85*tm)} // Telemark: Arme ausgebreitet
   else{a.sh.rotation.set(-a.side*.32,0,-.42+Math.sin(sec*2.1+a.side)*.03+an.bob*.8);a.el.rotation.set(0,0,-1.05)}
  }
  head.rotation.set(crash?Math.sin(sec*10)*.3:0,flying?Math.sin(sec*.45)*.25:0,flying?-st.tilt.f*.3:0);
