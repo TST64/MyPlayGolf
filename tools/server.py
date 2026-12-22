@@ -7,6 +7,8 @@ ausgefranste statt geglättete Flächen).
 
 Zusätzlich bedient der Server den Platz-Editor (nur vom eigenen Rechner):
   GET  /api/plaetze           Plätze mit aufbereiteten Geodaten (Ordner unter geodaten/ mit editor/meta.json)
+  POST /api/neuerplatz       neuer, frei gestalteter Platz ohne Geodaten: legt geodaten/<platz>/editor/meta.json an
+                              (Meer mit 1,5 x 1,5 km; das Gelände entsteht im Editor aus gezeichneten Landflächen)
   POST /api/veroeffentlichen  "Im Spiel veröffentlichen": Der Editor baut die Spieldaten selbst (tools/platz-bau.js),
                               der Server schreibt sie nach js/courses/data/<platz>.json und <platz>-hoehen.bin,
                               trägt den Platz in js/courses/data/plaetze.js ein und legt die Platzdatei unter
@@ -61,6 +63,11 @@ def plaetze():
             name = json.load(open(os.path.join('geodaten', ordner, f'{ordner}-bahnen.json'), encoding='utf-8')).get('name') or name
         except (OSError, ValueError):
             pass
+        if not name:
+            try:
+                name = json.load(open(meta, encoding='utf-8')).get('name')
+            except (OSError, ValueError):
+                pass
         out.append({'ordner': ordner, 'name': name or ordner})
     return out
 
@@ -100,6 +107,29 @@ def veroeffentlichen(body):
     return True, 'Geschrieben:\n' + '\n'.join('  ' + f.replace(os.sep, '/') for f in files)
 
 
+def slug(name):
+    s = name.lower()
+    for a, b in (('ä', 'ae'), ('ö', 'oe'), ('ü', 'ue'), ('ß', 'ss')):
+        s = s.replace(a, b)
+    return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]', '-', s)).strip('-')[:40]
+
+
+def neuer_platz(body):
+    """Legt einen frei gestalteten Platz an. Gibt (ok, Protokoll, Ordner) zurück."""
+    name = (body.get('name') or '').strip() if isinstance(body.get('name'), str) else ''
+    ordner = slug(name)
+    if not name or not ordner or not PLATZ_RE.match(ordner):
+        return False, 'Bitte einen Namen mit Buchstaben oder Ziffern angeben.', None
+    if os.path.exists(os.path.join('geodaten', ordner)):
+        return False, f'Den Ordner geodaten/{ordner} gibt es schon. Bitte einen anderen Namen wählen.', None
+    size = 1500
+    meta = {'name': name, 'frei': True, 'crs': 'frei', 'e0': 0, 'n0': 0, 'size': size, 'origin': [size // 2, size // 2],
+            'meer': 20, 'hoehe': {'min': 8, 'max': 90}, 'tiles': [], 'tile': 0, 'birdie': [], 'quelle': 'frei gestaltet'}
+    os.makedirs(os.path.join('geodaten', ordner, 'editor'))
+    write(os.path.join('geodaten', ordner, 'editor', 'meta.json'), json.dumps(meta, ensure_ascii=False, indent=1))
+    return True, f'Angelegt: geodaten/{ordner}/', ordner
+
+
 class NoCache(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store, must-revalidate')
@@ -119,7 +149,7 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
-        if self.path != '/api/veroeffentlichen':
+        if self.path not in ('/api/veroeffentlichen', '/api/neuerplatz'):
             return self.send_error(404)
         if not self.local():
             return
@@ -129,6 +159,15 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
             return self.answer(False, 'Die Anfrage war kein gültiges JSON.', 400)
         if not LOCK.acquire(blocking=False):
             return self.answer(False, 'Es wird gerade schon veröffentlicht.', 409)
+        if self.path == '/api/neuerplatz':
+            try:
+                ok, log, ordner = neuer_platz(body)
+            except Exception as e:
+                ok, log, ordner = False, f'Fehler: {e}', None
+            finally:
+                LOCK.release()
+            print(log)
+            return self.send_json({'ok': ok, 'log': log, 'ordner': ordner})
         try:
             ok, log = veroeffentlichen(body)
         except Exception as e:  # Protokoll an den Editor statt stillem Abbruch

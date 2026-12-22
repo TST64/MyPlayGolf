@@ -161,6 +161,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
   <li>Vegetation (7): Fläche umfahren, darin wachsen zufällig Bäume und Büsche; Mindest- und Höchsthöhe und Blickdichte einstellbar.</li>
   <li>Parkplatz (8): ebene Asphaltfläche mit Stellplätzen und geparkten Autos (Belegung einstellbar, Ball daran prallt ab, darauf standardmäßig im Aus).</li>
   <li>Bauwerke: Gebäude (O), Terrasse (R), Brücke (Q). Spielfläche (N): die ganze Bahn mit Abschlag und Grün entlang der Ausgrenze umfahren; außerhalb ist Aus, an der Linie stehen weiße Pfähle. Die Karte graut alles außerhalb leicht ab. Gilt nur für die Bahn, in der sie gezeichnet ist. (Umfährt man stattdessen nur Gelände hinter der Ausgrenze, ohne den Abschlag, ist dieses Gelände Aus.)</li>
+  <li>Neuer Platz ohne Geodaten: oben in der Platzwahl „+ Neuer Platz …“. Es entsteht ein frei gestalteter Platz, 1,5 x 1,5 km Meer. Mit Land (Ä) Landflächen hineinzeichnen: Höhe über dem Meer und Küste (Steilklippe, Felsküste, Sandstrand) rechts einstellen; Inseln sind kleine Landflächen, überlappende Flächen nehmen die höhere. Die Karte zeigt das entstehende Gelände. Im Spiel: Meer bis zum Horizont, Brandung an der Küste, Möwen; ein Ball im Meer kostet einen Strafschlag wie im Wasser.</li>
   <li>3D-Vorschau (P): zeigt das gewählte Loch wie im Spiel; im eigenen Fenster lässt sie sich daneben offen halten.</li>
  </ul></div></div>
 
@@ -168,7 +169,7 @@ select{font:inherit;color:var(--ink);background:#2c3d33;border:1px solid var(--l
 <div id="err" hidden></div>
 <script type="module">
 import {smooth,DEFAULTS,LEVELS,parkBays,vegetation} from '../js/courses/real.js';
-import {geo,build} from './platz-bau.js';
+import {geo,build,synthDgm,synthImage,landShapes,KUESTE} from './platz-bau.js';
 // Welcher Platz: ?platz=<ordner unter geodaten/>, ohne Angabe die Bremer Schweiz
 const PLATZ=new URLSearchParams(location.search).get('platz')||'bremer-schweiz',BREMER=PLATZ==='bremer-schweiz';
 const BASE=`../geodaten/${PLATZ}/editor/`;
@@ -194,8 +195,9 @@ const TYPES={
  weide:{label:'Pferdeweide',key:'c',stroke:'#e0c070',fill:'rgba(200,180,90,.22)'},
  wald:{label:'Vegetation',key:'7',stroke:'#5fbf4a',fill:'rgba(40,90,30,.3)'},
  parkplatz:{label:'Parkplatz',key:'8',stroke:'#b4b6bc',fill:'rgba(70,72,78,.6)'},
+ land:{label:'Land',key:'ä',stroke:'#e8d9a0',fill:'rgba(0,0,0,0)'},
 };
-const OBJ=['gebaeude','terrasse','aus','weide','parkplatz','wald'];
+const OBJ=['gebaeude','terrasse','aus','weide','parkplatz','wald','land'];
 // Farben der Abschlagflächen (Abschlag ohne Farbe = für alle)
 const TEE={weiss:['weiß','#ffffff'],gelb:['gelb','#ffd23a'],rot:['rot (Damen)','#ff5a5a']};
 const RELIEF=['huegel','tal','plateau'];
@@ -207,8 +209,10 @@ let meta,overview,relief,trees,dgm;
 const img=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 try{
  meta=await (await fetch(BASE+'meta.json')).json();
- [overview,relief,trees]=await Promise.all(['uebersicht.jpg','relief.png','baeume.png'].map(f=>img(BASE+f)));
- dgm=new Uint16Array(await (await fetch(BASE+'dgm.bin')).arrayBuffer());
+ // Frei gestalteter Platz (meta.frei): kein Luftbild, das Gelände entsteht aus den gezeichneten Landflächen (synthDgm)
+ if(meta.frei){overview=document.createElement('canvas');dgm=new Uint16Array(meta.size*meta.size)}
+ else{[overview,relief,trees]=await Promise.all(['uebersicht.jpg','relief.png','baeume.png'].map(f=>img(BASE+f)));
+  dgm=new Uint16Array(await (await fetch(BASE+'dgm.bin')).arrayBuffer())}
 }catch(e){
  $('err').hidden=false;
  $('err').innerHTML='<div><h1>Keine aufbereiteten Daten gefunden</h1><p>Bitte den Editor mit einem Doppelklick auf <b>Platz-Editor.cmd</b> im Projektordner starten. Beim ersten Mal lädt er die Geodaten herunter und bereitet sie auf (einige Minuten), danach öffnet sich der Editor von selbst.</p></div>';
@@ -237,7 +241,15 @@ let cur=0,mode='select',draft=[],sel=null,undoStack=[],dirty=false;
 const H=()=>course.holes[cur];
 const snapshot=()=>{undoStack.push(JSON.stringify(course));if(undoStack.length>200)undoStack.shift()};
 // touched: Daten geändert, Seitenleiste bleibt (z. B. beim Ziehen eines Schiebers); changed: auch die Seitenleiste neu
-function touched(){try{localStorage[KEY]=JSON.stringify(course)}catch(e){}dirty=true;draw();sendPreview()}
+function touched(){try{localStorage[KEY]=JSON.stringify(course)}catch(e){}dirty=true;terraform();draw();sendPreview()}
+// Frei gestalteter Platz: Gelände und Kartenbild neu, sobald sich eine Landfläche ändert (kurz verzögert beim Ziehen)
+let landKey=null,landT=0;
+function terraform(now){
+ if(!meta.frei)return;const k=JSON.stringify(landShapes(course).map(s=>[s.pts,s.hoehe,s.kueste]));if(k===landKey)return;
+ clearTimeout(landT);const run=()=>{landKey=k;const r=synthDgm(meta,course,dgm),px=synthImage(meta,r);
+  overview.width=overview.height=r.n;overview.getContext('2d').putImageData(new ImageData(px,r.n,r.n),0,0);draw()};
+ if(now)run();else landT=setTimeout(run,350);
+}
 function changed(){touched();panel()}
 // 3D-Vorschau (tools/platz-vorschau.html, im Editor oder eigenem Fenster) bekommt Platz und Loch über diesen Kanal
 const bc=new BroadcastChannel('platz-editor:'+PLATZ);let bcT=0;
@@ -265,9 +277,9 @@ function draw(){if(!queued){queued=true;requestAnimationFrame(render)}}
 function render(){
  queued=false;g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#0b120e';g.fillRect(0,0,W,Hh);
  const [ox,oy]=toS(meta.e0,meta.n0+meta.size),os=meta.size*view.s;
- g.imageSmoothingEnabled=true;g.drawImage(overview,ox,oy,os,os);
+ g.imageSmoothingEnabled=true;if(overview.width)g.drawImage(overview,ox,oy,os,os);
  // Detailkacheln (0,2 m) ab etwa 1,3 Pixel je Meter
- if(view.s>1.3){
+ if(view.s>1.3&&meta.tiles.length){
   const [we0,wn1]=toW(0,0),[we1,wn0]=toW(W,Hh),T=meta.tile;
   for(let e=Math.floor(we0/T)*T;e<we1;e+=T)for(let n=Math.floor(wn0/T)*T;n<wn1;n+=T){
    const name=`${e}_${n}.jpg`;if(!tileSet.has(name))continue;
@@ -276,8 +288,8 @@ function render(){
    if(t.complete&&t.naturalWidth){const [x,y]=toS(e,n+T);g.drawImage(t,x,y,T*view.s+.5,T*view.s+.5)}
   }
  }
- if($('lRelief').checked){g.globalCompositeOperation='multiply';g.globalAlpha=.7;g.drawImage(relief,ox,oy,os,os);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
- if($('lTrees').checked){g.globalAlpha=.65;g.imageSmoothingEnabled=false;g.drawImage(trees,ox,oy,os,os);g.imageSmoothingEnabled=true;g.globalAlpha=1}
+ if(relief&&$('lRelief').checked){g.globalCompositeOperation='multiply';g.globalAlpha=.7;g.drawImage(relief,ox,oy,os,os);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
+ if(trees&&$('lTrees').checked){g.globalAlpha=.65;g.imageSmoothingEnabled=false;g.drawImage(trees,ox,oy,os,os);g.imageSmoothingEnabled=true;g.globalAlpha=1}
  // andere Löcher gedämpft, aktuelles Loch kräftig
  drawFound();
  course.holes.forEach((h,i)=>{if(i!==cur&&$('lOther').checked)drawHole(h,false)});
@@ -299,7 +311,7 @@ function shadeOut(h){
 }
 function drawHole(h,active){
  g.globalAlpha=active?1:.45;
- const order=['weide','hochrough','morast','fairway','abschlag','green','wasser','bunker','plateau','huegel','tal','terrasse','gebaeude','aus'];
+ const order=['land','weide','hochrough','morast','fairway','abschlag','green','wasser','bunker','plateau','huegel','tal','terrasse','gebaeude','aus'];
  [...h.shapes.entries()].filter(([,s])=>active||s.type!=='aus').sort((a,b)=>order.indexOf(a[1].type)-order.indexOf(b[1].type)).forEach(([i,s])=>{
   const t=s.type==='abschlag'&&TEE[s.farbe]?{...TYPES.abschlag,stroke:TEE[s.farbe][1]}:TYPES[s.type],rel=RELIEF.includes(s.type);poly(OBJ.includes(s.type)?s.pts:smooth(s.pts,s.type==='wasser'||s.pts.length<4?2:3),true);if(!isField(h,s)){g.fillStyle=t.fill;g.fill()}
   if(rel)g.setLineDash([6,4]);g.lineWidth=active&&sel?.kind==='shape'&&sel.i===i?3:1.5;g.strokeStyle=t.stroke;g.stroke();g.setLineDash([]);
@@ -397,7 +409,7 @@ const PT={tree:'baeume',weg:'weg',form:'formen',bush:'buesche'}; // Punkt-Elemen
 // Zuletzt eingestellte Werte je Elementart: Wer z. B. Höhe und Breite eines Buschs ändert, bekommt die nächsten
 // Büsche gleich so. Gemerkt wird nur, was rechts bei den Eigenschaften eingestellt wird (nicht beim Verschieben).
 const LAST_KEY='platzEditor.zuletzt',LAST=(()=>{try{return JSON.parse(localStorage[LAST_KEY])||{}}catch(e){return{}}})();
-const FIELDS=['h','d','w','bogen','size','r','dh','tiefe','wellen','geschosse','pfahl','pferde','zaun','aus','plateau','rand','hoehe','belegung','hmin','hmax','dichte'];
+const FIELDS=['h','d','w','bogen','size','r','dh','tiefe','wellen','geschosse','pfahl','pferde','zaun','aus','plateau','rand','hoehe','belegung','hmin','hmax','dichte','kueste'];
 function elementOf(s){const h=H();return s.kind==='shape'?h.shapes[s.i]:LN[s.kind]?h[LN[s.kind]][s.i]:PT[s.kind]&&s.kind!=='weg'?h[PT[s.kind]][s.i]:null}
 function lastKey(s,o){
  if(s.kind==='shape')return o.type==='abschlag'?null:o.type==='tal'?'huegel':o.type; // Hügel und Tal teilen sich die Werte
@@ -455,7 +467,7 @@ cv.addEventListener('pointerdown',e=>{
 cv.addEventListener('pointermove',e=>{
  const x=e.offsetX,y=e.offsetY,[we,wn]=toW(x,y);mouseW=[we,wn];
  const h=heightAt(we,wn);
- $('pos').textContent=`Ost ${we.toFixed(1)}  Nord ${wn.toFixed(1)}  Höhe ${h==null?'–':h.toFixed(1)+' m'}   Maßstab ${(1/view.s).toFixed(2)} m/Pixel   Loch ${cur+1}`;
+ $('pos').textContent=`Ost ${we.toFixed(1)}  Nord ${wn.toFixed(1)}  Höhe ${h==null?'–':meta.frei?(h-(meta.meer??20)).toFixed(1)+' m über dem Meer':h.toFixed(1)+' m'}   Maßstab ${(1/view.s).toFixed(2)} m/Pixel   Loch ${cur+1}`;
  if(down){
   if(Math.hypot(x-down.x,y-down.y)>4)down.moved=true;
   if(down.act?.pt&&down.moved){const b=H()[PT[down.act.pt.kind]][down.act.pt.i];b.e=r1(we);b.n=r1(wn);draw();return}
@@ -530,7 +542,7 @@ function finish(){
   snapshot();h.shapes.push({type:'abschlag',pts:draft,farbe:'rot'});sel={kind:'shape',i:h.shapes.length-1};
  }else{
   if(draft.length<3)return note('Eine Fläche braucht mindestens drei Punkte.');
-  snapshot();h.shapes.push(fresh(mode==='tal'?'huegel':mode,mode==='gebaeude'?{type:mode,pts:draft,geschosse:1}:mode==='weide'?{type:mode,pts:draft,pferde:3,zaun:1.5,aus:true}:mode==='parkplatz'?{type:mode,pts:draft,belegung:DEFAULTS.belegung,aus:true}:mode==='wald'?{type:mode,pts:draft,hmin:DEFAULTS.hmin,hmax:DEFAULTS.hmax,dichte:DEFAULTS.dichte}:mode==='plateau'?{type:mode,pts:draft,dh:0,rand:5}:RELIEF.includes(mode)?{type:mode,pts:draft,dh:TYPES[mode].dh,plateau:0}:{type:mode,pts:draft},
+  snapshot();h.shapes.push(fresh(mode==='tal'?'huegel':mode,mode==='gebaeude'?{type:mode,pts:draft,geschosse:1}:mode==='weide'?{type:mode,pts:draft,pferde:3,zaun:1.5,aus:true}:mode==='parkplatz'?{type:mode,pts:draft,belegung:DEFAULTS.belegung,aus:true}:mode==='land'?{type:mode,pts:draft,hoehe:25,kueste:'klippe'}:mode==='wald'?{type:mode,pts:draft,hmin:DEFAULTS.hmin,hmax:DEFAULTS.hmax,dichte:DEFAULTS.dichte}:mode==='plateau'?{type:mode,pts:draft,dh:0,rand:5}:RELIEF.includes(mode)?{type:mode,pts:draft,dh:TYPES[mode].dh,plateau:0}:{type:mode,pts:draft},
    mode==='huegel'?1:mode==='tal'?-1:0));sel={kind:'shape',i:h.shapes.length-1};
  }
  draft=[];changed();
@@ -643,7 +655,8 @@ const GROUPS=[['Bahn',['select','path','abschlag','damen','fairway','green','bun
  ['Gelände',['huegel','tal','plateau','kuppe','mulde','wall']],
  ['Bewuchs',['TREES','weg','busch','hecke','wald']],
  ['Bauten und Wege',['gebaeude','terrasse','parkplatz','bruecke','zaun','schotter']],
- ['Grenzen',['aus','weide']]];
+ ['Grenzen',['aus','weide']],
+ ...(meta.frei?[['Küste',['land']]]:[])];
 const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählte Element.',
  path:'Weißen Abschlag anklicken, dann jeden Knick (Zielpunkt), zuletzt die Grünmitte. Doppelklick oder Enter beendet. Ersetzt eine vorhandene Linie.',
  green:'Rand des Grüns umfahren.',fairway:'Fairway umfahren; mehrere Teile sind erlaubt.',bunker:'Jeden Bunker einzeln umfahren.',
@@ -670,6 +683,7 @@ const HINTS={select:'Element anklicken, Punkte ziehen. Entf löscht das gewählt
  hochrough:'Hohes Rough umfahren: dichtes, hohes Gras. Der Ball bleibt beim Aufkommen fast liegen; ein Schlag daraus kommt nur gut halb so weit, springt zur Seite und bleibt manchmal ganz hängen. Grashöhe rechts einstellbar; ab 20 cm wölbt sich der Boden leicht.',
  wald:'Vegetation umfahren: darin wachsen zufällig verteilte Bäume und Büsche. Rechts Mindest- und Höchsthöhe sowie die Blickdichte einstellen; unter 4 m werden es Büsche, darüber Bäume. Die Verteilung bleibt für dieselbe Fläche immer gleich.',
  parkplatz:'Parkplatz umfahren: ebene Asphaltfläche. Die Stellplätze (2,5 x 5 m) werden längs der längsten Kante eingeteilt, mit Fahrgassen dazwischen; darauf stehen Autos, an denen der Ball abprallt. Belegung und Aus rechts einstellbar.',
+ land:'Land umfahren: alles außerhalb aller Landflächen ist Meer. Rechts Höhe über dem Meer und Küste einstellen (Steilklippe, Felsküste, Sandstrand). Inseln sind einfach kleine Landflächen; überlappen sich Flächen, gilt die höhere. Gilt für den ganzen Platz, egal bei welchem Loch gezeichnet.',
  weide:'Pferdeweide umfahren. Im Spiel grasen dort Pferde, am Rand steht ein Holzzaun, ein Ball darin ist im Aus (alles rechts einstellbar).'};
 function setMode(m){mode=m;draft=[];if(m!=='select')sel=null;cv.classList.toggle('draw',m!=='select');panel();draw()}
 function pick(i){cur=i;sel=null;draft=[];panel();fitHole();sendPreview()}
@@ -767,6 +781,11 @@ function props(){
    const d=document.createElement('div');d.className='row';
    d.innerHTML=`Zaun <select id="wz">${[[0,'kein Zaun'],[1.5,'1,50 m'],[1.6,'1,60 m'],[1.8,'1,80 m']].map(([v,n])=>`<option value="${v}"${(s.zaun??1.5)===v?' selected':''}>${n}</option>`).join('')}</select> <label><input type="checkbox" id="wa"${s.aus!==false?' checked':''}> Ball darin im Aus</label>`;p.append(d);
    $('wz').onfocus=snapshot;$('wz').onchange=()=>{s.zaun=+$('wz').value;changed()};$('wa').onchange=()=>{snapshot();s.aus=$('wa').checked;changed()}}
+  if(s.type==='land'){head('Land');p.append(slider('Höhe über dem Meer',s.hoehe??25,2,60,1,v=>v+' m',v=>s.hoehe=v));
+   const d=document.createElement('div');d.className='row';
+   d.innerHTML=`Küste <select id="lk">${Object.entries(KUESTE).map(([k,n])=>`<option value="${k}"${(s.kueste??'klippe')===k?' selected':''}>${n}</option>`).join('')}</select>`;p.append(d);
+   $('lk').onfocus=snapshot;$('lk').onchange=()=>{s.kueste=$('lk').value;remember();changed()};
+   const x=document.createElement('small');x.textContent='Steilklippe: fast senkrecht, unten brechen die Wellen. Felsküste: steiler, felsiger Hang (etwa 15 m breit). Sandstrand: flacher Strand (etwa 30 m), dahinter Dünen bis zur eingestellten Höhe. Die Küstenlinie wird leicht unregelmäßig.';p.append(x)}
   if(s.type==='terrasse'){head('Terrasse');const x=document.createElement('small');x.textContent='Holzdeck mit Tischen, je vier Stühlen und Sonnenschirm (etwa alle 3,6 m).';p.append(x)}
   if(s.type==='plateau'){head('Plateau');
    p.append(slider('Höhe',s.dh??0,-10,10,.25,v=>(v>0?'+':'')+v.toFixed(2).replace('.',',')+' m',v=>s.dh=v),
@@ -884,9 +903,21 @@ addEventListener('beforeunload',e=>{if(dirty){e.preventDefault()}});
  // Die Liste der Plätze (Ordner unter geodaten/ mit aufbereiteten Daten) kennt nur tools/server.py
  fetch('/api/plaetze').then(r=>{serverOk=r.ok;if(!r.ok&&location.protocol!=='file:')toast('Der Server ist veraltet: schwarzes Fenster schließen und Platz-Editor.cmd neu starten.',true);return r.ok?r.json():[]}).then(list=>{
   if(!list.some(p=>p.ordner===PLATZ))list.push({ordner:PLATZ,name:course.name||PLATZ});
-  ps.replaceChildren(...list.map(p=>opt(p.ordner,p.ordner===PLATZ?course.name||p.name:p.name)));ps.value=PLATZ;
+  ps.replaceChildren(...list.map(p=>opt(p.ordner,p.ordner===PLATZ?course.name||p.name:p.name)),opt('+neu','+ Neuer Platz …'));ps.value=PLATZ;
  }).catch(()=>{});
- ps.onchange=()=>{location.search='?platz='+encodeURIComponent(ps.value)};
+ ps.onchange=async()=>{
+  if(ps.value!=='+neu')return location.search='?platz='+encodeURIComponent(ps.value);
+  ps.value=PLATZ;
+  // Neuer, frei gestalteter Platz (ohne Geodaten): 1,5 x 1,5 km Meer, darin zeichnet man Land, Klippen und Strände
+  const name=prompt('Name des neuen Platzes (frei gestaltet, ohne Luftbild: zuerst Land ins Meer zeichnen, Werkzeug „Land“):','');
+  if(!name?.trim())return;
+  try{const r=await fetch('/api/neuerplatz',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name.trim()})});
+   const j=r.ok?await r.json():{ok:false,log:'Der Server ist veraltet: schwarzes Fenster schließen und Platz-Editor.cmd neu starten.'};
+   if(!j.ok)return toast(j.log,true);
+   try{localStorage['platzEditor.'+j.ordner]=JSON.stringify({...blank(),name:name.trim(),crs:'frei',quelle:'frei gestaltet'})}catch(e){}
+   location.search='?platz='+encodeURIComponent(j.ordner);
+  }catch(e){toast('Neuer Platz fehlgeschlagen: '+e.message,true)}
+ };
  $('platzBtn').onclick=()=>{$('pName').value=course.name||'';$('pDesc').value=course.beschreibung||'';$('pDir').textContent=`geodaten/${PLATZ}/`;$('platz').hidden=false;$('pName').focus()};
  const close=()=>{
   const n=$('pName').value.trim()||course.name,d=$('pDesc').value.trim();
@@ -896,7 +927,7 @@ addEventListener('beforeunload',e=>{if(dirty){e.preventDefault()}});
  $('pClose').onclick=close;$('platz').onclick=e=>{if(e.target===$('platz'))close()};
 }
 
-resize();panel();
+terraform(true);resize();panel();
 if(H().path.length)fitHole();else{view.s=BREMER?Math.min(W/1750,Hh/1350):Math.min(W,Hh)/meta.size;draw()}
 $('pos').textContent='Bereit. Loch wählen, Werkzeug wählen, auf dem Luftbild klicken.';
 </script>

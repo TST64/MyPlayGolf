@@ -49,7 +49,7 @@ function cleanPath(path){
 
 // Bodenrechteck einer Bahn (Ost/Nord) um Linie und eigene Flächen
 function box(h,path){
- const pts=[...path,...h.shapes.flatMap(s=>s.pts)],es=pts.map(p=>p[0]),ns=pts.map(p=>p[1]);
+ const pts=[...path,...h.shapes.filter(s=>s.type!=='land').flatMap(s=>s.pts)],es=pts.map(p=>p[0]),ns=pts.map(p=>p[1]);
  return[Math.min(...es)-MARGIN,Math.max(...es)+MARGIN,Math.min(...ns)-MARGIN,Math.max(...ns)+MARGIN];
 }
 
@@ -82,7 +82,7 @@ export function toGame(ed,G,only=null,base=G.baseH){
  });
  const inbox=(e,n)=>boxes.some(b=>b[0]<=e&&e<=b[1]&&b[2]<=n&&n<=b[3]);
  // Flächen aller Bahnen (auch die gerade nicht gespielte Nachbarbahn liegt im Bild)
- const all=ed.holes.flatMap(h=>h.shapes),nrOf=new Map(ed.holes.flatMap(h=>h.shapes.map(s=>[s,h.nr])));
+ const all=ed.holes.flatMap(h=>h.shapes).filter(s=>s.type!=='land'),nrOf=new Map(ed.holes.flatMap(h=>h.shapes.map(s=>[s,h.nr])));
  const shapes=all.map(s=>{
   const o={type:s.type,pts:s.pts.map(local)};
   for(const k of PROPS)if(s[k]!=null)o[k]=s[k];
@@ -106,6 +106,8 @@ export function toGame(ed,G,only=null,base=G.baseH){
  for(const p of veg)if(p.t==='baum')trees.push([...local([p.x,p.z]),p.h,p.r,p.nadel?1:0]);
  const lines=(k,f)=>ed.holes.flatMap(h=>(h[k]||[]).map(f));
  return{holes,boxes,shapes,trees,
+  // frei gestalteter Platz an der Küste: Meeresspiegel über der Grundhöhe (siehe synthDgm)
+  ...(G.meta.frei?{meer:Math.round(((G.meta.meer??20)-base)*100)/100}:{}),
   // Büsche und Hecken (als Büsche): [x, z, Höhe, Durchmesser]
   bushes:[...ed.holes.flatMap(h=>(h.buesche||[]).map(b=>[b.e,b.n,b.h,b.d])),...ed.holes.flatMap(h=>(h.hecken||[]).flatMap(k=>hedgeBushes(k.pts,k.h,k.w)))]
    .filter(([e,n])=>inbox(e,n)).map(([e,n,hh,d])=>[...local([e,n]),hh,d])
@@ -126,7 +128,8 @@ export function build(ed,G,datei){
  const log=[`${pre.holes.length} Bahnen: ${pre.holes.map(h=>h.nr).join(', ')}`];
  // Höhenraster über alle Bahnen. Knoten (i,j) liegt bei Ost e0+i*STEP, Nord n1-j*STEP:
  // Mittel der vier 1-m-Zellen um den Knoten. Außerhalb der Geländedaten gilt die Randhöhe.
- const B=pre.boxes,S=STEP;
+ // Frei gestaltete Plätze: Raster über den ganzen Platz (Land und Küste ringsum sind auch außerhalb der Bahnen zu sehen)
+ const B=G.meta.frei?[[G.meta.e0+1,G.meta.e0+G.N-3,G.meta.n0+3,G.meta.n0+G.N-1]]:pre.boxes,S=STEP;
  const e0=Math.floor(Math.min(...B.map(b=>b[0]))/S)*S,e1=Math.ceil(Math.max(...B.map(b=>b[1]))/S)*S;
  const n0=Math.floor(Math.min(...B.map(b=>b[2]))/S)*S,n1=Math.ceil(Math.max(...B.map(b=>b[3]))/S)*S;
  const nx=(e1-e0)/S+1,nz=(n1-n0)/S+1,{meta,N}=G;
@@ -145,9 +148,98 @@ export function build(ed,G,datei){
  const {local}=G;
  const data={name:ed.name||datei,quelle:ed.quelle||meta.quelle||'',origin:G.origin,base,
   hoehen:{datei:`${datei}-hoehen.bin`,x0:e0-G.origin[0],z0:G.origin[1]-n1,step:S,nx,nz},
-  holes:g.holes,shapes:g.shapes,trees:g.trees,bushes:g.bushes,bridges:g.bridges,walls:g.walls,fences:g.fences,paths:g.paths,formen:g.formen};
+  ...(g.meer!=null?{meer:g.meer}:{}),holes:g.holes,shapes:g.shapes,trees:g.trees,bushes:g.bushes,bridges:g.bridges,walls:g.walls,fences:g.fences,paths:g.paths,formen:g.formen};
  const own=ed.holes.reduce((s,h)=>s+(h.baeume||[]).length,0),gone=ed.holes.reduce((s,h)=>s+(h.weg||[]).length,0);
  log.push(`Höhenraster ${nx} x ${nz} (${S} m), Grundhöhe ${base} m, ${g.shapes.length} Flächen, ${g.trees.length} Bäume (davon ${own} gesetzt, ${gone}x Baum weg), ${g.bushes.length} Büsche (mit Hecken)`);
  for(const h of g.holes)log.push(`  Loch ${h.nr}: Par ${h.par}, ${h.length} m, Boden ${h.ground.width} x ${h.ground.depth} m`+(h.vorlaeufig?`  (${h.vorlaeufig})`:''));
  return{data,hoehen,log:log.join('\n')};
+}
+
+// ---------- Frei gestaltete Plätze (ohne Geodaten), z. B. an der Küste ----------
+// meta.frei: Das Gelände entsteht aus den im Editor gezeichneten Landflächen (Flächenart 'land', in irgendeinem Loch
+// gezeichnet, gilt für den ganzen Platz). Außerhalb ist Meer (Wasserspiegel meta.meer, absolute Höhe in m).
+// Je Landfläche: hoehe = Höhe über dem Meer (m), kueste = 'klippe' (Steilküste), 'fels' (Felsküste) oder 'strand'.
+// Überlappende Landflächen: die höhere gilt (Insel auf einem Sockel, Klippe über einem Strand …).
+export const KUESTE={klippe:'Steilklippe',fels:'Felsküste',strand:'Sandstrand'};
+const hash=(i,j)=>{let h=(i*374761393+j*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+// Wertrauschen 0 … 1, weich zwischen ganzzahligen Gitterpunkten
+function noise(x,y){const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,s=u*u*(3-2*u),t=v*v*(3-2*v);
+ return(hash(i,j)*(1-s)+hash(i+1,j)*s)*(1-t)+(hash(i,j+1)*(1-s)+hash(i+1,j+1)*s)*t}
+const fbm=(x,y)=>(noise(x,y)*.6+noise(x*2.1+5.3,y*2.1+1.7)*.28+noise(x*4.3+9.1,y*4.3+3.2)*.12);
+const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+// Abstandstransformation (Felzenszwalb): f = 0 an Zielzellen, sonst groß; ergibt quadrierte Abstände in Zellen
+const BIG=1e20;
+function dt1(f,n,d,v,z){let k=0;v[0]=0;z[0]=-BIG;z[1]=BIG;
+ for(let q=1;q<n;q++){let p=v[k],s=((f[q]+q*q)-(f[p]+p*p))/(2*q-2*p);while(s<=z[k]){k--;p=v[k];s=((f[q]+q*q)-(f[p]+p*p))/(2*q-2*p)}k++;v[k]=q;z[k]=s;z[k+1]=BIG}
+ k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])*(q-v[k])+f[v[k]]}}
+function edt(f,w,h){
+ const n=Math.max(w,h),g=new Float64Array(n),d=new Float64Array(n),v=new Int32Array(n),z=new Float64Array(n+1);
+ for(let x=0;x<w;x++){for(let y=0;y<h;y++)g[y]=f[y*w+x];dt1(g,h,d,v,z);for(let y=0;y<h;y++)f[y*w+x]=d[y]}
+ for(let y=0;y<h;y++){for(let x=0;x<w;x++)g[x]=f[y*w+x];dt1(g,w,d,v,z);for(let x=0;x<w;x++)f[y*w+x]=d[x]}
+ return f;
+}
+// Polygon (Ost/Nord) ins Raster: Knoten (i,j) liegt bei Ost e0+(i+.5)*s, Nord n1-(j+.5)*s
+function rasterize(pts,m,w,h,e0,n1,s){
+ for(let j=0;j<h;j++){const n=n1-(j+.5)*s,xs=[];
+  for(let a=0,b=pts.length-1;a<pts.length;b=a++){const p=pts[a],q=pts[b];if((p[1]>n)!==(q[1]>n))xs.push(p[0]+(n-p[1])*(q[0]-p[0])/(q[1]-p[1]))}
+  xs.sort((x,y)=>x-y);
+  for(let k=0;k+1<xs.length;k+=2){const i0=Math.max(0,Math.ceil((xs[k]-e0)/s-.5)),i1=Math.min(w-1,Math.floor((xs[k+1]-e0)/s-.5));for(let i=i0;i<=i1;i++)m[j*w+i]=1}}
+}
+export const landShapes=course=>course.holes.flatMap(h=>h.shapes.filter(s=>s.type==='land'&&s.pts.length>=3));
+// Geländehöhe am Küstenabstand d (m, innen) für eine Landfläche; M = Meeresspiegel, nz = Rauschen 0 … 1 an der Stelle
+function profile(kind,H,d,M,nz){
+ const base=M-1.2;
+ if(kind==='strand'){const B=28;if(d<B)return M-1+2.2*d/B;return M+1.2+(H-1.2)*ease((d-B)/45)+1.6*(nz-.5)*ease((d-B)/30)}
+ const w=kind==='fels'?16:4,t=d/w;
+ if(t<1)return base+(H-base+M)*(kind==='fels'?Math.pow(ease(t),.8)+.08*(nz-.5)*Math.sin(t*Math.PI):ease(t));
+ return M+H+1.4*(nz-.5)*ease((d-w)/40);
+}
+// Höhenraster eines frei gestalteten Platzes: Uint16 in cm (absolut), 1 m, Zeilen von Nord nach Süd, wie dgm.bin.
+// out: vorhandenes Feld (wird überschrieben). Gerechnet wird im 2-m-Raster, dann bilinear auf 1 m.
+// Liefert {dgm, grid (Float32, 2 m), n (Knoten je Seite)}.
+export function synthDgm(meta,course,out){
+ const N=meta.size,S=2,n=Math.ceil(N/S),M=meta.meer??20,e0=meta.e0,n1=meta.n0+N;
+ const grid=new Float32Array(n*n),land=new Uint8Array(n*n),lands=landShapes(course);
+ // Meeresgrund: am Ufer gut 1 m tief, nach 60 m etwa 12 m
+ const dOut=new Float64Array(n*n);
+ for(const s of lands)rasterize(s.pts,land,n,n,e0,n1,S);
+ for(let k=0;k<n*n;k++)dOut[k]=land[k]?0:BIG;
+ if(lands.length)edt(dOut,n,n);
+ for(let k=0;k<n*n;k++)grid[k]=M-1.2-10.8*ease(Math.sqrt(dOut[k])*S/60);
+ // Land: je Fläche Abstand zur eigenen Küste (innen), Höhe nach Küstenart; das Höchste gilt
+ for(const s of lands){
+  const es=s.pts.map(p=>p[0]),ns=s.pts.map(p=>p[1]);
+  const i0=Math.max(0,Math.floor((Math.min(...es)-e0)/S)-2),i1=Math.min(n-1,Math.ceil((Math.max(...es)-e0)/S)+2);
+  const j0=Math.max(0,Math.floor((n1-Math.max(...ns))/S)-2),j1=Math.min(n-1,Math.ceil((n1-Math.min(...ns))/S)+2);
+  const w=i1-i0+1,h=j1-j0+1;if(w<2||h<2)continue;
+  const m=new Uint8Array(w*h);rasterize(s.pts,m,w,h,e0+i0*S,n1-j0*S,S);
+  const f=new Float64Array(w*h);for(let k=0;k<w*h;k++)f[k]=m[k]?BIG:0;edt(f,w,h);
+  const kind=KUESTE[s.kueste]?s.kueste:'klippe',H=Math.max(1,s.hoehe??25),jit=kind==='fels'?6:kind==='klippe'?4:3;
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i;if(!m[k])continue;
+   const e=e0+(i0+i+.5)*S,nn=n1-(j0+j+.5)*S;
+   // Küstenlinie unregelmäßig: bis jit Meter nach innen gefressen
+   const d=Math.max(0,Math.sqrt(f[k])*S-S/2-jit*fbm(e/22,nn/22)),v=profile(kind,H,d,M,fbm(e/60+3.1,nn/60+7.7));
+   const g=(j0+j)*n+i0+i;if(v>grid[g])grid[g]=v}
+ }
+ // auf 1 m (bilinear zwischen den 2-m-Knoten)
+ const dgm=out||new Uint16Array(N*N);
+ for(let r=0;r<N;r++){const gy=Math.max(0,Math.min(n-1.001,(r+.5)/S-.5)),j=Math.floor(gy),v=gy-j;
+  for(let c=0;c<N;c++){const gx=Math.max(0,Math.min(n-1.001,(c+.5)/S-.5)),i=Math.floor(gx),u=gx-i,k=j*n+i,
+   y=(grid[k]*(1-u)+grid[k+1]*u)*(1-v)+(grid[k+n]*(1-u)+grid[k+n+1]*u)*v;dgm[r*N+c]=Math.max(0,Math.min(65535,Math.round(y*100)))}}
+ return{dgm,grid,n};
+}
+// Kartenbild dazu (RGBA, n x n, 2 m je Pixel, Norden oben): Meer nach Tiefe, Strand, Wiese mit Schummerung, Fels an Steilhängen
+export function synthImage(meta,{grid,n}){
+ const M=meta.meer??20,px=new Uint8ClampedArray(n*n*4),mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*Math.max(0,Math.min(1,t)));
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const k=j*n+i,h=grid[k],gx=(grid[j*n+Math.min(n-1,i+1)]-grid[j*n+Math.max(0,i-1)])/4,gz=(grid[Math.min(n-1,j+1)*n+i]-grid[Math.max(0,j-1)*n+i])/4;
+  const slope=Math.hypot(gx,gz),shade=Math.max(.55,Math.min(1.25,1+(-gx+gz)*-.9*.5+(gx-gz)*.45));
+  let c;
+  if(h<M)c=mix([95,180,200],[24,74,120],(M-h)/10);
+  else if(h<M+1.4&&slope<.35)c=[226,210,160];
+  else{c=mix([112,160,74],[150,168,96],(h-M)/60);if(slope>.6)c=mix(c,[135,128,118],(slope-.6)/.5)}
+  if(h>=M)c=c.map(x=>x*shade);
+  px.set([c[0],c[1],c[2],255],k*4);
+ }
+ return px;
 }

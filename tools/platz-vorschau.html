@@ -47,7 +47,7 @@ try{
  $('wait').innerHTML='<div><h2>Der Browser zeigt alte Dateien</h2><p>Bitte den Editor über <b>Platz-Editor.cmd</b> starten (ohne Browser-Cache)<br>und mit Strg+F5 neu laden.</p></div>';
  throw e;
 }
-const [{scene,cam,ren,followSun},{buildWorld},CI,{echterPlatz},{buildHoles},{advanceBall,launch,final,calibrate},{golfer},{R},,,{geo,toGame}]=M;
+const [{scene,cam,ren,followSun},{buildWorld},CI,{echterPlatz},{buildHoles},{advanceBall,launch,final,calibrate},{golfer},{R},,,{geo,toGame,synthDgm,landShapes}]=M;
 const hole=()=>CI.hole;
 
 // Welcher Platz: ?platz=<ordner unter geodaten/> (der Editor gibt ihn mit)
@@ -62,7 +62,9 @@ const course=echterPlatz({id:'vorschau',datei:'',name:'Vorschau'});CI.COURSES.pu
 
 // ---------- Geodaten des Editors ----------
 const meta=await (await fetch(BASE+'meta.json')).json();
-const dgm=new Uint16Array(await (await fetch(BASE+'dgm.bin')).arrayBuffer());
+// frei gestalteter Platz: Gelände aus den Landflächen des Editors (bei jeder Änderung neu, siehe rebuild)
+const dgm=meta.frei?new Uint16Array(meta.size*meta.size):new Uint16Array(await (await fetch(BASE+'dgm.bin')).arrayBuffer());
+let landKey=null;
 let found=[];try{found=await (await fetch(BASE+'baumkronen.json')).json()}catch(e){}
 const G=geo(meta,dgm,found),terrain=G.terrain;
 
@@ -122,6 +124,7 @@ function rebuild(){
  if(h.path.length<2){$('status').textContent='Dieses Loch hat noch keine Bahnlinie.';return}
  const t0=performance.now();
  try{
+  if(meta.frei){const k=JSON.stringify(landShapes(ed).map(s=>[s.pts,s.hoehe,s.kueste]));if(k!==landKey){landKey=k;synthDgm(meta,ed,dgm)}}
   course.holes=buildHoles(toGame(ed,G,cur),terrain);
   if(trail){scene.remove(trail);trail=null}
   buildWorld('vorschau',0,true);
