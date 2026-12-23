@@ -286,12 +286,17 @@ html.drive #screens,html.drive #buggy{display:none!important}
 #drive button{color:#fff;background:#2b2d34b0;border:1px solid #ffffff40;border-radius:12px}
 #drive button.on{outline:3px solid #f2c230}
 /* Online-Bestenliste im Rennergebnis */
-#bBoard{margin-top:10px;text-align:left;border-top:1px solid #ffffff25;padding-top:8px}
-#bBoard h3{margin:0 0 4px;font-size:15px;color:#f2c230}
-#bBoard ol{margin:0 0 8px;padding-left:24px;max-height:30vh;overflow:auto}
-#bBoard li.me{color:#7dffb0;font-weight:bold}
-#bBoard .row input{flex:1;min-height:40px;font:inherit;padding:0 8px;border-radius:6px;border:1px solid #ffffff40;background:#0006;color:#fff}
-#bBoard .row button{min-height:40px}
+#bBoard,.board{margin-top:10px;text-align:left;border-top:1px solid #ffffff25;padding-top:8px}
+#bBoard h3,.board h3{margin:0 0 4px;font-size:15px;color:#f2c230}
+#bBoard ol,.board ol{margin:0 0 8px;padding-left:24px;max-height:30vh;overflow:auto}
+#bBoard li.me,.board li.me{color:#7dffb0;font-weight:bold}
+#bBoard .row input,.board .row input{flex:1;min-height:40px;font:inherit;padding:0 8px;border-radius:6px;border:1px solid #ffffff40;background:#0006;color:#fff}
+#bBoard .row button,.board .row button{min-height:40px}
 html.drive #view{display:block!important}
 html.drive #ui{display:none!important}
 html.drive body{overflow:hidden}
+/* Online-Bestenliste der Golfrunde: Kasten am Bildschirm nach einer ganzen Runde */
+#gBoard{position:absolute;right:12px;top:52px;z-index:6;width:min(340px,calc(100% - 24px));max-height:calc(100% - 70px);overflow:auto;background:#14161bf0;color:#e9eaee;border-radius:10px;padding:10px 14px;margin:0;border-top:none;box-shadow:0 8px 24px #0006}
+#gBoard .x{position:absolute;right:8px;top:6px;min-height:0;padding:2px 8px;background:none;color:#fff;border:none;font-size:18px}
+#gBoard .row{display:flex;gap:6px;margin-top:6px}
+#lBoard .row,#bBoard .row{display:flex;gap:6px}

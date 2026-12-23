@@ -11,7 +11,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
 <div id="view"><div id="info"></div><div id="lady" hidden>Lady!</div><div id="board" hidden></div><div id="shot" class="shot" hidden></div>
-<button id="cardBtn">Scorecard</button><div id="scorecard" class="sc" hidden></div>
+<button id="cardBtn">Scorecard</button><div id="scorecard" class="sc" hidden></div><div id="gBoard" hidden></div>
 <button id="menuBtn" aria-label="Menü">☰ Menü</button><div id="flyInfo" hidden></div><div id="fps" hidden></div>
 <div id="menu" hidden role="dialog" aria-label="Menü"><div class="box">
  <h2>Menü</h2>
@@ -95,7 +95,7 @@
  <div id="lPad"><button id="lSL" aria-label="Zur Seite nach links kippen">⇠</button><button id="lUp" aria-label="Nach vorn kippen">▲</button><button id="lSR" aria-label="Zur Seite nach rechts kippen">⇢</button><button id="lLeft" aria-label="Nach links drehen">↺</button><button id="lRight" aria-label="Nach rechts drehen">↻</button><button id="lDown" aria-label="Nach hinten kippen">▼</button></div>
  <button id="lThrust">Schub</button>
  <div id="lSide"><button id="lCam">🎥 Kamera</button><button id="lTiltDev">Neigen mit dem Gerät</button><button id="lQuit">Hauptmenü</button></div>
- <div id="lResult" hidden><h2 id="lTitle"></h2><div id="lLines"></div><div class="row"><button id="lAgain">Nochmal</button><button id="lMenu">Hauptmenü</button></div></div>
+ <div id="lResult" hidden><h2 id="lTitle"></h2><div id="lLines"></div><div id="lBoard" hidden></div><div class="row"><button id="lAgain">Nochmal</button><button id="lMenu">Hauptmenü</button></div></div>
 </div>
 <div id="buggy" hidden>
  <div id="bHud"></div>

@@ -19,6 +19,8 @@ import {setShirt} from './golfer.js';
 import {CLUBS,PUTTER,PUTT_GAIN,PUTT_AMP,puttPower,setClub,autoClub,onGreen,teeShot,maxReach} from './clubs.js';
 import {info,say} from './hud.js';
 import {updateCard,showCard,recordBest} from './scorecard.js';
+import {showBoard} from './ui/board.js';
+import {topGolf,submitGolf} from './online.js';
 
 const v=new THREE.Vector3();
 const many=()=>players.length>1;
@@ -208,6 +210,16 @@ const total=p=>p.scores.reduce((s,x)=>s+(x||0),0);
 const parTo=p=>course.holes.reduce((s,h,i)=>s+(p.scores[i]?p.scores[i]-h.par:0),0);
 const sign=n=>n>0?`+${n}`:n<0?`−${-n}`:'±0';
 
+// Ganze Runde gespielt: Online-Bestenliste des Platzes zeigen, jeder Spieler kann seine Runde eintragen
+function onlineBoard(){
+ const el=$('gBoard'),pars=course.holes.map(h=>h.par??3),par=pars.reduce((a,b)=>a+b,0),n=pars.length;
+ const done=players.filter(p=>pars.every((_,i)=>p.scores[i]>0));if(!done.length)return;
+ showBoard(el,{title:`Weltrangliste ${course.name}`,load:()=>topGolf(course.id,10),
+  line:t=>`${t.name} – ${t.strokes} Schläge (${sign(t.toPar)})`,
+  entries:done.map(p=>({label:`${p.name}: ${total(p)} eintragen`,name:p.name,submit:nm=>submitGolf(course.id,{name:nm,strokes:total(p),par,holes:n})}))});
+ const x=Object.assign(document.createElement('button'),{className:'x',textContent:'✕',onclick:()=>{el.hidden=true}});el.prepend(x);
+}
+
 // Zug weitergeben. t = Meldung zum letzten Schlag (kann leer sein).
 export function advance(t=''){
  const n=whoIsNext();
@@ -222,6 +234,7 @@ export function advance(t=''){
   if(end&&holeCount()>1)m=`${t} Runde beendet: ${players.map(p=>`${p.name} ${total(p)} (${sign(parTo(p))})`).join(', ')}. Tippe auf den roten Knopf für eine neue Runde.`;
   else if(end)m=`${t}${many()?' '+players.map(p=>`${p.name} ${p.strokes}`).join(', ')+'.':''} Tippe auf den roten Knopf für eine neue Runde.`;
   else m=`${t} Loch ${holeIndex+1} beendet. Tippe auf den roten Knopf für Loch ${holeIndex+2}.`;
+  if(end&&fullRound())onlineBoard();
   say(m.trim());info();updateCard();if(holeCount()>1||fresh.length)showCard(true);return;
  }
  const same=n===current;
@@ -251,7 +264,7 @@ function startHole(i){
 }
 export function nextHole(){startHole(holeIndex+1)}
 // Neue Runde ab Loch 1, Scorecard leeren.
-export function newRound(){for(const p of players)p.scores=[];startHole(S.range?.from??0)}
+export function newRound(){$('gBoard').hidden=true;for(const p of players)p.scores=[];startHole(S.range?.from??0)}
 
 // Knopf gedrückt (am Bildschirm oder vom Handy gemeldet): Kraft laden, nächstes Loch oder neue Runde.
 export function press(){

@@ -25,6 +25,8 @@ import {show} from './ui/screens.js';
 import {spaceSound} from './audio.js';
 import {buildLunaBase} from './world/lunabase.js';
 import {makeAstronaut} from './world/astronaut.js';
+import {showBoard} from './ui/board.js';
+import {topLander,submitLander} from './online.js';
 import {pin as flagPin} from './world/scenery.js';
 let base=null;const gnd=(x,z)=>base?base.ground(x,z):hole.height(x,z);
 
@@ -72,7 +74,7 @@ export const landerOn=()=>st.on;
 export function startLander(){
  buildWorld('mond',0);
  S.lander=true;st.on=true;document.documentElement.classList.add('lander');show(null);
- $('lander').hidden=false;$('lResult').hidden=true;
+ $('lander').hidden=false;$('lResult').hidden=true;$('lBoard').hidden=true;
  const pin=hole.pin,tee=hole.tee,dx=pin.x-tee.x,dz=pin.z-tee.z,L=Math.hypot(dx,dz);
  st.heading=Math.atan2(dx,-dz);
  const back=200+Math.random()*60,side=(Math.random()-.5)*80,fx=dx/L,fz=dz/L;
@@ -348,6 +350,9 @@ function touchdown(){
   const precision=Math.max(0,600-dist*20),fuel=Math.round(st.fuel*4),soft2=Math.round((SAFE.vy-vy)/SAFE.vy*200),score=Math.round(precision)+fuel+soft2;
   const rec=score>best();if(rec)try{localStorage.golfLander=score}catch(e){}
   result(dist<6?'Punktlandung!':'Gelandet!',[`Abstand zum Ziel ${dist.toFixed(1)} m`,`Aufsetzen ${vy.toFixed(1)} m/s`,`Treibstoff übrig ${Math.round(st.fuel)} %`,`Punkte ${score}${rec?' – neuer Rekord!':` (Rekord ${best()})`}`]);
+  // Online-Bestenliste: Punkte eintragen (Name wie beim Mitspielen)
+  const e={score,dist:Math.round(dist*10)/10,vy:Math.round(vy*100)/100,fuel:Math.round(st.fuel)};
+  showBoard($('lBoard'),{title:'Weltrangliste Mondlandung',load:()=>topLander(10),line:t=>`${t.name} – ${t.score} Punkte`,entries:[{label:'Punkte eintragen',submit:n=>submitLander({...e,name:n})}]});
  }else{
   st.phase='crash';st.spin=new THREE.Vector3((Math.random()-.5)*8,0,3+Math.random()*4);st.vel.y=Math.abs(st.vel.y)*.4;
   const why=vy>SAFE.vy?`zu schnell gesunken (${vy.toFixed(1)} m/s)`:vh>SAFE.vh?`zu schnell seitlich (${vh.toFixed(1)} m/s)`:`zu schief (${tilt.toFixed(0)}°)`;

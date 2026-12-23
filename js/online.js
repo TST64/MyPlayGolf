@@ -5,6 +5,8 @@
 // Firestore:
 //   buggy_zeiten/{id}   {name, uid, total, lap, laps[3], penalty, at, v}   eine Zeit des Mondbuggy-Rennens (allein, 3 Runden)
 //   buggy_geister/{id}  {uid, ghost, hz, v}                                 die gefahrene Spur dazu (gleiche id)
+//   lander_punkte/{id}  {name, uid, score, dist, vy, fuel, at, v}         Punkte einer gelungenen Mondlandung
+//   golf_runden/{platz}/runden/{id}  {name, uid, strokes, par, holes, toPar, at, v}   ganze Golfrunden je Platz
 // Die Sicherheitsregeln (firestore.rules im Projektordner) erlauben nur neue Einträge mit plausiblen Werten, kein Ändern
 // oder Löschen; jeder Eintrag gehört zur anonymen Kennung des Geräts.
 // Der Konfigurationsblock ist nicht geheim (steht in jeder Firebase-Web-App im Quelltext); geschützt wird über die Regeln.
@@ -48,3 +50,28 @@ export async function bestGhost(){
  for(const t of top){const g=await fs.getDoc(fs.doc(db,'buggy_geister',t.id));if(g.exists()){const d=g.data();return{name:t.name,total:t.total,hz:d.hz,samples:unpackGhost(d.ghost)}}}
  return null;
 }
+
+// ---------- Mondlandung ----------
+// beste Punkte, je Name nur die beste
+export async function topLander(n=10){
+ const {fs,db}=await load();
+ const s=await fs.getDocs(fs.query(fs.collection(db,'lander_punkte'),fs.orderBy('score','desc'),fs.limit(60)));
+ return best(s,n);
+}
+export async function submitLander(e){
+ const {fs,db,auth}=await load();
+ const ref=await fs.addDoc(fs.collection(db,'lander_punkte'),{name:String(e.name).slice(0,16),uid:auth.currentUser.uid,score:e.score,dist:e.dist,vy:e.vy,fuel:e.fuel,at:fs.serverTimestamp(),v:1});
+ return ref.id;
+}
+// ---------- Golfrunden je Platz ----------
+export async function topGolf(course,n=10){
+ const {fs,db}=await load();
+ const s=await fs.getDocs(fs.query(fs.collection(db,'golf_runden',course,'runden'),fs.orderBy('strokes'),fs.limit(60)));
+ return best(s,n);
+}
+export async function submitGolf(course,e){
+ const {fs,db,auth}=await load();
+ const ref=await fs.addDoc(fs.collection(db,'golf_runden',course,'runden'),{name:String(e.name).slice(0,16),uid:auth.currentUser.uid,strokes:e.strokes,par:e.par,holes:e.holes,toPar:e.strokes-e.par,at:fs.serverTimestamp(),v:1});
+ return ref.id;
+}
+function best(snap,n){const seen=new Set(),out=[];snap.forEach(d=>{const e=d.data(),k=(e.name||'').toLowerCase();if(seen.has(k))return;seen.add(k);out.push({id:d.id,...e})});return out.slice(0,n)}
