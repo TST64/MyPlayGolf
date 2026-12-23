@@ -12,10 +12,13 @@
 //   turn {v}                   Zielen: -1 links, 0 stopp, 1 rechts
 //   club {v}                   Schläger gewählt
 //   stance {v}                 Stand zum Ball: -1 links (flacher), 0 Mitte, 1 rechts (höher)
+//   drive {s,g,b,h}            Buggy-Rennen: Lenkung -1 … 1, Gas, Bremse, Handbremse (siehe ui/drive.js)
+//   reset                      Buggy-Rennen: zurück auf die Strecke
 // Nachrichten Bildschirm -> Handy
 //   welcome {id,name,color}    Anmeldung bestätigt
 //   lobby {players,course}     Spielerliste [{name,color,on}] und Platzname, solange die Lobby offen ist
-//   start                      Runde läuft, Handy wechselt zur Schläger-Ansicht
+//   start {mode}               Runde läuft, Handy wechselt zur Schläger-Ansicht; mode 'buggy': Lenkrad fürs Rennen
+//   race {…}                   Buggy-Rennen: place/of, lap/laps, gate, kmh, msg, end (Ergebnis)
 //   turn {id,name,color}       wer jetzt dran ist; {all:true,label} = Loch vorbei, jeder darf weiterschalten
 //   card {c,show}              Scorecard-Daten (siehe scorecard.js); show = ein- bzw. ausblenden
 //   msg {v}                    Meldungstext
@@ -37,6 +40,8 @@ import {show,renderLobby,showWelcome,enterPad} from './ui/screens.js';
 import {renderShot} from './feedback.js';
 import {updateCard,padCard} from './scorecard.js';
 import {peerOptions,route,ROUTE_TEXT,HOTSPOT} from './ice.js';
+import {startBuggy,driveInput} from './buggy.js';
+import {enterDrive,leaveDrive,driveUpdate} from './ui/drive.js';
 
 const ID='myplaygolf-tst64-';
 export function load(k){try{return localStorage.getItem(k)||''}catch(e){return''}}
@@ -58,6 +63,7 @@ export function host(onCode,onFail){
   c.on('data',m=>{
    if(m.t==='hello')return hello(c,m);
    const p=players.find(p=>p.conn===c);if(!p||S.lobby)return;
+   if(S.race){if(m.t==='drive'||m.t==='reset')driveInput(p.id,m);return}
    // Nach Rundenende darf jeder die neue Runde starten, sonst nur wer dran ist.
    if(p!==current&&!(S.roundOver&&m.t==='down'))return;
    if(m.t==='down'){S.remote=m.motion;press()}
@@ -91,8 +97,18 @@ function lobbyUpdate(){
 // Lobby schließen, Runde beginnen
 export function startRound(){
  S.lobby=false;
+ if(S.race)return startRace();
  broadcast({t:'start'});
  newRound();
+}
+// Buggy-Rennen: jeder Spieler bekommt einen Buggy, die Handys werden zu Lenkrädern
+function startRace(){
+ for(const p of players){if(p.ball)p.ball.visible=false;p.raced=true}
+ broadcast({t:'start',mode:'buggy'});
+ startBuggy(players.map(p=>({id:p.id,name:p.name,color:p.color})),{
+  tell:(c,m)=>tell(players.find(p=>p.id===c.id),m),
+  again:startRace,
+  quit:()=>broadcast({t:'end'})});
 }
 
 // Handy meldet sich an. Bekannte ID: Spieler bekommt seinen Ball zurück. Neue ID: neuer Spieler am Abschlag.
@@ -103,6 +119,8 @@ function hello(c,m){
  else p=addPlayer({id:String(m.id),name,conn:c});
  tell(p,{t:'welcome',id:p.id,name:p.name,color:css(p.color)});
  if(S.lobby)return lobbyUpdate();
+ // Rennen läuft: zurück ans Lenkrad (wer neu ist, fährt ab dem nächsten Rennen mit)
+ if(S.race){tell(p,{t:'start',mode:'buggy'});if(!m.id||!p.raced)tell(p,{t:'race',msg:'Du bist dabei. Mit „Neues Rennen“ am Bildschirm fährst du mit.'});return}
  // Runde läuft schon: direkt ins Spiel
  tell(p,{t:'start'});
  if(!current||(S.roundOver&&!p.done)){S.roundOver=false;takeTurn(p)}  // allein oder alle anderen fertig
@@ -139,7 +157,8 @@ export function join(code,name){
   link.on('data',m=>{
    if(m.t==='welcome'){$('me').innerHTML='';const dot=document.createElement('i');dot.style.background=m.color;$('me').append(dot,`Du bist ${m.name}`);showWelcome(m.name,m.color)}
    if(m.t==='lobby')renderLobby(m.players,m.course);
-   if(m.t==='start')enterPad();
+   if(m.t==='start'){if(m.mode==='buggy')enterDrive();else{leaveDrive();enterPad()}}
+   if(m.t==='race')driveUpdate(m);
    if(m.t==='msg')say(m.v);
    if(m.t==='stance')markStance(m.v);
    if(m.t==='club'){$('club').value=m.v;mark(m.v)}
@@ -154,7 +173,7 @@ export function join(code,name){
 
 // Bildschirm hat das Spiel beendet: Verbindung lösen und zum Beitreten zurück (gleicher Code geht wieder).
 function ended(){
- S.link=null;S.myTurn=false;S.pad=false;padTurn('');
+ S.link=null;S.myTurn=false;S.pad=false;padTurn('');leaveDrive();
  if(padPeer){padPeer.destroy();padPeer=null}
  document.documentElement.classList.remove('pad');
  for(const id of['padShot','padCard'])$(id).hidden=true;

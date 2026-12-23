@@ -19,6 +19,8 @@ export const S={
  lander:false,
  // Spielmodus Mondbuggy-Rennen (buggy.js)
  buggy:false,
+ // Buggy-Rennen mit Handys als Lenkrad (Bildschirm)
+ race:false,
  // Stand zum Ball für den nächsten Schlag: -1 links (flacher), 0 Mitte, 1 rechts (höher)
  stance:0,
 };

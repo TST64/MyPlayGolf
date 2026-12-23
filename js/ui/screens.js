@@ -34,7 +34,12 @@ $('goJoin').onclick=()=>show('join','');
 
 // ---------- Platzwahl ----------
 function courses(){
- $('courseList').replaceChildren(...COURSES.map(c=>{
+ // Mondbuggy-Rennen: allein gegen die Uhr oder (als Bildschirm) mit den Handys als Lenkrad
+ const race=document.createElement('button');race.className='card moon';
+ race.innerHTML=mode==='host'?'<b>Mondbuggy-Rennen</b><small>Jeder fährt seinen Buggy mit dem Handy als Lenkrad. Drei Runden neben dem GC Luna 1, mit Looping, Tunnel und Schanzen.</small>'
+  :'<b>Mondbuggy-Rennen</b><small>Drei Runden gegen die Uhr neben dem GC Luna 1, mit Looping, Tunnel und Schanzen.</small>';
+ race.onclick=()=>mode==='host'?raceLobby():startBuggy();
+ $('courseList').replaceChildren(race,...COURSES.map(c=>{
   const b=document.createElement('button');b.className='card';
   const h=document.createElement('b'),p=document.createElement('small');h.textContent=c.name;p.textContent=c.description||'';
   if(c.theme?.space)b.classList.add('moon');
@@ -72,6 +77,20 @@ function pickPart(c){
  show('part');
 }
 $('partBack').onclick=()=>courses();
+// Lobby fürs Buggy-Rennen: wie beim Golf, die Handys verbinden sich mit dem Code
+function raceLobby(){
+ S.race=true;
+ for(const i of['reload','cal','club','swing','aim','stance','optBtn','sens'])$(i).hidden=true;
+ $('lobbyCode').textContent='…';$('lobbyLink').textContent='';$('startRound').disabled=true;$('startRound').textContent='Rennen starten';
+ $('lobbyCourse').textContent='Mondbuggy-Rennen · 3 Runden · die Handys sind die Lenkräder';
+ show('lobby','Verbindung wird vorbereitet …');
+ host(code=>{
+  $('lobbyCode').textContent=code;
+  const url=`${location.origin}${location.pathname}?join=${code}`;
+  $('lobbyLink').textContent=url;qr($('lobbyQr'),url);
+  show('lobby','Öffne diese Seite auf den Handys, tippe auf „Ich bin Spieler“ und gib den Code ein.');
+ },text=>show('lobby',text));
+}
 function begin(id,range){
  S.range=range;
  buildWorld(id,range?.from??0);newWind(theme.wind);
