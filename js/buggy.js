@@ -245,9 +245,14 @@ function physics(c,dt,inp){
  c.vel.copy(f2).multiplyScalar(vf).addScaledVector(r2,vl);
  // waagerecht bewegen, Hindernisse und Rand
  c.pos.x+=c.vel.x*dt;c.pos.z+=c.vel.z*dt;
+ const hit=(nx,nz,vn,lim)=>{ // Aufprall mit Normale (nx,nz): frontal bremst stark, streifen kaum (dann an der Wand entlang ausrichten)
+  const hard=-vn>lim;c.vel.x-=(hard?1.35:1.05)*vn*nx;c.vel.z-=(hard?1.35:1.05)*vn*nz;c.vel.multiplyScalar(hard?.6:.99);
+  if(!hard){const sg=Math.sign(c.vel.z*nx-c.vel.x*nz)||1;let dy=Math.atan2(-nz*sg,-nx*sg)-c.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));if(Math.abs(dy)<.6)c.yaw+=dy*.35}
+  if(-vn>4){c.suspV-=2;if(!race.multi||c===camCar())tone(140,60,.18,.12)}};
  for(const o of TS.obst){const dx=c.pos.x-o.x,dz=c.pos.z-o.z,d=Math.hypot(dx,dz),m=o.r+1.3;
-  if(d<m&&c.pos.y<T.height(o.x,o.z)+o.r*1.5+1){const nx=dx/(d||1),nz=dz/(d||1),vn=c.vel.x*nx+c.vel.z*nz;c.pos.x=o.x+nx*m;c.pos.z=o.z+nz*m;
-   if(vn<0){c.vel.x-=1.35*vn*nx;c.vel.z-=1.35*vn*nz;c.vel.multiplyScalar(.6);if(-vn>4){c.suspV-=2;if(!race.multi||c===camCar())tone(140,60,.18,.12)}}}}
+  if(d<m&&c.pos.y<T.height(o.x,o.z)+o.r*1.5+1){const nx=dx/(d||1),nz=dz/(d||1),vn=c.vel.x*nx+c.vel.z*nz;c.pos.x=o.x+nx*m;c.pos.z=o.z+nz*m;if(vn<0)hit(nx,nz,vn,4.5)}}
+ if(!c.air)for(const [x0,z0,x1,z1] of TS.walls){const ex=x1-x0,ez=z1-z0,l2=ex*ex+ez*ez,t=Math.max(0,Math.min(1,((c.pos.x-x0)*ex+(c.pos.z-z0)*ez)/l2)),px=x0+ex*t,pz=z0+ez*t,dx=c.pos.x-px,dz=c.pos.z-pz,d=Math.hypot(dx,dz),m=1.5;
+  if(d<m){const nx=dx/(d||1),nz=dz/(d||1),vn=c.vel.x*nx+c.vel.z*nz;c.pos.x=px+nx*m;c.pos.z=pz+nz*m;if(vn<0)hit(nx,nz,vn,7)}}
  const r=Math.hypot(c.pos.x-C.x,c.pos.z-C.z);if(r>RAD-12){const nx=(c.pos.x-C.x)/r,nz=(c.pos.z-C.z)/r;c.pos.x=C.x+nx*(RAD-12);c.pos.z=C.z+nz*(RAD-12);const vn=c.vel.x*nx+c.vel.z*nz;if(vn>0){c.vel.x-=vn*nx*1.3;c.vel.z-=vn*nz*1.3}
   if(!race.multi&&performance.now()/1000>msgUntil)msg('Hier ist das Gelände zu Ende. Zurück zur Strecke!',2)}
  // Looping-Einstieg und Tunnelwände
