@@ -56,7 +56,7 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
 (function loop(now=prev){
  requestAnimationFrame(loop);
  const menus=!$('screens').hidden;
- if(S.pad&&!menus){prev=now;if(S.holding)S.charge=S.motion?norm():(1-Math.cos((now-S.t0)/450))/2;bar();return}
+ if(S.pad&&!menus&&!S.buggy){prev=now;if(S.holding)S.charge=S.motion?norm():(1-Math.cos((now-S.t0)/450))/2;bar();return}
  const busy=probe.on||ov.on||fly.on||fps.on||S.lander||S.buggy||fireworksActive()||S.flying||S.holding||S.turn||now-S.swingAt<1800||now-S.changeAt<1600;
  if(!busy&&now-prev<IDLE_MS)return;
  const dt=Math.min(.05,(now-prev)/1000);prev=now;

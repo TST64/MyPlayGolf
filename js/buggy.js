@@ -10,8 +10,10 @@
 //   Steuerung: W/S bzw. Pfeil hoch/runter Gas und Bremse (rückwärts), A/D bzw. Pfeil links/rechts lenken, Leertaste
 //   Handbremse (Drift), R zurück auf die Strecke (3 s Strafe), C Kamera. Am Bildschirm Lenkknöpfe, Gas- und Bremspedal;
 //   auf Handy und Tablet kann man auch durch Kippen des Geräts lenken. Kamera frei: ziehen dreht, Rad/zwei Finger zoomen.
-// Mit mehreren (startBuggy(players), über die Lobby wie beim Golf): Jeder fährt seinen Buggy mit dem Handy
-//   (Nachrichten drive/reset, siehe net.js), der Bildschirm rechnet alle Buggys und zeigt das Rennen. Eine Regie wechselt
+// Mit mehreren (über die Lobby wie beim Golf): Jedes Handy zeigt sein eigenes Rennen in 3D und rechnet seinen Buggy
+//   selbst (startBuggyClient, keine Verzögerung beim Lenken); es schickt etwa 15-mal je Sekunde Lage, Runde und Tore
+//   an den Bildschirm (Nachricht car). Der Bildschirm (startBuggy(players)) rechnet nichts, setzt die Buggys an die
+//   gemeldeten Stellen (weich nachgeführt), verteilt alle Positionen an die Handys (cars) und zeigt das Rennen. Eine Regie wechselt
 //   die Kamera: Führender von hinten, Hubschrauber über dem Feld, Fahrersicht, Verfolger; Looping und Ziel werden
 //   automatisch gezeigt. Tabelle mit Platzierung, Runde und Abstand; am Ende Siegerehrung.
 import * as THREE from 'three';
@@ -81,14 +83,14 @@ let dustI=0;function puff(x,y,z,vx,vy,vz){const d=dust[dustI++%dust.length];d.s.
 // ---------- Zustand ----------
 let T=null,TS=null,base=null;
 const cars=[];                     // je Fahrer: Modell, Lage, Eingabe, Rundenstand
-const race={on:false,multi:false,phase:'',t:0,count:0,raceT:0,winT:null,order:[],ended:false,rec:[]};
+const race={on:false,multi:false,client:false,me:null,ready:new Set(),wait:0,phase:'',t:0,count:0,raceT:0,winT:null,order:[],ended:false,rec:[]};
 // Geist: die Spur der schnellsten Online-Zeit, als durchsichtiger weißer Buggy
 let ghost=null,ghostCar=null;const GHOST_HZ=10;
 function ghostModel(){if(ghostCar)return ghostCar;const m=makeCar(0xffffff);
  m.car.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.3;o.material.depthWrite=false;o.castShadow=false}});
  m.A.astro.visible=true;seat(m.A,0);return ghostCar=m}
 function showGhost(){
- if(!ghost||race.multi||!ghostCar){if(ghostCar)ghostCar.car.visible=false;return}
+ if(!ghost||race.multi||race.client||!ghostCar){if(ghostCar)ghostCar.car.visible=false;return}
  const f=(race.phase==='count'?0:race.raceT)*ghost.hz,i=Math.floor(f),u=f-i,a=ghost.samples[Math.min(i,ghost.samples.length-1)],b=ghost.samples[Math.min(i+1,ghost.samples.length-1)];
  if(i>=ghost.samples.length){ghostCar.car.visible=false;return}
  let dy=b[3]-a[3];dy=Math.atan2(Math.sin(dy),Math.cos(dy));
@@ -102,7 +104,7 @@ let msgUntil=0;const msg=(t,sec=3)=>{$('bMsg').textContent=t;msgUntil=performanc
 let tellPlayer=()=>{},hooks={};   // Nachricht an ein Handy (setzt net.js), Rückmeldungen ans Netz
 
 function newCar(p,k){
- const c={id:p.id,name:p.name,color:p.color,p,m:makeCar(p.color),input:{steer:0,gas:false,brake:false,hand:false},
+ const c={remote:false,tgt:null,id:p.id,name:p.name,color:p.color,p,m:makeCar(p.color),input:{steer:0,gas:false,brake:false,hand:false},
   pos:new THREE.Vector3(),vel:new THREE.Vector3(),vy:0,yaw:0,air:false,steer:0,pitch:0,roll:0,susp:0,suspV:0,loop:null,fall:false,
   sNear:0,lap:0,next:1,lapStart:0,laps:[],penalty:0,done:null,progress:0,res:{vf:0},k};
  cars.push(c);return c;
@@ -113,46 +115,81 @@ export function startBuggy(players=null,opt={}){
  // Kraterebene unter der Rennstrecke einebnen, dann den Mond bauen
  plainHook.f=(x,z,y)=>{const r=Math.hypot(x-C.x,z-C.z);if(r>RAD+200)return y;const tg=plainH(x,z)-.5;return r<RAD?tg:tg+(y-tg)*ease((r-RAD)/200)};
  buildWorld('mond',0,true);
- S.buggy=true;race.on=true;race.multi=!!players;document.documentElement.classList.add('buggy');document.documentElement.classList.toggle('buggyMulti',race.multi);show(null);
+ S.buggy=true;race.on=true;race.multi=!!players;race.client=false;document.documentElement.classList.add('buggy');document.documentElement.classList.toggle('buggyMulti',race.multi);show(null);
  $('buggy').hidden=false;$('bResult').hidden=true;golfer.visible=false;flagPin.visible=false;
  if(opt.tell)tellPlayer=opt.tell;hooks=opt;
  T??=buildTrack();
  if(!TS){TS=buildTrackScene(T,Q().quads)}if(!TS.group.parent)scene.add(TS.group);
  base??=buildLunaBase(hole.pin,hole.height);if(!base.group.parent)scene.add(base.group);
  for(const c of cars){scene.remove(c.m.car)}cars.length=0;
- (players||[{id:'local',name:'Du',color:0xe8503a}]).forEach((p,k)=>newCar(p,k));
+ (players||[{id:'local',name:'Du',color:0xe8503a}]).forEach((p,k)=>{newCar(p,k).remote=race.multi});
  // Startaufstellung: zwei nebeneinander, alle 9 m eine Reihe dahinter
  cars.forEach((c,k)=>{placeAt(c,T.N-6-Math.floor(k/2)*5,cars.length>1?(k%2?3:-3):0)});
- race.phase='count';race.t=0;race.count=3.2;race.raceT=0;race.winT=null;race.ended=false;race.order=cars.slice();race.rec=[];
+ race.phase=race.multi?'wait':'count';race.ready=new Set();race.wait=0;race.t=0;race.count=3.2;race.raceT=0;race.winT=null;race.ended=false;race.order=cars.slice();race.rec=[];
  $('bBoard').hidden=true;
  // Geist der schnellsten Online-Zeit holen (allein; ohne Internet einfach ohne Geist)
- if(!race.multi&&!ghost)bestGhost().then(g=>{if(!g)return;ghost=g;ghostModel();if(race.on&&!race.multi)msg(`Der Geist fährt mit: ${g.name} (${fmt(g.total)})`,4)}).catch(e=>console.warn('Keine Online-Bestenliste',e));
+ if(!race.multi&&!opt.client&&!ghost)bestGhost().then(g=>{if(!g)return;ghost=g;ghostModel();if(race.on&&!race.multi)msg(`Der Geist fährt mit: ${g.name} (${fmt(g.total)})`,4)}).catch(e=>console.warn('Keine Online-Bestenliste',e));
  for(const g of TS.gates)g.mat.color.setHex(0x3aa0ff);
  camSt.uy=camSt.up=0;camSt.zoom=1;camSt.shot='';dir.t=0;dir.i=0;setCam(race.multi?camMulti:camMode,false);
- if(race.multi)msg(`${cars.length} Fahrer am Start. Gesteuert wird mit den Handys.`,4);
- else msg(matchMedia('(pointer:fine)').matches?'W/S Gas und Bremse, A/D lenken, Leertaste Handbremse, R zurück auf die Strecke. 3 Runden, alle Tore durchfahren!':'Gas und Bremse rechts, lenken links (oder Gerät kippen). 3 Runden, alle Tore durchfahren!',6);
+ if(race.multi)msg(`${cars.length} Fahrer am Start. Warte auf die Handys …`,15);
+ else if(!opt.client)msg(matchMedia('(pointer:fine)').matches?'W/S Gas und Bremse, A/D lenken, Leertaste Handbremse, R zurück auf die Strecke. 3 Runden, alle Tore durchfahren!':'Gas und Bremse rechts, lenken links (oder Gerät kippen). 3 Runden, alle Tore durchfahren!',6);
  standings();
 }
+// Handy: eigenes Rennen in 3D. me = eigene Spieler-id, roster = [{id,name,color}] in Startreihenfolge.
+// opt: send(m) an den Bildschirm, input() → {steer,gas,brake,hand}, update(m) für die Anzeige am Handy (wie race-Nachrichten)
+export function startBuggyClient(me,roster,opt){
+ startBuggy(null,{client:true});race.client=true;race.me=me;hooks=opt;tellPlayer=(c,m)=>opt.update(m);
+ for(const c of cars){scene.remove(c.m.car)}cars.length=0;
+ roster.forEach((p,k)=>{newCar(p,k).remote=p.id!==me});
+ cars.forEach((c,k)=>{placeAt(c,T.N-6-Math.floor(k/2)*5,cars.length>1?(k%2?3:-3):0)});
+ race.phase='wait';race.order=cars.slice();$('bMsg').textContent='';
+ opt.send({t:'ready'});
+}
+// Nachrichten an das Handy-Rennen: count (Ampel startet), cars (Lage der anderen), race mit end (Rennen vorbei)
+export function raceNet(m){
+ if(!race.on||!race.client)return;
+ if(m.t==='count'&&race.phase==='wait'){race.phase='count';race.count=3.2}
+ if(m.t==='cars')for(const r of m.l){const c=cars.find(c=>c.id===r[0]);if(c&&c.remote)setTgt(c,r)}
+ if(m.t==='race'&&m.end)race.phase='done';
+}
+// Bildschirm: Nachrichten der Handys (ready, car)
+export function raceMsg(id,m){
+ if(!race.on||!race.multi)return;const c=cars.find(c=>c.id===id);if(!c)return;
+ if(m.t==='ready')race.ready.add(id);
+ if(m.t==='car'){setTgt(c,m.l);c.lap=m.lap;c.next=m.next;c.progress=m.prog;c.penalty=m.pen||0;if(m.laps)c.laps=m.laps;if(m.done!=null&&c.done==null)c.done=m.done}
+}
+// Lage eines anderen Buggys: [id,x,y,z,vx,vz,yaw,pitch,roll,lenkung,tempo,inDerLuft,looping]
+function setTgt(c,r){c.tgt={pos:new THREE.Vector3(r[1],r[2],r[3]),vel:new THREE.Vector3(r[4],0,r[5]),yaw:r[6],p:r[7],r:r[8],s:r[9],vf:r[10],air:!!r[11],lp:r[12],t:performance.now()/1000}}
+function stateOf(c){const f=x=>Math.round(x*100)/100;return[c.id,f(c.pos.x),f(c.pos.y),f(c.pos.z),f(c.vel.x),f(c.vel.z),f(c.yaw),f(c.pitch),f(c.roll),f(c.steer),f(c.res.vf),c.air?1:0,c.loop?f(c.loop.th):-1]}
+// anderen Buggy weich an die gemeldete Stelle führen (mit dem gemeldeten Tempo vorausgerechnet)
+function remoteStep(c,dt){
+ const g=c.tgt;if(!g)return;const ahead=Math.min(.3,performance.now()/1000-g.t);
+ const want=g.pos.clone().addScaledVector(g.vel,ahead);if(c.pos.distanceTo(want)>25)c.pos.copy(want);else c.pos.lerp(want,Math.min(1,dt*12));
+ let d=g.yaw-c.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));c.yaw+=d*Math.min(1,dt*12);
+ c.vel.copy(g.vel);c.steer=g.s;c.air=g.air;c.res={vf:g.vf};c.loop=g.lp>=0?{th:g.lp}:null;if(c.loop)c.pitch=g.lp;
+}
+const me=()=>race.client?cars.find(c=>c.id===race.me):cars[0];
 // Buggy auf die Strecke stellen (Index i, seitlich lat), stehend, in Fahrtrichtung
 function placeAt(c,i,lat=0){
  i=(i+T.N)%T.N;const nx=-T.TZ[i],nz=T.TX[i];
  c.loop=null;c.fall=false;c.pos.set(T.X[i]+nx*lat,T.HS[i],T.Z[i]+nz*lat);c.yaw=Math.atan2(T.TX[i],-T.TZ[i]);c.vel.set(0,0,0);c.vy=0;c.air=false;c.pitch=c.roll=0;c.steer=0;c.sNear=i*T.ds;
 }
 function toTrack(c){if(race.phase!=='race'||c.done!=null)return;const q=T.nearest(c.pos.x,c.pos.z);placeAt(c,q?q.i:Math.round(c.sNear/T.ds));c.penalty+=PENALTY;
- if(race.multi)tellPlayer(c,{t:'race',msg:`Zurück auf die Strecke (+${PENALTY} s)`});else msg(`Zurück auf die Strecke (+${PENALTY} s)`,2)}
+ if(race.multi||race.client)tellPlayer(c,{t:'race',msg:`Zurück auf die Strecke (+${PENALTY} s)`});else msg(`Zurück auf die Strecke (+${PENALTY} s)`,2)}
 
 // ---------- Eingabe ----------
 // vom Handy (net.js): {s: Lenkung -1 … 1, g: Gas, b: Bremse, h: Handbremse}; reset: zurück auf die Strecke
 export function driveInput(id,m){const c=cars.find(c=>c.id===id);if(!c)return;
  if(m.t==='reset')return toTrack(c);
  c.input={steer:Math.max(-1,Math.min(1,+m.s||0)),gas:!!m.g,brake:!!m.b,hand:!!m.h}}
-addEventListener('keydown',e=>{if(!race.on)return;keys[e.code]=true;if(e.code==='KeyC'&&!e.repeat)nextCam();if(e.code==='KeyR'&&!e.repeat&&!race.multi)toTrack(cars[0]);
+addEventListener('keydown',e=>{if(!race.on)return;keys[e.code]=true;if(e.code==='KeyC'&&!e.repeat)nextCam();if(e.code==='KeyR'&&!e.repeat&&!race.multi)toTrack(me());
  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.code]=false});
 function bindHold(id,on,off){const b=$(id);b.onpointerdown=e=>{b.setPointerCapture?.(e.pointerId);on()};b.onpointerup=b.onpointercancel=b.onpointerleave=off;b.oncontextmenu=e=>e.preventDefault()}
 bindHold('bLeft',()=>touch.steer=-1,()=>{if(touch.steer<0)touch.steer=0});bindHold('bRight',()=>touch.steer=1,()=>{if(touch.steer>0)touch.steer=0});
 bindHold('bGas',()=>touch.gas=true,()=>touch.gas=false);bindHold('bBrake',()=>touch.brake=true,()=>touch.brake=false);
-$('bReset').onclick=()=>{if(!race.multi)toTrack(cars[0])};
+$('bReset').onclick=()=>{if(!race.multi)toTrack(me())};
+export const raceReset=()=>{if(race.client)toTrack(me())};
 $('bCam').onclick=()=>nextCam();
 $('bAgain').onclick=()=>{if(race.multi&&hooks.again)hooks.again();else startBuggy()};
 $('bMenu').onclick=$('bQuit').onclick=()=>{if(race.multi&&hooks.quit)hooks.quit();location.replace(location.pathname)};
@@ -167,7 +204,7 @@ function localInput(){
  if(orient&&!steer){const land=Math.abs(screen.orientation?.angle||0)===90,lr=land?orient.b*(screen.orientation.angle===90?1:-1):orient.g;steer=Math.max(-1,Math.min(1,lr/30))}
  return{steer,gas,brake,hand:!!keys.Space};
 }
-const say=(c,t,sec)=>{if(race.multi)tellPlayer(c,{t:'race',msg:t});else msg(t,sec)};
+const say=(c,t,sec)=>{if(race.multi||race.client)tellPlayer(c,{t:'race',msg:t});else msg(t,sec)};
 
 // ---------- Fahren ----------
 // Looping: Fahrt auf der Kreisbahn. Damit man mindestens 65 km/h braucht, rechnet der Looping mit einer
@@ -192,7 +229,8 @@ function physics(c,dt,inp){
  if(!c.air){
   const vmax=onTrack?26:15;let a=0;
   if(inp.gas)a+=7.5*Math.max(0,1-Math.max(0,vf)/vmax);
-  if(inp.brake){if(vf>.4)a-=13;else a-=5*Math.max(0,1+vf/7)}
+  if(inp.brake){if(vf>.4)a-=13;else if(!inp.park)a-=5*Math.max(0,1+vf/7)}
+  if(inp.park&&Math.abs(vf)<.4)vf=0; // vor dem Start und im Ziel: stehen bleiben, nicht rückwärts rollen
   a-=vf*(onTrack?.05:.22)+Math.sign(vf)*(onTrack?.25:.9);
   if(!inp.gas&&!inp.brake&&Math.abs(vf)<.5)vf*=.9;
   vf+=a*dt;
@@ -235,8 +273,10 @@ function physics(c,dt,inp){
 function bump(){
  for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){const a=cars[i],b=cars[j];if(a.loop||b.loop)continue;
   const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=Math.hypot(dx,dz);if(d>3.4||d<1e-3||Math.abs(a.pos.y-b.pos.y)>1.6)continue;
-  const nx=dx/d,nz=dz/d,o=(3.4-d)/2;a.pos.x-=nx*o;a.pos.z-=nz*o;b.pos.x+=nx*o;b.pos.z+=nz*o;
-  const rv=(b.vel.x-a.vel.x)*nx+(b.vel.z-a.vel.z)*nz;if(rv<0){const k=-rv*.85;a.vel.x-=nx*k;a.vel.z-=nz*k;b.vel.x+=nx*k;b.vel.z+=nz*k;a.suspV-=1;b.suspV-=1}}
+  if(a.remote&&b.remote)continue;
+  // mit einem anderen Handy-Buggy: nur den eigenen wegschieben (der andere wird auf seinem Handy gerechnet)
+  const wa=a.remote?0:b.remote?1:.5,wb=1-wa,nx=dx/d,nz=dz/d,o=3.4-d;a.pos.x-=nx*o*wa;a.pos.z-=nz*o*wa;b.pos.x+=nx*o*wb;b.pos.z+=nz*o*wb;
+  const rv=(b.vel.x-a.vel.x)*nx+(b.vel.z-a.vel.z)*nz;if(rv<0){const k=-rv*.85*2;if(!a.remote){a.vel.x-=nx*k*wa;a.vel.z-=nz*k*wa;a.suspV-=1}if(!b.remote){b.vel.x+=nx*k*wb;b.vel.z+=nz*k*wb;b.suspV-=1}}}
 }
 
 // ---------- Rennen ----------
@@ -246,10 +286,11 @@ function lapLogic(c,q){
  if(c.next<=TS.gates.length){const g=TS.gates[c.next-1];if(crossed(g.s)){if(!race.multi)g.mat.color.setHex(0x3aff7a);if(!race.multi)tone(880,1320,.12,.07);c.next++;if(race.multi)tellPlayer(c,{t:'race',gate:c.next})}}
  // Ziellinie (s = 0): über das Streckenende hinweg
  if(prev>T.L-40&&s<40&&near){
+  if(!c.started){c.started=true;return} // erstes Überfahren direkt nach dem Start
   if(c.next>TS.gates.length){const lt=race.raceT-c.lapStart;c.laps.push(lt);c.lapStart=race.raceT;c.lap++;c.next=1;if(!race.multi)for(const g of TS.gates)g.mat.color.setHex(0x3aa0ff);
    if(!race.multi){tone(660,990,.15,.08);tone(990,1320,.2,.08,.15)}
    if(c.lap>=LAPS){c.done=race.raceT+c.penalty;if(race.winT==null){race.winT=race.raceT;if(race.multi){msg(`${c.name} gewinnt!`,4);tone(660,990,.2,.1);tone(990,1320,.4,.1,.2)}}
-    if(!race.multi)return finishSolo();say(c,`Im Ziel! Zeit ${fmt(c.done)}`,4)}
+    if(!race.multi&&!race.client)return finishSolo();say(c,`Im Ziel! Zeit ${fmt(c.done)}`,4)}
    else say(c,`Runde ${c.lap}: ${fmt(lt)}${c.lap===LAPS-1?' – letzte Runde!':''}`,3)}
   else say(c,`Tor ${c.next} verpasst! Zurück und durchfahren.`,3);
  }
@@ -310,7 +351,9 @@ export function buggyTick(dt,sec){
  if(!race.on)return;
  dt=Math.min(dt,.05);race.t+=dt;
  if(msgUntil&&sec>msgUntil){msgUntil=0;$('bMsg').textContent=''}
- const solo=race.multi?null:localInput();
+ const solo=race.multi?null:race.client?hooks.input():localInput();
+ // Bildschirm: Ampel, sobald alle Handys bereit sind (spätestens nach 15 s)
+ if(race.multi&&race.phase==='wait'){race.wait+=dt;if(race.ready.size>=cars.length||race.wait>15){race.phase='count';race.count=3.2;hooks.broadcast?.({t:'count'});$('bMsg').textContent=''}}
  if(race.phase==='count'){
   const before=Math.ceil(race.count);race.count-=dt;const now=Math.ceil(race.count);
   if(now!==before&&now>0)tone(520,520,.15,.08);
@@ -320,9 +363,10 @@ export function buggyTick(dt,sec){
  }
  if(race.phase==='race'){race.raceT+=dt;
   // Spur für den Geist mitschreiben (10-mal je Sekunde)
-  if(!race.multi&&race.rec.length<race.raceT*GHOST_HZ){const c=cars[0];race.rec.push([c.pos.x,c.pos.z,c.pos.y,c.yaw])}}
+  if(!race.multi&&!race.client&&race.rec.length<race.raceT*GHOST_HZ){const c=cars[0];race.rec.push([c.pos.x,c.pos.z,c.pos.y,c.yaw])}}
  for(const c of cars){
-  const stop={steer:0,gas:false,brake:true,hand:false};
+  const stop={steer:0,gas:false,brake:true,hand:false,park:true};
+  if(c.remote){remoteStep(c,dt);continue}
   const inp=race.phase!=='race'||c.done!=null?stop:solo||c.input;
   let res;for(let k=0;k<2;k++)res=physics(c,dt/2,inp);
   c.res=res;lapLogic(c,res.q);
@@ -331,10 +375,18 @@ export function buggyTick(dt,sec){
  // Reihenfolge: Fertige nach Zielzeit, dann nach Fortschritt
  race.order=cars.slice().sort((a,b)=>(a.done!=null||b.done!=null)?((a.done??1e9)-(b.done??1e9)):b.progress-a.progress);
  if(race.multi&&race.phase==='race'){
+  // Sieger: der erste, der eine Zielzeit meldet
+  if(race.winT==null){const w=cars.filter(c=>c.done!=null).sort((a,b)=>a.done-b.done)[0];if(w){race.winT=race.raceT;msg(`${w.name} gewinnt!`,4);tone(660,990,.2,.1);tone(990,1320,.4,.1,.2);for(const c of cars)if(c!==w)tellPlayer(c,{t:'race',msg:`${w.name} gewinnt! Fahr ins Ziel.`})}}
   const all=cars.every(c=>c.done!=null);if(all||(race.winT!=null&&race.raceT-race.winT>AFTER_WIN))finishMulti();
   // alle halbe Sekunde jedem Handy Platz, Runde, Tor und Tempo schicken
   if(Math.floor(race.t*2)!==Math.floor((race.t-dt)*2))race.order.forEach((c,i)=>tellPlayer(c,{t:'race',place:i+1,of:cars.length,lap:Math.min(LAPS,c.lap+1),laps:LAPS,gate:c.next,kmh:Math.round(Math.abs(c.res.vf)*3.6),done:c.done!=null}));
  }
+ // Handy: eigene Lage an den Bildschirm (15-mal je Sekunde), Anzeige am Handy (4-mal je Sekunde)
+ if(race.client){const c=me(),tick=n=>Math.floor(race.t*n)!==Math.floor((race.t-dt)*n);
+  if(tick(15))hooks.send({t:'car',l:stateOf(c),lap:c.lap,next:c.next,prog:Math.round(c.progress),pen:c.penalty,done:c.done,laps:c.laps.map(t=>Math.round(t*100)/100)});
+  if(tick(4))hooks.update({t:'race',lap:Math.min(LAPS,c.lap+1),laps:LAPS,kmh:Math.round(Math.abs(c.res.vf)*3.6)})}
+ // Bildschirm: Lage aller Buggys an alle Handys (10-mal je Sekunde)
+ if(race.multi&&Math.floor(race.t*10)!==Math.floor((race.t-dt)*10))hooks.broadcast?.({t:'cars',l:cars.map(stateOf)});
  if(Math.floor(race.t*4)!==Math.floor((race.t-dt)*4))standings();
  for(const c of cars)pose(c,dt);
  showGhost();
@@ -342,7 +394,7 @@ export function buggyTick(dt,sec){
  for(const d of dust){if(!d.s.visible)continue;d.life-=dt*.8;if(d.life<=0){d.s.visible=false;continue}d.v.y-=G*dt;d.s.position.addScaledVector(d.v,dt);const gy=T.height(d.s.position.x,d.s.position.z);if(d.s.position.y<gy){d.s.position.y=gy;d.v.multiplyScalar(.3)}
   d.s.material.opacity=.5*d.life;d.s.scale.setScalar(.6+(1-d.life)*2.4)}
  TS.tick(sec);
- const cc=camCar();buggySound(Math.abs(cc.res.vf),(race.multi?cc.input.gas:solo?.gas)?1:0,false,cc.air);
+ const cc=camCar();buggySound(Math.abs(cc.res.vf),(race.multi?cc.tgt?.vf>0:solo?.gas)?1:0,false,cc.air);
  camera(dt,sec);
  followSun(cc.pos);
  hud();
@@ -363,7 +415,7 @@ function pose(c,dt){
  m.wheelG.rotation.x=c.steer*1.2;seat(m.A,c.steer);
 }
 function hud(){
- const b=best(),c=cars[0];
+ const b=best(),c=me();
  if(race.multi){const cc=camCar(),i=race.order.indexOf(cc);
   $('bHud').innerHTML=`<span>Zeit <b>${fmt(race.phase==='count'?0:race.raceT)}</b></span><span>${LAPS} Runden</span>`+(dir.label?`<span>Kamera <b>${dir.label}</b></span>`:'');
   $('bSpeed').textContent=`${cc.name} · P${i+1} · ${Math.round(Math.abs(cc.res.vf)*3.6)} km/h`;return}
@@ -383,14 +435,15 @@ const dir={t:0,i:0,car:null,label:'',shots:[['fuehrung',8],['heli',7],['fahrer',
 function setCam(m,say=true){
  if(race.multi){camMulti=m;$('bCam').textContent='🎥 '+CAMS_MULTI[m];if(say)msg('Kamera: '+CAMS_MULTI[m],1.5);return}
  camMode=m;try{localStorage.golfBuggyCam=m}catch(e){}$('bCam').textContent='🎥 '+CAMS[m];if(say)msg('Kamera: '+CAMS[m],1.5)}
+export const nextBuggyCam=()=>nextCam();
 function nextCam(){if(race.multi){const o=Object.keys(CAMS_MULTI);return setCam(o[(o.indexOf(camMulti)+1)%o.length])}const o=Object.keys(CAMS);setCam(o[(o.indexOf(camMode)+1)%o.length])}
-function camCar(){return race.multi?(dir.car&&cars.includes(dir.car)?dir.car:race.order[0]||cars[0]):cars[0]}
+function camCar(){return race.multi?(dir.car&&cars.includes(dir.car)?dir.car:race.order[0]||cars[0]):me()}
 function director(dt){
  dir.t+=dt;const lead=race.order[0];
  // Vorrang: wer im Looping ist oder gerade hoch springt; im Ziel der Sieger
  const loopCar=cars.find(c=>c.loop||c.fall),air=cars.find(c=>c.air&&c.pos.y-T.height(c.pos.x,c.pos.z)>3);
  if(race.phase==='done'){dir.car=race.order[0];dir.label='Sieger';return'sieger'}
- if(race.phase==='count'){dir.car=lead;dir.label='Start';return'start'}
+ if(race.phase==='count'||race.phase==='wait'){dir.car=lead;dir.label='Start';return'start'}
  if(camMulti!=='regie'){dir.car=camMulti==='fahrer'&&dir.car?dir.car:lead;dir.label=CAMS_MULTI[camMulti];return camMulti==='fuehrung'?'verfolger':camMulti}
  if(loopCar){dir.car=loopCar;dir.label=`Looping – ${loopCar.name}`;return'looping'}
  if(air&&dir.shot!=='heli'){dir.car=air;dir.label=`Sprung – ${air.name}`;return'verfolger'}
@@ -415,7 +468,7 @@ function camera(dt,sec){
  camSt.fov0??=cam.fov;
  let shot=race.multi?director(dt):camMode;const c=camCar();
  if(!race.multi&&(c.loop||c.fall))shot='looping';
- if(!race.multi&&race.phase==='count')shot='start';
+ if(!race.multi&&(race.phase==='count'||race.phase==='wait'))shot='start';
  const p=c.pos,fwd=new THREE.Vector3(Math.sin(c.yaw),0,-Math.cos(c.yaw)),right=new THREE.Vector3(Math.cos(c.yaw),0,Math.sin(c.yaw)),vf=c.res.vf;
  const want=new THREE.Vector3(),look=new THREE.Vector3();let fov=60,k=1-Math.pow(.9,dt*60);
  if(shot==='looping'){const top=T.loopPoint(Math.PI),nx=-T.TZ[T.iL],nz=T.TX[T.iL];want.set(top.x-nx*30,T.HS[T.iL]+LOOP.R*.8,top.z-nz*30);look.copy(p);fov=55}
