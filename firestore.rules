@@ -1,0 +1,48 @@
+// Sicherheitsregeln für das Firebase-Projekt „Schwungloch“ (Firestore).
+// In der Firebase-Konsole: Firestore → Regeln → den ganzen Text ersetzen → Veröffentlichen.
+// Jeder darf lesen. Schreiben nur mit anonymer Anmeldung, nur neue Einträge mit plausiblen Werten, kein Ändern und
+// kein Löschen. Eine Spur (Geist) gehört immer zu einer eigenen Zeit mit derselben id.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Zeiten des Mondbuggy-Rennens (allein, 3 Runden). Die Strecke ist gut 1,8 km lang, Höchsttempo 94 km/h:
+    // eine Runde dauert mindestens etwa 70 s, darum gelten nur Runden über 45 s und Gesamtzeiten über 140 s.
+    match /buggy_zeiten/{id} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['name','uid','total','lap','laps','penalty','at','v'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 16
+        && request.resource.data.total is number
+        && request.resource.data.total > 140 && request.resource.data.total < 3600
+        && request.resource.data.lap is number
+        && request.resource.data.lap > 45 && request.resource.data.lap <= request.resource.data.total
+        && request.resource.data.laps is list && request.resource.data.laps.size() == 3
+        && request.resource.data.penalty is number && request.resource.data.penalty >= 0
+        && request.resource.data.at == request.time
+        && request.resource.data.v == 1;
+      allow update, delete: if false;
+    }
+
+    // Gefahrene Spur zu einer Zeit (Geist), höchstens etwa 100 kB
+    match /buggy_geister/{id} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid','ghost','hz','v'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.ghost is string && request.resource.data.ghost.size() < 140000
+        && request.resource.data.hz is number
+        && request.resource.data.v == 1
+        && exists(/databases/$(database)/documents/buggy_zeiten/$(id))
+        && get(/databases/$(database)/documents/buggy_zeiten/$(id)).data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // alles andere gesperrt
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

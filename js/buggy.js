@@ -4,7 +4,9 @@
 // Looping: mit mindestens 65 km/h hinein, sonst fällt der Buggy oben herunter. Tunnel mit Lauflichtern.
 // In der Luft lässt sich nicht lenken (er fliegt geradeaus weiter).
 //
-// Allein (startBuggy()): gegen die Uhr, Bestzeiten bleiben auf dem Gerät (localStorage golfBuggy).
+// Allein (startBuggy()): gegen die Uhr, Bestzeiten bleiben auf dem Gerät (localStorage golfBuggy). Dazu die
+//   Online-Bestenliste (online.js): Nach dem Rennen kann man seine Zeit eintragen; der Geist der schnellsten Zeit
+//   fährt halb durchsichtig mit.
 //   Steuerung: W/S bzw. Pfeil hoch/runter Gas und Bremse (rückwärts), A/D bzw. Pfeil links/rechts lenken, Leertaste
 //   Handbremse (Drift), R zurück auf die Strecke (3 s Strafe), C Kamera. Am Bildschirm Lenkknöpfe, Gas- und Bremspedal;
 //   auf Handy und Tablet kann man auch durch Kippen des Geräts lenken. Kamera frei: ziehen dreht, Rad/zwei Finger zoomen.
@@ -27,6 +29,7 @@ import {makeAstronaut} from './world/astronaut.js';
 import {pin as flagPin} from './world/scenery.js';
 import {buggySound,tone} from './audio.js';
 import {Q} from './quality.js';
+import {topTimes,submitTime,bestGhost,packGhost} from './online.js';
 
 const G=1.62,LAPS=3,PENALTY=3,WB=2.5; // Schwerkraft, Runden, Strafsekunden fürs Zurücksetzen, Radstand (m)
 const AFTER_WIN=40;                    // so lange nach dem Sieger dürfen die anderen noch ins Ziel (s)
@@ -78,7 +81,19 @@ let dustI=0;function puff(x,y,z,vx,vy,vz){const d=dust[dustI++%dust.length];d.s.
 // ---------- Zustand ----------
 let T=null,TS=null,base=null;
 const cars=[];                     // je Fahrer: Modell, Lage, Eingabe, Rundenstand
-const race={on:false,multi:false,phase:'',t:0,count:0,raceT:0,winT:null,order:[],ended:false};
+const race={on:false,multi:false,phase:'',t:0,count:0,raceT:0,winT:null,order:[],ended:false,rec:[]};
+// Geist: die Spur der schnellsten Online-Zeit, als durchsichtiger weißer Buggy
+let ghost=null,ghostCar=null;const GHOST_HZ=10;
+function ghostModel(){if(ghostCar)return ghostCar;const m=makeCar(0xffffff);
+ m.car.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.3;o.material.depthWrite=false;o.castShadow=false}});
+ m.A.astro.visible=true;seat(m.A,0);return ghostCar=m}
+function showGhost(){
+ if(!ghost||race.multi||!ghostCar){if(ghostCar)ghostCar.car.visible=false;return}
+ const f=(race.phase==='count'?0:race.raceT)*ghost.hz,i=Math.floor(f),u=f-i,a=ghost.samples[Math.min(i,ghost.samples.length-1)],b=ghost.samples[Math.min(i+1,ghost.samples.length-1)];
+ if(i>=ghost.samples.length){ghostCar.car.visible=false;return}
+ let dy=b[3]-a[3];dy=Math.atan2(Math.sin(dy),Math.cos(dy));
+ ghostCar.car.visible=true;ghostCar.car.position.set(a[0]+(b[0]-a[0])*u,a[2]+(b[2]-a[2])*u,a[1]+(b[1]-a[1])*u);ghostCar.car.rotation.set(0,0,0);ghostCar.car.rotateY(-(a[3]+dy*u)-Math.PI/2);
+}
 const keys={};const touch={steer:0,gas:false,brake:false};let orient=null,orientRef=null;
 const best=()=>{try{return JSON.parse(localStorage.golfBuggy||'{}')}catch(e){return{}}};
 export const buggyOn=()=>race.on;
@@ -108,7 +123,10 @@ export function startBuggy(players=null,opt={}){
  (players||[{id:'local',name:'Du',color:0xe8503a}]).forEach((p,k)=>newCar(p,k));
  // Startaufstellung: zwei nebeneinander, alle 9 m eine Reihe dahinter
  cars.forEach((c,k)=>{placeAt(c,T.N-6-Math.floor(k/2)*5,cars.length>1?(k%2?3:-3):0)});
- race.phase='count';race.t=0;race.count=3.2;race.raceT=0;race.winT=null;race.ended=false;race.order=cars.slice();
+ race.phase='count';race.t=0;race.count=3.2;race.raceT=0;race.winT=null;race.ended=false;race.order=cars.slice();race.rec=[];
+ $('bBoard').hidden=true;
+ // Geist der schnellsten Online-Zeit holen (allein; ohne Internet einfach ohne Geist)
+ if(!race.multi&&!ghost)bestGhost().then(g=>{if(!g)return;ghost=g;ghostModel();if(race.on&&!race.multi)msg(`Der Geist fährt mit: ${g.name} (${fmt(g.total)})`,4)}).catch(e=>console.warn('Keine Online-Bestenliste',e));
  for(const g of TS.gates)g.mat.color.setHex(0x3aa0ff);
  camSt.uy=camSt.up=0;camSt.zoom=1;camSt.shot='';dir.t=0;dir.i=0;setCam(race.multi?camMulti:camMode,false);
  if(race.multi)msg(`${cars.length} Fahrer am Start. Gesteuert wird mit den Handys.`,4);
@@ -246,6 +264,26 @@ function finishSolo(){
  $('bLines').replaceChildren(...[`Gesamtzeit ${fmt(total)}`+(c.penalty?` (davon ${c.penalty} s Strafe)`:''),'Runden: '+c.laps.map(fmt).join(' · '),
   `Beste Runde ${fmt(bl)}`+(recL?' – Rundenrekord!':` (Rekord ${fmt(b.lap)})`),rec?'':`Bestzeit ${fmt(b.total)}`].filter(Boolean).map(t=>{const p=document.createElement('p');p.textContent=t;return p}));
  setTimeout(()=>{$('bResult').hidden=false},1200);
+ board({name:'',total,lap:bl,laps:c.laps.map(t=>Math.round(t*100)/100),penalty:c.penalty});
+}
+// Online-Bestenliste im Ergebnis: Top 10, eigene Zeit eintragen (Name wie beim Mitspielen)
+async function board(entry){
+ const el=$('bBoard');el.hidden=false;el.replaceChildren(Object.assign(document.createElement('h3'),{textContent:'Weltrangliste'}),Object.assign(document.createElement('p'),{textContent:'Lade …'}));
+ const list=document.createElement('ol'),row=document.createElement('div'),name=document.createElement('input'),go=document.createElement('button');
+ row.className='row';name.maxLength=16;name.placeholder='Dein Name';try{name.value=localStorage.golfName||''}catch(e){}go.textContent='Zeit eintragen';row.append(name,go);
+ const show=(top,mine)=>{list.replaceChildren(...top.map((t,i)=>{const li=document.createElement('li');li.textContent=`${t.name} – ${fmt(t.total)}`;if(t.id===mine)li.className='me';return li}))};
+ let top=[];
+ try{top=await topTimes(10);el.replaceChildren(el.firstChild,list,row);show(top,null);
+  if(top.length>=10&&entry.total>=top[9].total){const p=document.createElement('p');p.textContent=`Platz 10 hat ${fmt(top[9].total)}. Eintragen kannst du trotzdem.`;el.append(p)}}
+ catch(e){console.warn(e);el.lastChild.textContent='Die Online-Bestenliste ist gerade nicht erreichbar.';return}
+ go.onclick=async()=>{
+  const n=name.value.trim();if(!n){name.focus();return}
+  try{localStorage.golfName=n}catch(e){}
+  go.disabled=true;go.textContent='Trage ein …';
+  try{const id=await submitTime({...entry,total:Math.round(entry.total*100)/100,lap:Math.round(entry.lap*100)/100,name:n},packGhost(race.rec),GHOST_HZ);
+   top=await topTimes(10);show(top,id);const at=top.findIndex(t=>t.id===id);go.textContent=at>=0?`Eingetragen: Platz ${at+1}`:'Eingetragen';ghost=null}
+  catch(e){console.warn(e);go.disabled=false;go.textContent='Nochmal versuchen'}
+ };
 }
 // Rennen mit mehreren: Ende, wenn alle im Ziel sind oder AFTER_WIN Sekunden nach dem Sieger; dann Siegerehrung
 function finishMulti(){
@@ -280,7 +318,9 @@ export function buggyTick(dt,sec){
   $('bBig').textContent=race.count>0?String(Math.max(1,now)):'';
   if(race.count<=0){race.phase='race';race.raceT=0;for(const c of cars){c.lapStart=0;c.sNear=c.sNear||T.L-6*T.ds}tone(880,880,.4,.1);$('bBig').textContent='Los!';setTimeout(()=>{if($('bBig').textContent==='Los!')$('bBig').textContent=''},900)}
  }
- if(race.phase==='race')race.raceT+=dt;
+ if(race.phase==='race'){race.raceT+=dt;
+  // Spur für den Geist mitschreiben (10-mal je Sekunde)
+  if(!race.multi&&race.rec.length<race.raceT*GHOST_HZ){const c=cars[0];race.rec.push([c.pos.x,c.pos.z,c.pos.y,c.yaw])}}
  for(const c of cars){
   const stop={steer:0,gas:false,brake:true,hand:false};
   const inp=race.phase!=='race'||c.done!=null?stop:solo||c.input;
@@ -297,6 +337,7 @@ export function buggyTick(dt,sec){
  }
  if(Math.floor(race.t*4)!==Math.floor((race.t-dt)*4))standings();
  for(const c of cars)pose(c,dt);
+ showGhost();
  // Staub
  for(const d of dust){if(!d.s.visible)continue;d.life-=dt*.8;if(d.life<=0){d.s.visible=false;continue}d.v.y-=G*dt;d.s.position.addScaledVector(d.v,dt);const gy=T.height(d.s.position.x,d.s.position.z);if(d.s.position.y<gy){d.s.position.y=gy;d.v.multiplyScalar(.3)}
   d.s.material.opacity=.5*d.life;d.s.scale.setScalar(.6+(1-d.life)*2.4)}
