@@ -137,7 +137,7 @@ function loopStep(dt){
   const t=new THREE.Vector3(T.TX[T.iL],0,T.TZ[T.iL]);st.vel.copy(t).multiplyScalar(Math.cos(L.th)*v);st.vy=Math.sin(L.th)*v;st.loop=null;st.air=true;st.fall=true;st.pitch=L.th;return}
  L.th+=v/R*dt;
  if(L.th>=Math.PI*2){const i=(T.iL+Math.round((L.th-Math.PI*2)*R/T.ds))%T.N;st.loop=null;st.pitch=0;st.air=false;st.vy=0;
-  st.pos.copy(T.loopPoint(0,L.lat)).addScaledVector(new THREE.Vector3(T.TX[T.iL],0,T.TZ[T.iL]),(L.th-Math.PI*2)*R);st.vel.set(T.TX[T.iL],0,T.TZ[T.iL]).multiplyScalar(v);msg('Looping geschafft!',1.5);tone(660,1320,.3,.08);return}
+  st.pos.copy(T.loopPoint(Math.PI*2,L.lat)).addScaledVector(new THREE.Vector3(T.TX[T.iL],0,T.TZ[T.iL]),(L.th-Math.PI*2)*R);st.vel.set(T.TX[T.iL],0,T.TZ[T.iL]).multiplyScalar(v);msg('Looping geschafft!',1.5);tone(660,1320,.3,.08);return}
  st.pos.copy(T.loopPoint(L.th,L.lat));st.pitch=L.th;
 }
 function physics(dt,inp){
@@ -170,8 +170,10 @@ function physics(dt,inp){
  const r=Math.hypot(st.pos.x-C.x,st.pos.z-C.z);if(r>RAD-12){const nx=(st.pos.x-C.x)/r,nz=(st.pos.z-C.z)/r;st.pos.x=C.x+nx*(RAD-12);st.pos.z=C.z+nz*(RAD-12);const vn=st.vel.x*nx+st.vel.z*nz;if(vn>0){st.vel.x-=vn*nx*1.3;st.vel.z-=vn*nz*1.3}if(performance.now()/1000>msgUntil)msg('Hier ist das Gelände zu Ende. Zurück zur Strecke!',2)}
  // Looping-Einstieg und Tunnelwände
  const q2=T.nearest(st.pos.x,st.pos.z);
- if(q&&q2&&!st.air&&vf>2&&q.s<LOOP.s&&q2.s>=LOOP.s&&q2.s-q.s<10&&Math.abs(q2.lat)<LOOP.w/2+2){
-  st.loop={th:(q2.s-LOOP.s)/LOOP.R,v0:Math.hypot(st.vel.x,st.vel.z),v:0,lat:Math.max(-LOOP.w/2+1.2,Math.min(LOOP.w/2-1.2,q2.lat))};
+ // Einfahrt nur von der rechten Spur (Mitte bei -shift/2); auf der linken Spur kommt man aus dem Looping heraus
+ const inLane=q2?q2.lat+LOOP.shift/2:99;
+ if(q&&q2&&!st.air&&vf>2&&q.s<LOOP.s&&q2.s>=LOOP.s&&q2.s-q.s<10&&Math.abs(inLane)<LOOP.w/2+1.5){
+  st.loop={th:(q2.s-LOOP.s)/LOOP.R,v0:Math.hypot(st.vel.x,st.vel.z),v:0,lat:Math.max(-LOOP.w/2+1.2,Math.min(LOOP.w/2-1.2,inLane))};
   if(st.loop.v0<LOOP.vmin)msg(`Zu langsam: ${Math.round(st.loop.v0*3.6)} km/h – der Looping braucht 65!`,2);return{vf,vl:0,onTrack:true,q:q2,loop:true}}
  if(q2&&T.inTunnel(q2.s)&&Math.abs(q2.lat)>T.W/2+.6){const sg=Math.sign(q2.lat),nx=-T.TZ[q2.i],nz=T.TX[q2.i],over=q2.lat-sg*(T.W/2+.6);
   st.pos.x-=nx*over;st.pos.z-=nz*over;const vn=st.vel.x*nx+st.vel.z*nz;if(vn*sg>0){st.vel.x-=vn*nx*1.3;st.vel.z-=vn*nz*1.3;st.vel.multiplyScalar(.85)}}

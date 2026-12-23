@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 
 export const C={x:520,z:-330},RAD=330,W=13;   // Mitte der Ebene, Radius, Fahrbahnbreite (m)
-// Looping auf der Startgeraden (nach der letzten Kurve Anlauf nehmen): Radius, Versatz zur Seite oben, Breite,
-// Mindesttempo am Einstieg (65 km/h). Tunnel mit Lauflichtern in der langen Linkskurve dahinter.
-export const LOOP={s:135,R:12,shift:10,w:9,vmin:18},TUNNEL={s0:590,s1:725,h:7.5};
+// Looping auf der Startgeraden (nach der letzten Kurve Anlauf nehmen): Einfahrt auf der rechten Spur, einmal herum,
+// Ausfahrt daneben auf der linken Spur (wie ein echter Looping, um shift Meter versetzt). Radius, Versatz, Breite der
+// Loopingbahn, Mindesttempo am Einstieg (65 km/h). Vor dem Looping trennt eine Leitwand die beiden Spuren. Tunnel mit Lauflichtern in der langen Linkskurve dahinter.
+export const LOOP={s:135,R:12,shift:8,w:7,vmin:18},TUNNEL={s0:590,s1:725,h:7.5};
 // Ebene: weiche Wellen, ein paar Meter Höhenunterschied
 export function plainH(x,z){const u=x-C.x,v=z-C.z;return 1.5+1.4*Math.sin(u*.012+1)*Math.cos(v*.010)+.6*Math.sin((u-v)*.025)+.25*Math.sin(u*.06)*Math.sin(v*.05)}
 // Eckpunkte des Kurses (relativ zur Mitte), geschlossen, weich verbunden
@@ -47,9 +48,10 @@ export function buildTrack(){
  function trackH(q){const j=q.al>=0?(q.i+1)%N:(q.i-1+N)%N,u=Math.min(1,Math.abs(q.al)/ds);return HS[q.i]+(HS[j]-HS[q.i])*u}
  function height(x,z){const g=plainH(x,z),q=nearest(x,z);if(!q)return g;const d=Math.abs(q.lat),h=trackH(q);if(d<=W/2)return h;if(d<W/2+7)return h+(g-h)*ease((d-W/2)/7);return g}
  const HS=hs;
- // Punkt im Looping: Winkel th (0 … 2π), seitlich u (m); Einstieg am Streckenpunkt iL
+ // Punkt im Looping: Winkel th (0 … 2π), seitlich u (m) zur Mitte der Loopingbahn; Einstieg am Streckenpunkt iL.
+ // Die Bahn wandert während der Umdrehung gleichmäßig von der rechten Spur (-shift/2) auf die linke (+shift/2).
  const iL=Math.round(LOOP.s/ds);
- function loopPoint(th,u=0){const x=X[iL],z=Z[iL],t=[TX[iL],TZ[iL]],n=[-TZ[iL],TX[iL]],R=LOOP.R,sh=LOOP.shift*(1-Math.cos(th))/2+u;
+ function loopPoint(th,u=0){const x=X[iL],z=Z[iL],t=[TX[iL],TZ[iL]],n=[-TZ[iL],TX[iL]],R=LOOP.R,sh=LOOP.shift*(th/(Math.PI*2)-.5)+u;
   return new THREE.Vector3(x+t[0]*R*Math.sin(th)+n[0]*sh,HS[iL]+R*(1-Math.cos(th)),z+t[1]*R*Math.sin(th)+n[1]*sh)}
  const inTunnel=s=>s>=TUNNEL.s0&&s<=TUNNEL.s1;
  return{N,L,ds,X,Z,TX,TZ,CV,HS,W,jumps,waveAt,nearest,height,iL,loopPoint,inTunnel};
@@ -134,9 +136,16 @@ export function buildTrackScene(T,quality){
   for(const sd of[-1,1]){const fx=top.x+nx*(w/2+7)+tx0*sd*7,fz=top.z+nz*(w/2+7)+tz0*sd*7,foot=new THREE.Vector3(fx,T.height(fx,fz),fz),head=top.clone().add(new THREE.Vector3(nx*(w/2+.5),0,nz*(w/2+.5))); // Stützen auf der Außenseite
    const L2=foot.distanceTo(head),beam=new THREE.Mesh(new THREE.CylinderGeometry(.35,.5,L2,8),M(0xc9ccd2));beam.position.copy(foot).add(head).multiplyScalar(.5);beam.lookAt(head);beam.rotateX(Math.PI/2);beam.castShadow=true;g.add(beam);
    obst.push({x:foot.x,z:foot.z,r:.9})}
-  // Schild davor: Mindesttempo
+  // Leitwand zwischen den Spuren vor dem Looping und Sperre der Ausfahrtspur von hinten (rot-weiße Betonelemente)
+  const blocks=[],tL=[T.TX[T.iL],T.TZ[T.iL]],nL=[-T.TZ[T.iL],T.TX[T.iL]],P0=[T.X[T.iL],T.Z[T.iL]],yL=T.HS[T.iL];
+  for(let d=-(R+30);d<=-.8;d+=1.1)blocks.push([d,0,0]);
+  for(let u=.9;u<=T.W/2+4;u+=1.1)blocks.push([-(R+30),u,Math.PI/2]);
+  const bi=new THREE.InstancedMesh(new THREE.BoxGeometry(1.05,.9,.45).translate(0,.45,0),M(0xffffff),blocks.length),ob=new THREE.Object3D(),cR=new THREE.Color(0xd8352a),cW=new THREE.Color(0xf2f2f2);
+  blocks.forEach(([d,u,r],k)=>{const x=P0[0]+tL[0]*d+nL[0]*u,z=P0[1]+tL[1]*d+nL[1]*u;ob.position.set(x,T.height(x,z),z);ob.rotation.set(0,-Math.atan2(tL[1],tL[0])+r,0);ob.updateMatrix();bi.setMatrixAt(k,ob.matrix);bi.setColorAt(k,k%2?cR:cW);obst.push({x,z,r:.55})});
+  bi.castShadow=true;g.add(bi);
+  // Schild davor auf der rechten Seite (Einfahrtspur): Mindesttempo
   const i=Math.max(0,T.iL-28),s=at(i),sp=canvasTex(128,128,(x)=>{x.fillStyle='#fff';x.beginPath();x.arc(64,64,62,0,7);x.fill();x.fillStyle='#1d5fc0';x.beginPath();x.arc(64,64,54,0,7);x.fill();x.fillStyle='#fff';x.font='bold 50px Segoe UI';x.textAlign='center';x.fillText('65',64,78)});
-  sp.wrapS=sp.wrapT=THREE.ClampToEdgeWrapping;const px=s.x+s.nx*(T.W/2+2),pz=s.z+s.nz*(T.W/2+2),py=T.height(px,pz);
+  sp.wrapS=sp.wrapT=THREE.ClampToEdgeWrapping;const px=s.x-s.nx*(T.W/2+2),pz=s.z-s.nz*(T.W/2+2),py=T.height(px,pz);
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,3,6),M(0x9aa0a8));pole.position.set(px,py+1.5,pz);g.add(pole);
   const sg=new THREE.Mesh(new THREE.CircleGeometry(.9,24),new THREE.MeshBasicMaterial({map:sp,side:THREE.DoubleSide}));sg.position.set(px,py+3.3,pz);sg.lookAt(px-s.tx,py+3.3,pz-s.tz);g.add(sg);obst.push({x:px,z:pz,r:.4})}
  // ---------- Tunnel mit Lauflichtern ----------
