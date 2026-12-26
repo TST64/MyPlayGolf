@@ -52,7 +52,7 @@ export function updateShark(sec,dt,b){
   const sp=prey?2.3:1.6,nx=f.x+Math.cos(f.dir)*sp*dt,nz=f.z+Math.sin(f.dir)*sp*dt;if(inPond(p,nx,nz,.8)){f.x=nx;f.z=nz}else f.goal=null}
  // auf- und abtauchen
  const rise=Math.min(1,f.t/1.5,(f.dur-f.t)/1.5);f.rise=rise;
- f.g.visible=rise>0;f.g.position.set(f.x,p.y-.05-(1-rise)*1.1,f.z);f.g.rotation.y=-f.dir;
+ f.g.visible=rise>0;f.g.position.set(f.x,p.y-.05-(1-rise)*1.1,f.z);f.g.rotation.y=Math.PI-f.dir; // runde Vorderkante der Flosse zeigt in Schwimmrichtung
  f.wake.material.opacity=.45*rise*(.7+.3*Math.sin(sec*6));
  if(f.t>=f.dur){f.on=false;f.g.visible=false}
 }

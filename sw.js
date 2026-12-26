@@ -1,8 +1,8 @@
 // Service Worker: macht das Spiel installierbar und startfähig bei schlechtem oder fehlendem Netz.
-// Eigene Dateien: zuerst aus dem Netz (so kommt jede neue Version sofort an), bei Funkstille aus dem Speicher.
+// Eigene Dateien: zuerst aus dem Netz, immer beim Server nachgefragt (so kommt jede neue Version sofort an), bei Funkstille aus dem Speicher.
 // Bibliotheken von CDNs (three.js, PeerJS, QR-Code) haben feste Versionen: zuerst aus dem Speicher.
 // Für den Verbindungsaufbau zwischen den Geräten braucht es trotzdem kurz Internet.
-const CACHE='schwungloch-v1';
+const CACHE='schwungloch-v2';
 const CORE=['./','index.html','css/style.css','js/main.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 const CDN=/^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)\//;
 
@@ -15,7 +15,8 @@ self.addEventListener('fetch',e=>{
  if(CDN.test(url)){
   e.respondWith(caches.match(r).then(hit=>hit||fetch(r).then(res=>{if(res.ok||res.type==='opaque'){const c=res.clone();caches.open(CACHE).then(x=>x.put(r,c))}return res})));
  }else if(own){
-  e.respondWith(fetch(r).then(res=>{if(res.ok){const c=res.clone();caches.open(CACHE).then(x=>x.put(r,c))}return res})
+  // cache:'no-cache': beim Server nachfragen statt eine bis zu 10 Minuten alte Kopie aus dem Browser-Cache zu nehmen
+  e.respondWith(fetch(r,{cache:'no-cache'}).then(res=>{if(res.ok){const c=res.clone();caches.open(CACHE).then(x=>x.put(r,c))}return res})
    .catch(()=>caches.match(r,{ignoreSearch:true}).then(hit=>hit||caches.match('index.html'))));
  }
 });

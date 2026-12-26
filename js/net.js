@@ -100,8 +100,9 @@ export function host(onCode,onFail){
 // Spielerliste an Lobby-Anzeige und Handys
 function lobbyUpdate(){
  const list=players.map(p=>({name:p.name,color:css(p.color),on:online(p),via:p.via||''}));
- renderLobby(list,course.name);
- if(S.lobby)broadcast({t:'lobby',players:list,course:course.name});
+ const label=S.lunar?'Mondlandung · das Handy ist die Steuerung':S.race?'Mondbuggy-Rennen · das Handy ist das Lenkrad':'';
+ renderLobby(list,course.name,label);
+ if(S.lobby)broadcast({t:'lobby',players:list,course:course.name,label});
 }
 
 // Lobby schließen, Runde beginnen
@@ -182,7 +183,7 @@ export function join(code,name){
    if(via&&link===S.link)$('me').title=$('waitVia').textContent=`Verbindung: ${ROUTE_TEXT[via]}`});
   link.on('data',m=>{
    if(m.t==='welcome'){$('me').innerHTML='';const dot=document.createElement('i');dot.style.background=m.color;$('me').append(dot,`Du bist ${m.name}`);showWelcome(m.name,m.color)}
-   if(m.t==='lobby')renderLobby(m.players,m.course);
+   if(m.t==='lobby')renderLobby(m.players,m.course,m.label);
    if(m.t==='start'){if(m.mode==='buggy')enterDrive(m.roster);else if(m.mode==='lander')enterPilot(m.pilot);else{leaveDrive();leavePilot();enterPad()}}
    if(m.t==='lander')pilotUpdate(m);
    if(m.t==='race')driveUpdate(m);

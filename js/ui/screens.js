@@ -159,15 +159,16 @@ export function showWelcome(name,color){
 }
 
 // Spielerliste in Lobby (Bildschirm) und Warteraum (Handy)
-export function renderLobby(list,courseName){
+export function renderLobby(list,courseName,label){
  for(const id of['lobbyList','waitList'])$(id).replaceChildren(...list.map(p=>{
   const li=document.createElement('li'),dot=document.createElement('i');dot.style.background=p.color;li.append(dot,p.name);
   if(p.via){const v=document.createElement('small');v.textContent=` · ${ROUTE_TEXT[p.via]}`;li.append(v)}
   if(!p.on)li.className='off';return li;
  }));
- for(const id of['lobbyCourse','waitCourse'])$(id).textContent=courseName?`Platz: ${courseName}`:'';
+ for(const id of['lobbyCourse','waitCourse'])$(id).textContent=label||(courseName?`Platz: ${courseName}`:'');
  $('startRound').disabled=!list.length;
- $('startRound').textContent=list.length?`Runde starten (${list.length} Spieler)`:'Runde starten';
+ const go=S.lunar?'Mondlandung starten':S.race?'Rennen starten':'Runde starten';
+ $('startRound').textContent=list.length?`${go} (${list.length} Spieler)`:go;
 }
 
 // Handy: Runde läuft, Schläger-Ansicht zeigen
