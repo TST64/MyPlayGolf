@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
-<div id="view"><div id="info"></div><div id="lady" hidden>Lady!</div><div id="board" hidden></div><div id="shot" class="shot" hidden></div>
+<div id="view"><div id="info"></div><canvas id="mini" hidden title="Lageplan des Lochs – antippen zum Vergrößern"></canvas><div id="lady" hidden>Lady!</div><div id="board" hidden></div><div id="shot" class="shot" hidden></div>
 <button id="cardBtn">Scorecard</button><div id="scorecard" class="sc" hidden></div><div id="gBoard" hidden></div>
 <button id="menuBtn" aria-label="Menü">☰ Menü</button><div id="flyInfo" hidden></div><div id="fps" hidden></div>
 <div id="menu" hidden role="dialog" aria-label="Menü"><div class="box">
@@ -43,6 +43,7 @@
   <label>Grafikqualität <select id="setGfx"></select></label>
   <p class="sub" id="gfxNote">Niedrig: ohne Schatten, wenig Gras, einfache Bäume, Wald weit draußen nur als Kulisse. Mittel: dazwischen. Hoch: alles.</p>
   <label><span><input id="setFly" type="checkbox"> Überflug zu Beginn jeder Bahn</span></label>
+  <label><span><input id="setMini" type="checkbox"> Lageplan (Minimap) einblenden</span></label>
   <label><span><input id="setFps" type="checkbox"> Bildrate anzeigen</span></label>
   <p class="sub">Unten in der Mitte des Bilds: Bilder pro Sekunde, Zeit je Bild (in Klammern das langsamste der letzten Sekunde), Dreiecke und
    Zeichenaufrufe. Grün ab 50, gelb ab 28 Bildern. Solange die Anzeige an ist, zeichnet das Spiel immer mit voller Rate.</p>

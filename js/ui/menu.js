@@ -12,6 +12,7 @@ import {fps,setFps} from '../fps.js';
 import {fly,setFlyAuto,startFly,stopFly} from '../flyover.js';
 import {startOverview} from '../overview.js';
 import {course} from '../courses/index.js';
+import {mini} from '../minimap.js';
 
 const LABELS={menuRestart:'Runde neu starten',menuEnd:'Spiel beenden'};
 let armed='';
@@ -24,6 +25,7 @@ export function openMenu(on=true){
  if($('setMax'))$('setMax').value=String(settings.maxScore);
  if($('setFps'))$('setFps').checked=fps.on;
  if($('setFly'))$('setFly').checked=fly.auto;
+ if($('setMini'))$('setMini').checked=mini.on;
  if($('menuFly'))$('menuFly').disabled=S.flying||S.lobby;
  if($('menuOv'))$('menuOv').hidden=!course?.overview;
  if($('setDriver')){$('setDriver').value=settings.driver;$('setPutter').value=settings.putter;$('setSave').textContent='Übernehmen'}
@@ -48,6 +50,7 @@ $('menuEnd').onclick=()=>{
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('menu').hidden)openMenu(false)});
 if($('setFps'))$('setFps').onchange=()=>setFps($('setFps').checked);
 if($('setFly'))$('setFly').onchange=()=>setFlyAuto($('setFly').checked);
+if($('setMini'))$('setMini').onchange=()=>{mini.on=$('setMini').checked};
 if($('menuFly'))$('menuFly').onclick=()=>{openMenu(false);startFly()};
 if($('menuOv'))$('menuOv').onclick=()=>{openMenu(false);startOverview(course)};
 // Tippen ins Bild oder eine Taste beendet den Überflug

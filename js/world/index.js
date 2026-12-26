@@ -8,6 +8,7 @@ import {buildScenery} from './scenery.js';
 import {buildContours} from './contours.js';
 
 let built=[],builtKey=null;
+export let worldGen=0; // zählt jeden Neubau der Welt (Minimap macht dann ein neues Foto)
 
 export function buildWorld(id,i=0,force=false){
  if(!force&&id+'#'+i===builtKey)return;
@@ -16,5 +17,5 @@ export function buildWorld(id,i=0,force=false){
  applyTheme(theme);setSuit(theme.suit);
  const before=new Set(scene.children),rng=seeded(course.seed+i*101);
  buildTerrain(hole,theme,rng);buildScenery(hole,theme,rng);buildContours(hole);
- built=scene.children.filter(o=>!before.has(o));builtKey=id+'#'+i;
+ built=scene.children.filter(o=>!before.has(o));builtKey=id+'#'+i;worldGen++;
 }

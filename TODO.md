@@ -49,6 +49,10 @@ Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
   - Linkes Knie hoch, rechter Ellbogen mit gedrehtem Oberkörper zum Knie, dann Seitenwechsel
   - 4–6 Wiederholungen, Schläger vorher an die Tasche lehnen, Abbruch beim Drücken des Schlagknopfs
 
+## Orientierung
+
+- [x] **Minimap wie ein Birdiebook** (js/minimap.js; links unter der Info-Zeile, antippen vergrößert, im Menü abschaltbar): Loch von oben, Entfernungsringe um die Fahne, Bälle aller Spieler, Ziellinie mit Schlägerweite, Flugbahn des letzten Schlags
+
 ## Wertung
 
 - [x] **Leaderboard im Augusta-Stil** für die Spieler am selben Tablet (kein Online-Leaderboard)

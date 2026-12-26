@@ -22,6 +22,7 @@ import {norm} from './input.js';
 import './swinglab.js';
 import {windSound} from './audio.js';
 import {fps,frameDone} from './fps.js';
+import {miniTick} from './minimap.js';
 import {fly,flyTick,stopFly} from './flyover.js';
 import {ov,overviewTick} from './overview.js';
 import {landerTick} from './lander.js';
@@ -112,5 +113,6 @@ function bar(){const w=Math.round(S.charge*1000)/10;if(w!==lastFill){lastFill=w;
  if(!flyAt)for(const f of fades){const u=Math.max(0,Math.min(1,((f.x-ax)*dx+(f.z-az)*dz)/len)),hide=Math.hypot(f.x-ax-u*dx,f.z-az-u*dz)<f.r+.8;if(hide!==f.hidden)f.set(hide)}
  cam.position.y=Math.max(cam.position.y,hole.height(cam.position.x,cam.position.z)+2.5);
  followSun(flyAt||b);
+ miniTick(now);
  ren.render(scene,cam);frameDone(ren,now);graphicsTick(now,true);
 })();

@@ -18,7 +18,7 @@ button{font:bold 18px "Trebuchet MS",sans-serif;border:0;border-radius:6px;min-h
 [hidden]{display:none!important}
 
 /* Bildschirme vor dem Spiel: Karte über der 3D-Ansicht; Spielbedienung so lange ausblenden */
-body:has(#screens:not([hidden])) :is(#ui,#info,#board,#cardBtn,#scorecard,#shot,#menuBtn,#menu){display:none}
+body:has(#screens:not([hidden])) :is(#ui,#info,#mini,#board,#cardBtn,#scorecard,#shot,#menuBtn,#menu){display:none}
 .pad body:has(#screens:not([hidden])) #view{display:block}
 #screens{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:16px;overflow:auto;background:color-mix(in srgb,var(--panel) 35%,transparent)}
 #screens section{width:min(440px,100%);background:var(--panel);border-radius:10px;padding:20px;display:grid;gap:12px;box-shadow:0 8px 30px #0005}
@@ -166,7 +166,7 @@ html.pad #menuBtn{display:none}
 #setup .row button{flex:1;min-height:40px}
 
 /* Spielmodus Mondlandung */
-html.lander :is(#ui,#info,#board,#cardBtn,#scorecard,#shot,#menuBtn,#menu){display:none!important}
+html.lander :is(#ui,#info,#mini,#board,#cardBtn,#scorecard,#shot,#menuBtn,#menu){display:none!important}
 #lander{position:fixed;inset:0;z-index:5;pointer-events:none;color:#e9eaee;font-size:15px}
 #lander button{pointer-events:auto;background:#2b2d34e6;color:#e9eaee;border:1px solid #ffffff30}
 /* Helmkamera: Visierrand, goldener Schimmer */
@@ -184,7 +184,7 @@ html.lander :is(#ui,#info,#board,#cardBtn,#scorecard,#shot,#menuBtn,#menu){displ
 html.lander #view canvas{touch-action:none}
 /* Mondbuggy-Rennen */
 html.buggy #opts{display:none!important}
-html.buggy :is(#ui,#info,#board,#cardBtn,#scorecard,#shot,#menuBtn,#menu){display:none!important}
+html.buggy :is(#ui,#info,#mini,#board,#cardBtn,#scorecard,#shot,#menuBtn,#menu){display:none!important}
 html.buggy #view canvas{touch-action:none}
 #buggy{position:fixed;inset:0;z-index:5;pointer-events:none;color:#e9eaee;font-size:15px}
 #buggy button{pointer-events:auto;background:#2b2d34e6;color:#e9eaee;border:1px solid #ffffff30;touch-action:none}
@@ -228,7 +228,7 @@ body:has(#flyInfo:not([hidden])) #info{visibility:hidden}
 #menu .card small{display:block;font-weight:normal;opacity:.75;font-size:12px}
 
 /* Platzüberflug (js/overview.js) */
-html.overview :is(#ui,#info,#board,#cardBtn,#scorecard,#shot,#menuBtn,#flyInfo,#lady){display:none!important}
+html.overview :is(#ui,#info,#mini,#board,#cardBtn,#scorecard,#shot,#menuBtn,#flyInfo,#lady){display:none!important}
 html.overview #view{display:block!important}
 #ov{position:fixed;inset:0;pointer-events:none;z-index:20}
 #ov[hidden]{display:none}
@@ -300,3 +300,7 @@ html.drive body{overflow:hidden}
 #gBoard .x{position:absolute;right:8px;top:6px;min-height:0;padding:2px 8px;background:none;color:#fff;border:none;font-size:18px}
 #gBoard .row{display:flex;gap:6px;margin-top:6px}
 #lBoard .row,#bBoard .row{display:flex;gap:6px}
+/* Minimap (Lageplan des Lochs, minimap.js): links unter der Info-Zeile, Seitenverhältnis 1:2, antippen vergrößert */
+#mini{position:absolute;left:12px;top:52px;height:min(48%,340px);aspect-ratio:1/2;z-index:3;border:3px solid #f4efe1;border-radius:6px;box-shadow:0 4px 14px #0005;background:#5d8a4c;cursor:pointer;transition:height .2s}
+#mini.big{height:calc(100% - 120px);max-height:none}
+html.pad #mini{display:none}
