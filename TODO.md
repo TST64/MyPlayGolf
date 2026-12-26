@@ -49,6 +49,10 @@ Vor dem Umsetzen bitte prüfen, was im aktuellen Stand schon erledigt ist.
   - Linkes Knie hoch, rechter Ellbogen mit gedrehtem Oberkörper zum Knie, dann Seitenwechsel
   - 4–6 Wiederholungen, Schläger vorher an die Tasche lehnen, Abbruch beim Drücken des Schlagknopfs
 
+## Mond
+
+- [x] **Mondlandung am Bildschirm, Handy als Steuerung** (ui/pilot.js; Bildschirm → Mondlandung): Kippen per Lagesensor oder Steuerkreuz, Drehen, Schub, Kamera; Fluglage auf dem Handy; mit mehreren reihum. Kippen am echten Handy testen
+
 ## Orientierung
 
 - [x] **Minimap wie ein Birdiebook** (js/minimap.js; links unter der Info-Zeile, antippen vergrößert, im Menü abschaltbar): Loch von oben, Entfernungsringe um die Fahne, Bälle aller Spieler, Ziellinie mit Schlägerweite, Flugbahn des letzten Schlags

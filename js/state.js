@@ -21,6 +21,8 @@ export const S={
  buggy:false,
  // Buggy-Rennen mit Handys als Lenkrad (Bildschirm)
  race:false,
+ // Mondlandung am Bildschirm, ein Handy steuert (reihum)
+ lunar:false,
  // Stand zum Ball für den nächsten Schlag: -1 links (flacher), 0 Mitte, 1 rechts (höher)
  stance:0,
 };

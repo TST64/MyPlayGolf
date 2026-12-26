@@ -14,6 +14,8 @@
 // Kameras: Verfolger (schwingt beim Neigen mit), Seite, Helm (durchs Visier), Landeplatz (vom Boden aus) und
 // Automatisch (wechselt je nach Flugphase). Die Wahl bleibt auf dem Gerät (localStorage golfLanderCam).
 // Auf Handy und Tablet kann man stattdessen das Gerät neigen („Neigen mit dem Gerät“).
+// Am Bildschirm mit Handys (net.js, ui/pilot.js): ein Handy ist die Steuerung (Kippen, Drehen, Schub, Kamera), reihum nach
+// jedem Versuch. Der Bildschirm rechnet und schickt die Fluglage an die Handys ({t:'lander',…}).
 import * as THREE from 'three';
 import {$} from './util.js';
 import {S} from './state.js';
@@ -67,11 +69,14 @@ const INTRO_DETACH=4.6,POD_SPEED=30; // Absprung nach so vielen Sekunden; Fahrt 
 // ---------- Zustand ----------
 const st={on:false,phase:'',jumpAt:0,start:new THREE.Vector3(),pos:new THREE.Vector3(),vel:new THREE.Vector3(),tilt:{f:0,r:0},want:{f:0,r:0},thrust:0,fuel:FUEL,t:0,heading:0,spin:null,result:null};
 const keys={};let touch={f:0,r:0,turn:0,thrust:false},orient=null,orientRef=null;
+// Steuerung vom Handy: net = {pilot:{id,name,color}, send(m) an alle Handys, again() nächster Versuch, quit()}
+let net=null,rin={f:0,r:0,turn:0,thrust:false,at:0},sentAt=0;
 const best=()=>{try{return+localStorage.golfLander||0}catch(e){return 0}};
 
 export const landerOn=()=>st.on;
 
-export function startLander(){
+export function startLander(opt={}){
+ net=opt.net||null;rin={f:0,r:0,turn:0,thrust:false,at:0};document.documentElement.classList.toggle('lremote',!!net);
  buildWorld('mond',0);
  S.lander=true;st.on=true;document.documentElement.classList.add('lander');show(null);
  $('lander').hidden=false;$('lResult').hidden=true;$('lBoard').hidden=true;
@@ -91,7 +96,7 @@ export function startLander(){
  camSt.shot='';camSt.fov0??=cam.fov;camSt.pos.set(st.pos.x-fx*14,st.pos.y+6,st.pos.z-fz*14);camSt.look.copy(st.pos);setCam(camMode,false);
  camSt.uy=0;camSt.up=0;camSt.zoom=1;
  msg('Anflug auf den GC Luna 1 … (Tippen oder Taste überspringt)',INTRO_DETACH);
- st.hello=matchMedia('(pointer:fine)').matches?'Willkommen beim GC Luna 1! W/S kippen, A/D drehen, Q/E seitlich, Leertaste Schub. Maus ziehen dreht die Kamera. Ziel: der gelbe Ring.':'Willkommen beim GC Luna 1! ▲▼ kippen, ↺↻ drehen, ⇠⇢ seitlich, Schub bremst. Wischen dreht die Kamera. Ziel: der gelbe Ring.';
+ st.hello=net?`${net.pilot.name} fliegt! Handy kippen neigt den Astronauten, ↺ ↻ dreht, Schub hält er mit dem großen Knopf. Ziel: der gelbe Ring.`:matchMedia('(pointer:fine)').matches?'Willkommen beim GC Luna 1! W/S kippen, A/D drehen, Q/E seitlich, Leertaste Schub. Maus ziehen dreht die Kamera. Ziel: der gelbe Ring.':'Willkommen beim GC Luna 1! ▲▼ kippen, ↺↻ drehen, ⇠⇢ seitlich, Schub bremst. Wischen dreht die Kamera. Ziel: der gelbe Ring.';
 }
 export function stopLander(){
  st.on=false;S.lander=false;document.documentElement.classList.remove('lander');$('lander').hidden=true;
@@ -101,7 +106,17 @@ export function stopLander(){
 }
 // Meldung oben; verschwindet nach ein paar Sekunden von selbst
 let msgUntil=0;
-const msg=(t,sec=6)=>{$('lMsg').textContent=t;msgUntil=performance.now()/1000+sec};
+const msg=(t,sec=6)=>{$('lMsg').textContent=t;msgUntil=performance.now()/1000+sec;net?.send({t:'lander',msg:t})};
+
+// Eingabe vom Handy (nur vom Piloten; „Nochmal“ nach dem Ergebnis darf jeder)
+export function landerPilot(id,m){
+ if(!net||!st.on)return;
+ if(m.again){if(!$('lResult').hidden)net.again();return}
+ if(id!==net.pilot.id)return;
+ if(m.skip)skipIntro();
+ if(m.cam)nextCam();
+ if(m.f!=null){rin={f:+m.f||0,r:+m.r||0,turn:+m.turn||0,thrust:!!m.thrust,at:performance.now()}}
+}
 
 // ---------- Eingabe ----------
 addEventListener('keydown',e=>{if(!st.on)return;if(st.phase==='intro'){skipIntro();e.preventDefault();return}keys[e.code]=true;if(e.code==='KeyC'&&!e.repeat)nextCam();if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()});
@@ -114,20 +129,23 @@ $('lTiltDev').onclick=async()=>{
  orientRef=null;addEventListener('deviceorientation',e=>{if(e.beta==null)return;if(!orientRef)orientRef={b:e.beta,g:e.gamma};orient={b:e.beta-orientRef.b,g:e.gamma-orientRef.g}});
  msg('Neigen mit dem Gerät: so halten wie jetzt = gerade. Nach vorn kippen fliegt vorwärts.');$('lTiltDev').hidden=true;
 };
-$('lAgain').onclick=()=>startLander();
+$('lAgain').onclick=()=>net?net.again():startLander();
 $('lCam').onclick=()=>nextCam();
-$('lMenu').onclick=()=>location.replace(location.pathname);
-$('lQuit').onclick=()=>location.replace(location.pathname);
+const quit=()=>{net?.quit();setTimeout(()=>location.replace(location.pathname),net?300:0)};
+$('lMenu').onclick=quit;
+$('lQuit').onclick=quit;
 
 function input(){
- let f=touch.f,r=touch.r,turn=touch.turn;
+ // Handy: ohne Nachricht seit einer Sekunde (Verbindung hakt) alles loslassen
+ if(net&&performance.now()-rin.at>1000)rin={f:0,r:0,turn:0,thrust:false,at:rin.at};
+ let f=net?rin.f:touch.f,r=net?rin.r:touch.r,turn=net?rin.turn:touch.turn;
  if(keys.ArrowUp||keys.KeyW)f=1;if(keys.ArrowDown||keys.KeyS)f=-1;if(keys.KeyQ)r=-1;if(keys.KeyE)r=1;if(keys.ArrowLeft||keys.KeyA)turn=-1;if(keys.ArrowRight||keys.KeyD)turn=1;
  st.wantTurn=turn;
  // Gerät: 25° Kippen = voller Ausschlag; vorn/hinten am Querformat-Tablet über gamma, sonst beta
  if(orient&&!f&&!r){const land=Math.abs(screen.orientation?.angle||0)===90,fb=land?-orient.g:-orient.b,lr=land?orient.b*(screen.orientation.angle===90?1:-1):orient.g;
   f=Math.max(-1,Math.min(1,fb/25));r=Math.max(-1,Math.min(1,lr/25))}
  st.want.f=f*MAX_TILT;st.want.r=r*MAX_TILT;
- return touch.thrust||keys.Space;
+ return touch.thrust||rin.thrust||keys.Space;
 }
 
 // Anflug überspringen: gleich zum Absprung
@@ -157,6 +175,10 @@ export function landerTick(dt,sec){
  if(!st.on)return;
  st.t+=dt;
  if(msgUntil&&sec>msgUntil){msgUntil=0;$('lMsg').textContent=''}
+ // Fluglage an die Handys (5-mal je Sekunde)
+ if(net&&sec-sentAt>.2){sentAt=sec;const g0=gnd(st.pos.x,st.pos.z);
+  net.send({t:'lander',phase:st.phase,alt:Math.round(Math.max(0,st.pos.y-g0)),vy:+(-st.vel.y).toFixed(1),vh:+Math.hypot(st.vel.x,st.vel.z).toFixed(1),
+   tilt:Math.round(Math.hypot(st.tilt.f,st.tilt.r)*180/Math.PI),dist:Math.round(Math.hypot(st.pos.x-hole.pin.x,st.pos.z-hole.pin.z)),fuel:Math.round(st.fuel),safe:SAFE})}
  const F=new THREE.Vector3(Math.sin(st.heading),0,-Math.cos(st.heading)),Rt=new THREE.Vector3(Math.cos(st.heading),0,Math.sin(st.heading));
  const ground=gnd(st.pos.x,st.pos.z),alt=st.pos.y-ground;
  base?.tick(sec);
@@ -352,7 +374,7 @@ function touchdown(){
   result(dist<6?'Punktlandung!':'Gelandet!',[`Abstand zum Ziel ${dist.toFixed(1)} m`,`Aufsetzen ${vy.toFixed(1)} m/s`,`Treibstoff übrig ${Math.round(st.fuel)} %`,`Punkte ${score}${rec?' – neuer Rekord!':` (Rekord ${best()})`}`]);
   // Online-Bestenliste: Punkte eintragen (Name wie beim Mitspielen)
   const e={score,dist:Math.round(dist*10)/10,vy:Math.round(vy*100)/100,fuel:Math.round(st.fuel)};
-  showBoard($('lBoard'),{title:'Weltrangliste Mondlandung',load:()=>topLander(10),line:t=>`${t.name} – ${t.score} Punkte`,entries:[{label:'Punkte eintragen',submit:n=>submitLander({...e,name:n})}]});
+  showBoard($('lBoard'),{title:'Weltrangliste Mondlandung',load:()=>topLander(10),line:t=>`${t.name} – ${t.score} Punkte`,entries:[{label:'Punkte eintragen',name:net?.pilot.name,submit:n=>submitLander({...e,name:n})}]});
  }else{
   st.phase='crash';st.spin=new THREE.Vector3((Math.random()-.5)*8,0,3+Math.random()*4);st.vel.y=Math.abs(st.vel.y)*.4;
   const why=vy>SAFE.vy?`zu schnell gesunken (${vy.toFixed(1)} m/s)`:vh>SAFE.vh?`zu schnell seitlich (${vh.toFixed(1)} m/s)`:`zu schief (${tilt.toFixed(0)}°)`;
@@ -360,5 +382,6 @@ function touchdown(){
  }
 }
 function result(title,lines){
+ net?.send({t:'lander',result:{title,lines}});
  $('lTitle').textContent=title;$('lLines').replaceChildren(...lines.map(t=>{const p=document.createElement('p');p.textContent=t;return p}));$('lResult').hidden=false;
 }

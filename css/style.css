@@ -304,3 +304,45 @@ html.drive body{overflow:hidden}
 #mini{position:absolute;left:12px;top:52px;height:min(48%,340px);aspect-ratio:1/2;z-index:3;border:3px solid #f4efe1;border-radius:6px;box-shadow:0 4px 14px #0005;background:#5d8a4c;cursor:pointer;transition:height .2s}
 #mini.big{height:calc(100% - 120px);max-height:none}
 html.pad #mini{display:none}
+/* Handy als Steuerung der Mondlandung (ui/pilot.js) */
+#pilot{position:fixed;inset:0;z-index:20;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#1d2233,#07080c);color:#e9eaee;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto auto 1fr;gap:6px;padding:8px 10px;user-select:none;-webkit-user-select:none;touch-action:none}
+#pilot[hidden]{display:none}
+html.pilot #screens,html.pilot #ui,html.pilot #view{display:none!important}
+html.pilot body{overflow:hidden}
+#pTop{grid-column:1/3;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;padding-right:230px}
+#pWho{font-size:20px}
+#pHud{grid-column:1/3;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;background:#0008;padding:6px 12px;border-radius:8px}
+#pHud b{font-size:19px;font-variant-numeric:tabular-nums}
+#pHud .ok b{color:#7dffb0}#pHud .bad b{color:#ff8a7a}
+#pFuelBar{grid-column:1/3;height:10px;background:#ffffff25;border-radius:5px;overflow:hidden}
+#pFuel{height:100%;width:100%;background:#4aa3d8}#pFuel.low{background:#e8503a}
+#pMsg{grid-column:1/3;margin:0;min-height:1.3em;color:#bfe6ff;font-size:15px;text-align:center}
+#pResult{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:min(460px,calc(100% - 24px));background:#14161bf2;border-radius:12px;padding:12px 16px;text-align:center;box-shadow:0 8px 30px #000a}
+#pResult h2{margin:0 0 6px;color:#f2c230}#pResult p{margin:4px 0}
+#pResult button{margin-top:8px;min-height:48px;width:100%}
+#pilot button{color:#fff;background:#2b2d34d0;border:1px solid #ffffff40;border-radius:12px;touch-action:none}
+#pilot button.on{outline:3px solid #f2c230;background:#3d4150}
+#pilot{--cell:min(84px,calc((100vh - 200px)/3),26vw)}
+#pPad{display:grid;grid-template-columns:repeat(3,var(--cell));grid-template-rows:repeat(3,var(--cell));gap:6px;align-self:end}
+#pPad button{min-height:0;font-size:26px}
+#pSL{grid-area:1/1}#pUp{grid-area:1/2}#pSR{grid-area:1/3}#pLeft{grid-area:2/1}#pBall{grid-area:2/2}#pRight{grid-area:2/3}#pDown{grid-area:3/2}
+#pSL,#pSR{font-size:20px!important;opacity:.85}
+#pBall{border-radius:50%;border:3px solid #ffffff70;position:relative;align-self:center;justify-self:center;width:100%;aspect-ratio:1;max-width:84px}
+#pDot{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;background:#f2c230;box-shadow:0 0 8px #f2c230}
+#pThrust{align-self:end;justify-self:end;width:min(40vw,220px);height:calc(var(--cell)*3 + 12px);font-size:26px;font-weight:bold;background:#d86a1ed8!important;border-radius:22px!important}
+#pThrust.on{background:#ff8a2a!important;box-shadow:0 0 30px #ff8a2a}
+#pSide{position:fixed;right:10px;top:10px;display:flex;gap:6px}
+#pSide button{min-height:40px;padding:0 10px;font-size:14px}
+/* Zuschauer: keine Steuerung */
+#pilot:not(.me) :is(#pPad,#pThrust,#pTilt,#pCam){visibility:hidden}
+/* Bildschirm bei Steuerung vom Handy: keine eigenen Knöpfe */
+html.lremote :is(#lPad,#lThrust,#lTiltDev){display:none!important}
+/* Handy hochkant: alles untereinander (quer liegt es besser in der Hand) */
+@media (orientation:portrait){
+ #pilot{grid-template-columns:1fr;grid-template-rows:none;align-content:start;--cell:min(84px,26vw,calc((100vh - 470px)/3))}
+ #pSide{position:static;order:-1;justify-self:end}
+ #pTop{padding-right:0}
+ #pTop,#pHud,#pFuelBar,#pMsg{grid-column:1}
+ #pPad{justify-self:center;align-self:start}
+ #pThrust{justify-self:stretch;align-self:start;width:auto;height:min(24vh,190px)}
+}

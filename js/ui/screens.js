@@ -39,7 +39,11 @@ function courses(){
  race.innerHTML=mode==='host'?'<b>Mondbuggy-Rennen</b><small>Jeder fährt seinen Buggy mit dem Handy als Lenkrad. Drei Runden neben dem GC Luna 1, mit Looping, Tunnel und Schanzen.</small>'
   :'<b>Mondbuggy-Rennen</b><small>Drei Runden gegen die Uhr neben dem GC Luna 1, mit Looping, Tunnel und Schanzen.</small>';
  race.onclick=()=>mode==='host'?raceLobby():startBuggy();
- $('courseList').replaceChildren(race,...COURSES.map(c=>{
+ // Mondlandung am Bildschirm, gesteuert mit dem Handy
+ const moon=document.createElement('button');moon.className='card moon';
+ moon.innerHTML='<b>Mondlandung</b><small>Der Astronaut fliegt hier auf dem Bildschirm, gesteuert wird mit dem Handy: kippen, drehen, Schub. Mit mehreren reihum.</small>';
+ moon.onclick=()=>raceLobby('lunar');
+ $('courseList').replaceChildren(race,...(mode==='host'?[moon]:[]),...COURSES.map(c=>{
   const b=document.createElement('button');b.className='card';
   const h=document.createElement('b'),p=document.createElement('small');h.textContent=c.name;p.textContent=c.description||'';
   if(c.theme?.space)b.classList.add('moon');
@@ -78,11 +82,12 @@ function pickPart(c){
 }
 $('partBack').onclick=()=>courses();
 // Lobby fürs Buggy-Rennen: wie beim Golf, die Handys verbinden sich mit dem Code
-function raceLobby(){
- S.race=true;
+// Lobby für die Mondlandung: ein Handy steuert den Astronauten, reihum nach jedem Versuch
+function raceLobby(kind='race'){
+ if(kind==='lunar')S.lunar=true;else S.race=true;
  for(const i of['reload','cal','club','swing','aim','stance','optBtn','sens'])$(i).hidden=true;
- $('lobbyCode').textContent='…';$('lobbyLink').textContent='';$('startRound').disabled=true;$('startRound').textContent='Rennen starten';
- $('lobbyCourse').textContent='Mondbuggy-Rennen · 3 Runden · die Handys sind die Lenkräder';
+ $('lobbyCode').textContent='…';$('lobbyLink').textContent='';$('startRound').disabled=true;$('startRound').textContent=kind==='lunar'?'Mondlandung starten':'Rennen starten';
+ $('lobbyCourse').textContent=kind==='lunar'?'Mondlandung · das Handy ist die Steuerung · reihum nach jedem Versuch':'Mondbuggy-Rennen · 3 Runden · die Handys sind die Lenkräder';
  show('lobby','Verbindung wird vorbereitet …');
  host(code=>{
   $('lobbyCode').textContent=code;
